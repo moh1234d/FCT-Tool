@@ -1,4 +1,4 @@
-// FCT Tool API - Cloudflare Worker (Vr.11)
+// FCT Tool API - Cloudflare Worker (Vr.12)
 // Reads the contracts file from Google Drive and keeps the tool's records in the "FCT Database" Google Sheet.
 // Secrets: GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN, TOKEN_SECRET, ADMIN_PASS
 // Vars: GOOGLE_CLIENT_ID, FCT_SHEET_ID, DRIVE_CONTRACTS_FILE, ALLOWED_ORIGINS (comma separated)
@@ -7,6 +7,8 @@ const TABS = { cnew: 'Contracts added', ipcs: 'IPCs', vos: 'VOs', config: 'Confi
 const FIRST = { cnew: ['cnt','nm','v','p','f','val','avo','pvo','status'], ipcs: ['lk','cnt','no','rev','vendor','vendSubOn','subOn','netVat','stage','certCum','certOn','apprOn','paidOn','paidAmt','curStatus'], vos: ['lk','no','status','title','claimed','assessed','approved','raisedOn','subOn','apprOn'], config: [] };
 const DATE_KEY = /(On|Due)$|^(perFrom|perTo|cd|ntp|rc|snapshot)$/;
 const ROLES = ['view', 'edit', 'admin'];
+const RIGHTS = ['contract', 'ipc', 'flow', 'vo', 'del', 'xl', 'imp'];
+let uCache = { at: 0, list: null };
 const enc = new TextEncoder();
 
 let tokCache = { t: null, exp: 0 };
@@ -26,7 +28,7 @@ export default {
     if (origin && allowed.length && !allowed.includes(origin)) return json({ error: 'Origin not allowed' }, 403);
     const url = new URL(req.url), p = url.pathname.replace(/\/+$/, '');
     try {
-      if (p === '' || p === '/api' || p === '/api/health') return json({ ok: true, service: 'fct-tool-api', version: 'Vr.11' });
+      if (p === '' || p === '/api' || p === '/api/health') return json({ ok: true, service: 'fct-tool-api', version: 'Vr.12' });
       if (p === '/api/login' && req.method === 'POST') return json(await login(env, await req.json()));
       const me = await auth(env, req);
       if (!me) return json({ error: 'Please sign in again.' }, 401);
@@ -41,15 +43,15 @@ export default {
         const b = await req.json();
         if (!['cnew', 'ipcs', 'vos', 'config'].includes(b.coll)) return json({ error: 'Unknown collection' }, 400);
         if (!b.id || typeof b.id !== 'string' || b.id.length > 80) return json({ error: 'Bad id' }, 400);
-        const need = b.coll === 'config' && b.id === 'settings' ? 'admin' : 'edit';
-        if (ROLES.indexOf(me.role) < ROLES.indexOf(need)) return json({ error: 'You do not have permission to change this.' }, 403);
+        const r = me.rights || {}, okColl = me.admin || (b.coll === 'cnew' ? r.contract : b.coll === 'ipcs' ? (r.ipc || r.flow || r.imp) : b.coll === 'vos' ? r.vo : false);
+        if (!okColl || (b.data === null && !me.admin && !r.del)) return json({ error: 'Your user is not allowed to make this change. Ask the administrator.' }, 403);
         if (b.data === null) await delRow(env, b.coll, b.id); else await upsert(env, b.coll, b.id, b.data, me.user);
         await logChange(env, me.user, b.data === null ? 'delete' : 'save', b.coll, b.id, b.data);
         return json({ ok: true });
       }
       if (p === '/api/users') {
-        if (me.role !== 'admin') return json({ error: 'Admins only' }, 403);
-        if (req.method === 'GET') return json({ users: (await readUsers(env)).map(u => ({ user: u.user, role: u.role, active: u.active, updated: u.updated })) });
+        if (!me.admin) return json({ error: 'Administrators only' }, 403);
+        if (req.method === 'GET') return json({ users: (await readUsers(env, true)).map(pub) });
         const b = await req.json();
         return json(await saveUser(env, b, me.user));
       }
@@ -68,46 +70,75 @@ async function hmac(key, msg) {
 }
 async function sha(s) { return b64u(await crypto.subtle.digest('SHA-256', enc.encode(s))); }
 function same(a, b) { if (a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; }
-async function makeToken(env, user, role) {
-  const body = b64u(enc.encode(JSON.stringify({ user, role, exp: Date.now() + 12 * 3600e3 })));
+async function makeToken(env, user, tv) {
+  const body = b64u(enc.encode(JSON.stringify({ user, tv: tv || 0, exp: Date.now() + 12 * 3600e3 })));
   return body + '.' + await hmac(env.TOKEN_SECRET, body);
 }
+const ADMIN_ME = { user: 'admin', name: 'Administrator', admin: true, level: 'admin', projects: '*', pages: '*', steps: '*', rights: Object.fromEntries(RIGHTS.map(k => [k, true])) };
+function meOf(u) { return { user: u.user, name: u.name || u.user, admin: u.level === 'admin', level: u.level, projects: u.projects, pages: u.pages, steps: u.steps, rights: u.rights, until: u.until || '' }; }
+function blocked(u) { if (!u || !u.active) return 'This user is disabled. Ask the administrator.'; if (u.until && u.until < new Date().toISOString().slice(0, 10)) return 'Access for this user ended on ' + u.until + '. Ask the administrator.'; return ''; }
 async function auth(env, req) {
   const h = req.headers.get('Authorization') || '', t = h.replace(/^Bearer\s+/i, '');
   const [body, sig] = t.split('.'); if (!body || !sig) return null;
   if (!same(sig, await hmac(env.TOKEN_SECRET, body))) return null;
   let o; try { o = JSON.parse(atob(body.replace(/-/g, '+').replace(/_/g, '/'))); } catch (e) { return null; }
   if (!o.exp || o.exp < Date.now()) return null;
-  return { user: o.user, role: o.role };
+  if (o.user === 'admin') return ADMIN_ME;
+  const u = (await readUsers(env)).find(x => x.user === o.user);
+  if (!u || blocked(u) || (u.tv || 0) !== (o.tv || 0)) return null;
+  return meOf(u);
 }
 async function login(env, b) {
   const user = String(b.user || '').trim().toLowerCase(), pass = String(b.pass || '');
   await new Promise(r => setTimeout(r, 400));
   if (!user || !pass) return { error: 'Enter your user name and passcode.' };
-  if (user === 'admin' && env.ADMIN_PASS && same(await sha(pass), await sha(env.ADMIN_PASS))) return { token: await makeToken(env, 'admin', 'admin'), user: 'admin', role: 'admin' };
-  const u = (await readUsers(env)).find(x => x.user === user && x.active !== false);
-  if (!u || !same(await sha(u.salt + pass), u.hash)) return { error: 'User name or passcode is not correct.' };
-  return { token: await makeToken(env, u.user, u.role), user: u.user, role: u.role };
+  if (user === 'admin') {
+    if (env.ADMIN_PASS && same(await sha(pass), await sha(env.ADMIN_PASS))) return { token: await makeToken(env, 'admin', 0), me: ADMIN_ME };
+    return { error: 'User name or passcode is not correct.' };
+  }
+  const u = (await readUsers(env, true)).find(x => x.user === user);
+  if (!u || !u.hash || !same(await sha(u.salt + pass), u.hash)) return { error: 'User name or passcode is not correct.' };
+  const bl = blocked(u); if (bl) return { error: bl };
+  try { const raw = Object.assign({}, u.raw, { lastLogin: new Date().toISOString() }); await upsert(env, 'users', user, raw, user, true); uCache.at = 0; } catch (e) {}
+  return { token: await makeToken(env, u.user, u.tv), me: meOf(u) };
 }
-async function readUsers(env) {
-  const rows = await readTab(env, 'users');
-  return rows.map(r => ({ user: String(r.id).toLowerCase(), role: ROLES.includes(r.role) ? r.role : 'view', salt: r.salt || '', hash: r.hash || '', active: r.active !== false && r.active !== 'FALSE', updated: r.updated || '' }));
+const arr = v => v === '*' ? '*' : Array.isArray(v) ? v.map(String) : [];
+function norm(r) {
+  const legacy = r.role && !r.level;
+  const level = r.level === 'admin' || (legacy && r.role === 'admin') ? 'admin' : 'custom';
+  let rights = r.rights && typeof r.rights === 'object' ? r.rights : null;
+  if (!rights) rights = legacy && r.role === 'edit' ? { contract: true, ipc: true, flow: true, vo: true, del: false, xl: true, imp: true } : { xl: false };
+  const rr = {}; RIGHTS.forEach(k => rr[k] = level === 'admin' ? true : !!rights[k]);
+  return { user: String(r.id).toLowerCase(), name: r.name || '', level, projects: level === 'admin' ? '*' : arr(r.projects === undefined ? '*' : r.projects), pages: level === 'admin' ? '*' : arr(r.pages === undefined ? '*' : r.pages),
+    steps: level === 'admin' ? '*' : arr(r.steps === undefined ? '*' : r.steps), rights: rr, until: r.until || '', note: r.note || '', active: r.active !== false && r.active !== 'FALSE',
+    tv: Number(r.tv) || 0, salt: r.salt || '', hash: r.hash || '', lastLogin: r.lastLogin || '', updated: r.updated || '', by: r.by || '', raw: r };
+}
+function pub(u) { const o = Object.assign({}, u); delete o.salt; delete o.hash; delete o.raw; delete o.tv; return o; }
+async function readUsers(env, fresh) {
+  if (!fresh && uCache.list && Date.now() - uCache.at < 30e3) return uCache.list;
+  const list = (await readTab(env, 'users')).map(norm);
+  uCache = { at: Date.now(), list }; return list;
 }
 async function saveUser(env, b, by) {
   const user = String(b.user || '').trim().toLowerCase();
   if (!/^[a-z0-9._-]{2,40}$/.test(user) || user === 'admin') return { error: 'User name: 2-40 letters, digits, dot, dash or underscore (not "admin").' };
-  if (b.remove) { await delRow(env, 'users', user); await logChange(env, by, 'delete', 'users', user, null); return { ok: true }; }
-  const role = ROLES.includes(b.role) ? b.role : 'view';
-  const cur = (await readUsers(env)).find(x => x.user === user);
-  const o = { role, active: b.active !== false };
+  const cur = (await readUsers(env, true)).find(x => x.user === user);
+  if (b.remove) { await delRow(env, 'users', user); uCache.at = 0; await logChange(env, by, 'delete', 'users', user, null); return { ok: true }; }
+  if (b.isNew && cur) return { error: 'There is already a user called ' + user + '.' };
+  const level = b.level === 'admin' ? 'admin' : 'custom';
+  const rights = {}; RIGHTS.forEach(k => rights[k] = !!(b.rights && b.rights[k]));
+  const o = { name: String(b.name || '').slice(0, 80), level, projects: level === 'admin' ? '*' : arr(b.projects), pages: level === 'admin' ? '*' : arr(b.pages), steps: level === 'admin' ? '*' : arr(b.steps),
+    rights, until: /^\d{4}-\d{2}-\d{2}$/.test(b.until || '') ? b.until : '', note: String(b.note || '').slice(0, 200), active: b.active !== false,
+    tv: cur ? cur.tv : 0, lastLogin: cur ? cur.lastLogin : '', salt: cur ? cur.salt : '', hash: cur ? cur.hash : '' };
+  if (level === 'custom' && o.projects !== '*' && !o.projects.length) return { error: 'Pick at least one project.' };
+  if (level === 'custom' && o.pages !== '*' && !o.pages.length) return { error: 'Pick at least one page.' };
   if (b.pass) {
-    if (String(b.pass).length < 6) return { error: 'Passcode: at least 6 characters.' };
-    const salt = b64u(crypto.getRandomValues(new Uint8Array(12)));
-    o.salt = salt; o.hash = await sha(salt + b.pass);
-  } else if (!cur) return { error: 'Give the new user a passcode.' };
-  else { o.salt = cur.salt; o.hash = cur.hash; }
-  await upsert(env, 'users', user, o, by);
-  await logChange(env, by, 'save', 'users', user, { role, active: o.active, passChanged: !!b.pass });
+    if (String(b.pass).length < 8) return { error: 'Passcode: at least 8 characters.' };
+    o.salt = b64u(crypto.getRandomValues(new Uint8Array(12))); o.hash = await sha(o.salt + b.pass); o.tv = (o.tv || 0) + (cur ? 1 : 0);
+  } else if (!cur || !cur.hash) return { error: 'Give the new user a passcode (use Generate).' };
+  if (b.signOut) o.tv = (o.tv || 0) + 1;
+  await upsert(env, 'users', user, o, by, true); uCache.at = 0;
+  await logChange(env, by, 'save', 'users', user, Object.assign({}, o, { salt: undefined, hash: undefined, passChanged: !!b.pass }));
   return { ok: true };
 }
 
@@ -185,14 +216,14 @@ async function readDb(env) {
   return out;
 }
 const colL = n => { let s = ''; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
-async function upsert(env, coll, id, data, by) {
+async function upsert(env, coll, id, data, by, keepBy) {
   if (coll === 'config') data = { value: data };
   const v = await readRaw(env, coll), h = (v[0] || ['id', 'updated', 'by']).slice();
   const keys = Object.keys(data).filter(k => !['id', 'updated', 'by'].includes(k));
   const order = (FIRST[coll] || []).filter(k => keys.includes(k)).concat(keys.filter(k => !(FIRST[coll] || []).includes(k)).sort());
   order.forEach(k => { if (!h.includes(k)) h.push(k); });
   if (h.length !== (v[0] || []).length) await gfetch(env, S_API(env) + '/values/' + RG(TABS[coll], '!A1') + '?valueInputOption=RAW', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values: [h] }) });
-  const row = h.map(k => k === 'id' ? id : k === 'updated' ? new Date().toISOString() : k === 'by' ? by : toCell(data[k]));
+  const row = h.map(k => k === 'id' ? id : k === 'updated' ? new Date().toISOString() : k === 'by' ? (keepBy && data.by ? data.by : by) : toCell(data[k]));
   const idx = v.findIndex((r, i) => i > 0 && String(r[0]) === id);
   if (idx > 0) await gfetch(env, S_API(env) + '/values/' + RG(TABS[coll], '!A' + (idx + 1) + ':' + colL(h.length - 1) + (idx + 1)) + '?valueInputOption=RAW', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values: [row] }) });
   else await gfetch(env, S_API(env) + '/values/' + RG(TABS[coll], '!A1') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values: [row] }) });
