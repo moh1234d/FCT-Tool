@@ -261,6 +261,9 @@ form.f .w{grid-column:1/-1}
 .tl .now .dot{border-color:var(--cert);color:var(--cert)}
 .tl .late .dot{border-color:var(--crit);color:var(--crit)}
 .box{background:var(--sf);border-radius:12px;padding:14px 16px;margin:14px 0}
+.syncb{padding:10px 14px;border-radius:10px;margin:0 0 14px;font-weight:600;display:flex;flex-wrap:wrap;gap:10px;align-items:center}.syncb.bad{background:color-mix(in srgb,var(--crit) 12%,var(--bg));color:var(--crit)}.syncb.wn{background:color-mix(in srgb,var(--warn) 14%,var(--bg));color:var(--warn)}
+.sck{display:flex;gap:10px;align-items:flex-start}.sck>span:first-child{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff;background:var(--ok)}.sck.bad>span:first-child{background:var(--crit)}.sck.wn>span:first-child{background:var(--warn)}
+
 .al{display:grid;gap:12px}
 .ag{border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .ag summary{display:flex;gap:10px;align-items:center;padding:12px 14px;cursor:pointer;font-weight:700;list-style:none;min-height:48px}
@@ -286,7 +289,7 @@ form.f .w{grid-column:1/-1}
 <header>
   <div class="brand"><b>Delivery Financial Control</b><span class="ver" id="ver">Vr.01</span><span class="src" id="src">Connecting to the database…</span><button class="btn sm" type="button" id="sout" hidden onclick="signOut(false)" style="background:transparent;color:#cfe2df;border-color:#ffffff40">Sign out</button><div class="newm" id="newm" hidden><button type="button" id="newb" aria-haspopup="true" aria-expanded="false">+ New ▾</button><menu><li><button type="button" data-new="c">New contract</button></li><li><button type="button" data-new="i">New payment (IPC)</button></li><li><button type="button" data-new="v">New variation order</button></li></menu></div></div>
   <nav id="nav">
-    <a href="#exec">Executive</a><a href="#dashboard">Dashboard</a><a href="#contracts">Contracts</a><a href="#invoices">Payments (IPCs)</a><a href="#variations">Variations</a><a href="#cashflow">Cash flow</a><a href="#alerts">Alerts <span class="badge" id="nb" hidden></span></a><a href="#setup">Settings</a>
+    <a href="#exec">Executive</a><a href="#dashboard">Dashboard</a><a href="#contracts">Contracts</a><a href="#invoices">Payments (IPCs)</a><a href="#variations">Variations</a><a href="#cashflow">Cash flow</a><a href="#alerts">Alerts <span class="badge" id="nb" hidden></span></a><a href="#users">Users</a><a href="#setup">Settings</a>
   </nav>
 </header>
 <div class="bar" id="fb">
@@ -303,7 +306,7 @@ form.f .w{grid-column:1/-1}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.12';
+const VERSION = 'Vr.13';
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
 const VO_PEND = new Set(VO_ST.slice(0,5));
@@ -474,13 +477,13 @@ $('#fclr').onclick = () => { F.co=F.pr=F.ct=F.st=''; pref('f',F); schedule(); };
 function scopeText(){ const p=[F.pr||F.co||'All projects']; if(F.ct) p.push(F.ct+' cost'); if(F.st) p.push(F.st); return p.join(' · '); }
 
 /* ------------------------------------------------------------ render core */
-const VIEWS = ['exec','dashboard','contracts','invoices','variations','cashflow','alerts','setup'];
+const VIEWS = ['exec','dashboard','contracts','invoices','variations','cashflow','alerts','users','setup'];
 const view = () => { const h = location.hash.slice(1); const v = VIEWS.includes(h) ? h : 'dashboard'; return pageOk(v) ? v : (VIEWS.find(pageOk) || 'setup'); };
 window.addEventListener('hashchange', () => { closeDr(); schedule(); window.scrollTo(0,0); });
 function schedule(){ if(renderQ) return; renderQ=true; requestAnimationFrame(()=>{ renderQ=false; try{ render(); }catch(e){ $('#main').innerHTML='<div class="empty"><h2>Something went wrong</h2><p class="mut">'+esc(e.message)+'</p></div>'; console.error(e); } }); }
 function render(){
   derive();
-  const v = view(); document.body.classList.toggle('cr', v==='dashboard');
+  const v = view(); document.body.classList.toggle('cr', v==='dashboard'); const fbar = $('#fb'); if (fbar) fbar.style.display = v==='users' ? 'none' : '';
   D.ipcs.forEach(i => { i.sv = ipcPortion(i) * i.val; });
   document.querySelectorAll('#nav a').forEach(a => a.getAttribute('href')==='#'+v ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'));
   const src = S.mode==='online' ? 'Google Drive · '+((ON.me&&ON.me.name)||ON.user||'')+(S.isAdmin?' (admin)':'') : S.mode==='shared' ? 'Shared database' : S.mode==='local' ? 'Saved in this browser only' : 'Connecting…';
@@ -498,8 +501,10 @@ function render(){
   const m = $('#main');
   const dbEmpty = () => !S.rows.length && !Object.keys(S.cnew||{}).length && !Object.keys(S.ipcs).length && !Object.keys(S.vos).length && !S.meta;
   if (S.mode==='shared' && S.loaded && !S.err && S.canWrite && !S.seeded && dbEmpty()){ S.seeded = true; setTimeout(() => { if (dbEmpty()){ toast('Empty database: loading the built-in sample data…'); loadSample(true); } }, 2500); }
-  if (!S.rows.length && !Object.keys(S.cnew||{}).length && v!=='setup'){ m.innerHTML = emptyState(); bindImport(m); return; }
-  ({exec:vExec, dashboard:vDash, contracts:vContracts, invoices:vIpcs, variations:vVos, cashflow:vCash, alerts:vAlerts, setup:vSetup})[v](m, al);
+  if (!S.rows.length && !Object.keys(S.cnew||{}).length && v!=='setup' && v!=='users'){ m.innerHTML = emptyState(); bindImport(m); return; }
+  ({exec:vExec, dashboard:vDash, contracts:vContracts, invoices:vIpcs, variations:vVos, cashflow:vCash, alerts:vAlerts, users:vUsers, setup:vSetup})[v](m, al);
+  const sb = syncBanner(); if (sb) m.insertAdjacentHTML('afterbegin', sb);
+  actView(v);
   if (S.slow) m.insertAdjacentHTML('afterbegin','<p class="note">The shared database has not answered yet; figures may be out of date.</p>');
 }
 function emptyState(){ return '<div class="empty"><h2>No contracts loaded yet</h2><p class="mut">Import the contracts database (FCT_Database or the Contracts Database .xlsm). The tool reads the sheet named “Contracts”.</p>'+(S.canWrite?'<p class="acts" style="justify-content:center"><label class="btn pri" style="display:inline-flex;align-items:center">Import Excel file<input type="file" accept=".xlsx,.xlsm,.xls" data-imp hidden></label><button class="btn" type="button" data-sample>Load sample data for testing</button></p>':'<p class="mut">Ask the owner to import the contracts.</p>')+'</div>'; }
@@ -971,7 +976,7 @@ const normCnt = v => { const m = /CNT\s*[-_ ]?\s*0*(\d+)/i.exec(String(v||'')); 
 const ipcKey = i => [normCnt(i.cnt), String(i.no||'').replace(/\s+/g,' ').trim(), String(i.rev||'').trim()].join('|').toLowerCase();
 async function importTracker(file){
   try{
-    toast('Reading '+file.name+'…'); const X = await loadX(); const wb = X.read(await file.arrayBuffer(), {type:'array', cellDates:true});
+    toast('Reading '+file.name+'…'); actLog('import', 'Payments tracker: ' + file.name); const X = await loadX(); const wb = X.read(await file.arrayBuffer(), {type:'array', cellDates:true});
     const norm = v => String(v==null?'':v).replace(/\s+/g,' ').trim().toLowerCase();
     let ws=null, aoa=null, hr=-1;
     for (const n of wb.SheetNames){ const a = X.utils.sheet_to_json(wb.Sheets[n], {header:1, raw:true, defval:null}); const r = a.findIndex((row,k)=>k<12 && row && row.some(c=>norm(c)==='cnt no.'||norm(c)==='cnt no')); if (r>=0){ ws=n; aoa=a; hr=r; break; } }
@@ -1053,6 +1058,7 @@ async function exportTracker(){
 }
 async function saveWb(X, wb, name){
   if (!can('xl')){ toast('Excel export is not enabled for your user. Ask the administrator.'); return; }
+  actLog('export', name);
   const buf = X.write(wb, {bookType:'xlsx', type:'array', cellDates:true});
   const blob = new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
   if (dlc){ try{ await dlc.save({filename:name, data:blob}); toast('Saved '+name); }catch(e){ if (e && e.code!=='declined') toast('Could not save the file: '+(e.message||e.code)); } }
@@ -1544,6 +1550,7 @@ function vSetup(m){
     if (stages.filter(s=>s.t==='pay').length!==1 || stages.filter(s=>s.t==='certify').length>1 || stages.filter(s=>s.t==='approve').length>1){ toast('Set one Payment stage, and at most one Certification and one Final approval stage.'); return; }
     const pI = stages.findIndex(s=>s.t==='pay'); if (stages.some((s,k)=>(s.t==='certify'||s.t==='approve') && k>pI)){ toast('Certification and Final approval must come before Payment.'); return; }
     const o = {paidBasis:fd.paidBasis, capCert:fd.capCert==='1', payTerm:num(fd.payTerm), reviewDays:Math.max(1,num(fd.reviewDays)||45), reviewEnd:fd.reviewEnd||'pay', vat:num(fd.vat), voAmber:num(fd.voAmber), voRed:num(fd.voRed), potInEac:fd.potInEac==='1', fcMin:Math.max(1,num(fd.fcMin)), fcUnd:Math.max(1,num(fd.fcUnd)), subDays:num(fd.subDays), startStage:Math.min(stages.length-1,Math.max(0,num(fd.startStage)-1)), docTypes:c.docTypes||DEF.docTypes, vendorTypes:c.vendorTypes||DEF.vendorTypes, stages, causes:m.querySelector('#causes').value.split('\n').map(x=>x.trim()).filter(Boolean), upd:new Date().toISOString()};
+    if (c.logKeepDays) o.logKeepDays = c.logKeepDays;
     try{ await put('config','settings',o); S.cfg=o; toast('Settings saved'); schedule(); }catch(e){} };
   m.querySelector('#sdef').onclick = async () => { if (await ask('Restore the default rules and stages?','Restore')){ const o = JSON.parse(JSON.stringify(DEF)); try{ await put('config','settings',o); S.cfg=o; toast('Defaults restored'); schedule(); }catch(e){} } };
 }
@@ -1591,7 +1598,7 @@ async function importFile(file){
 
 /* ------------------------------------------------------------ online mode (Vr.11): GitHub Pages + Cloudflare Worker + Google Drive */
 const API = (document.querySelector('meta[name="fct-api"]') || {}).content || '';
-const ON = { tok: null, user: '', role: '', cAt: 0, busy: false, cMod: '', cName: '', iv: null };
+const ON = { tok: null, user: '', role: '', cAt: 0, busy: false, cMod: '', cName: '', iv: null, lastDb: 0, lastC: 0, fails: 0, workerV: '' };
 const TK = 'fct_online_tok';
 async function apiFetch(path, opt){
   opt = opt || {}; const h = Object.assign({}, opt.headers || {});
@@ -1624,6 +1631,7 @@ function loginScreen(msg){
     }catch(err){ er.textContent = err.message; b.disabled = false; b.textContent = 'Sign in'; f.pass.select(); } };
 }
 function signOut(expired){
+  if (!expired && ON.tok){ actLog('sign-out', 'Signed out'); actFlush(true); }
   try{ localStorage.removeItem(TK); sessionStorage.removeItem(TK); }catch(e){}
   ON.tok = null; clearInterval(ON.iv); S.loaded = false; S.rows = []; S.ipcs = {}; S.vos = {}; S.cnew = {};
   loginScreen(expired ? 'Your sign-in has expired. Please sign in again.' : 'You are signed out.');
@@ -1633,6 +1641,7 @@ async function loadOnlineDb(){
   applyMe(j.me);
   const withId = o => { const r = {}; Object.entries(o || {}).forEach(([k, v]) => r[k] = Object.assign({}, v, {id: k})); return r; };
   S.ipcs = withId(j.ipcs); S.vos = withId(j.vos); S.cnew = j.cnew || {}; S.cfg = (j.config || {}).settings || {};
+  ON.lastDb = Date.now(); ON.workerV = j.v || '';
 }
 async function loadOnlineContracts(){
   const r = await apiFetch('/api/contracts');
@@ -1640,7 +1649,7 @@ async function loadOnlineContracts(){
   ON.cName = decodeURIComponent(r.headers.get('X-File-Name') || ''); ON.cMod = r.headers.get('X-File-Modified') || '';
   const X = await loadX(); const rows = parseContracts(X, await r.arrayBuffer());
   S.rows = rows; S.meta = {source: ON.cName || 'Contracts file on Google Drive', snapshot: ON.cMod ? ON.cMod.slice(0,10) : today(), at: new Date().toISOString(), rows: rows.length, live: true};
-  ON.cAt = Date.now();
+  ON.cAt = Date.now(); ON.lastC = Date.now();
 }
 async function startOnline(){
   S.mode = 'online'; S.loaded = false; S.err = null; document.body.classList.add('online'); schedule();
@@ -1651,17 +1660,30 @@ async function startOnline(){
 }
 async function refreshOnline(force){
   if (!ON.tok || ON.busy || (document.hidden && !force)) return; ON.busy = true;
-  try{ await loadOnlineDb(); if (force || Date.now() - ON.cAt > 10 * 60000) await loadOnlineContracts(); S.err = null; schedule(); if (force) toast('Data refreshed from Google Drive'); }
-  catch(e){ if (force) toast(e.message); }
+  try{ await loadOnlineDb(); if (force || Date.now() - ON.cAt > 10 * 60000) await loadOnlineContracts(); S.err = null; ON.fails = 0; schedule(); if (force) toast('Data refreshed from Google Drive'); }
+  catch(e){ ON.fails++; schedule(); if (force) toast(e.message); }
   ON.busy = false;
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.mode === 'online') refreshOnline(false); });
+async function docWrite(coll, id, data){
+  const cur = coll === 'config' ? null : (S[coll] || {})[id], base = cur && cur._h;
+  const send = force => apiFetch('/api/doc', {method: 'POST', body: JSON.stringify({coll, id, data, base, force: !!force})});
+  let r = await send(false), j = {}; try{ j = await r.json(); }catch(e){}
+  if (r.status === 409){
+    const c = j.conflict || {}, when = c.updated ? ' on ' + new Date(c.updated).toLocaleString('en-GB', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'}) : '';
+    actLog('conflict', coll + ' ' + id + ' changed by ' + (c.by || 'someone') + when);
+    if (!await ask('Someone else changed this record after you opened it (' + (c.by || 'unknown user') + when + '). ' + (data === null ? 'Delete it anyway?' : 'Save your version and replace their changes?'), data === null ? 'Delete anyway' : 'Replace their changes')){ refreshOnline(true); throw new Error('Not saved. The latest data was loaded so you can check their changes.'); }
+    r = await send(true); j = {}; try{ j = await r.json(); }catch(e){}
+  }
+  if (!r.ok || j.error) throw new Error(j.error || ('Server error ' + r.status));
+  return j;
+}
 async function onlinePut(coll, id, obj){
-  await apiJson('/api/doc', {method: 'POST', body: JSON.stringify({coll, id, data: obj})});
-  if (coll === 'ipcs' || coll === 'vos') S[coll][id] = Object.assign({}, obj, {id}); else if (coll === 'cnew') S.cnew[id] = obj; else if (coll === 'config' && id === 'settings') S.cfg = obj;
+  const j = await docWrite(coll, id, obj), ex = {_h: j.h, _by: ON.user};
+  if (coll === 'ipcs' || coll === 'vos') S[coll][id] = Object.assign({}, obj, {id}, ex); else if (coll === 'cnew') S.cnew[id] = Object.assign({}, obj, ex); else if (coll === 'config' && id === 'settings') S.cfg = obj;
   schedule();
 }
-async function onlineDel(coll, id){ await apiJson('/api/doc', {method: 'POST', body: JSON.stringify({coll, id, data: null})}); if (S[coll]) delete S[coll][id]; schedule(); }
+async function onlineDel(coll, id){ await docWrite(coll, id, null); if (S[coll]) delete S[coll][id]; schedule(); }
 
 /* ------------------------------------------------------------ user permissions (Vr.12) */
 const PERM_PAGES = [['exec','Executive'],['dashboard','Dashboard'],['contracts','Contracts'],['invoices','Payments (IPCs)'],['variations','Variations'],['cashflow','Cash flow'],['alerts','Alerts']];
@@ -1669,7 +1691,7 @@ const PERM_RIGHTS = [['contract','Add and edit contracts'],['ipc','Log and edit 
 function meP(){ return S.mode === 'online' ? (ON.me || null) : null; }
 function can(k){ const m = meP(); if (!m) return k === 'xl' ? true : !!S.canWrite; return !!(m.admin || (m.rights || {})[k]); }
 function canStep(k){ const m = meP(); if (!m) return !!S.canWrite; if (m.admin) return true; if (!(m.rights || {}).flow) return false; return m.steps === '*' || (m.steps || []).map(String).includes(String(k)); }
-function pageOk(v){ const m = meP(); if (!m || m.admin || v === 'setup') return true; return m.pages === '*' || (m.pages || []).includes(v); }
+function pageOk(v){ const m = meP(); if (v === 'users') return !!(m && m.admin); if (!m || m.admin || v === 'setup') return true; return m.pages === '*' || (m.pages || []).includes(v); }
 function projOk(p){ const m = meP(); if (!m || m.admin || m.projects === '*') return true; return (m.projects || []).includes(p); }
 const projLimited = () => { const m = meP(); return !!(m && !m.admin && m.projects !== '*'); };
 function applyMe(me){ ON.me = me; ON.user = me.user; S.isAdmin = !!me.admin; S.uid = me.user; S.canWrite = !!(me.admin || Object.values(me.rights || {}).some(Boolean)); }
@@ -1688,16 +1710,18 @@ function onlineSetup(m){
   const host = m.querySelector('.grid2') || m, me = ON.me || {};
   const sec = document.createElement('section'); sec.className = 'card'; sec.style.marginBottom = '18px';
   sec.innerHTML = `<h2>Online database and your access</h2>
-    <dl class="dl">${[['Signed in as', (me.name && me.name !== me.user ? me.name + ' (' + me.user + ')' : me.user) + (me.admin ? ' · administrator' : '')], ['Your access', ''], ['Contracts', (ON.cName || '–') + ' on Google Drive (read live)'], ['Contracts file last changed', ON.cMod ? new Date(ON.cMod).toLocaleString('en-GB') : '–'], ['IPCs, VOs, added contracts, settings', 'Google Sheet “FCT Database” on Google Drive']].map(([k,v]) => `<div><dt>${esc(k)}</dt><dd>${k === 'Your access' ? accessTags(Object.assign({level: me.admin ? 'admin' : 'custom'}, me)) : esc(v)}</dd></div>`).join('')}</dl>
-    <div class="acts"><button class="btn" type="button" id="onref">Refresh data now</button><button class="btn" type="button" id="onout">Sign out</button></div>
-    <p class="note">The page refreshes the data every minute and reads the contracts file again every 10 minutes.${me.admin ? '' : ' Only administrators can change the rules below.'}</p>
-    ${me.admin ? `<div class="box" id="usrbox"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">Users and access</h3><span class="acts" style="margin:0"><button class="btn pri" type="button" id="uadd">+ Add user</button><button class="btn" type="button" id="uxl">Export users to Excel</button></span></div>
-      <div id="ufresh"></div><div id="ulist" style="margin-top:10px"><p class="mut">Loading users…</p></div>
-      <p class="note">Each person signs in with their own passcode. Passcodes are stored scrambled and can't be shown again: if someone forgets theirs, use “New passcode”. The main administrator signs in as “admin” with the passcode kept in Cloudflare. Changes apply at the person's next refresh (within a minute).</p></div>` : ''}`;
+    <dl class="dl">${[['Signed in as', (me.name && me.name !== me.user ? me.name + ' (' + me.user + ')' : me.user) + (me.admin ? ' · administrator' : '')], ['Your access', ''], ['Data last refreshed', ON.lastDb ? new Date(ON.lastDb).toLocaleTimeString('en-GB') : '–']].map(([k,v]) => `<div><dt>${esc(k)}</dt><dd>${k === 'Your access' ? accessTags(Object.assign({level: me.admin ? 'admin' : 'custom'}, me)) : esc(v)}</dd></div>`).join('')}</dl>
+    <div class="acts"><button class="btn" type="button" id="onref">Refresh data now</button><button class="btn" type="button" id="onout">Sign out</button>${me.admin ? '<a class="btn pri" href="#users">Users, activity and sync</a>' : ''}</div>
+    <p class="note">The page refreshes the data every minute and reads the contracts file again every 10 minutes.${me.admin ? '' : ' Only administrators can change the rules below.'}</p>`;
   host.parentNode.insertBefore(sec, host);
   sec.querySelector('#onref').onclick = () => refreshOnline(true);
   sec.querySelector('#onout').onclick = () => signOut(false);
-  if (!me.admin) return;
+}
+function usersBox(sec){
+  const me = ON.me || {};
+  sec.innerHTML = `<div class="box" id="usrbox"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">Users and access</h3><span class="acts" style="margin:0"><button class="btn pri" type="button" id="uadd">+ Add user</button><button class="btn" type="button" id="uxl">Export users to Excel</button></span></div>
+      <div id="ufresh"></div><div id="ulist" style="margin-top:10px"><p class="mut">Loading users…</p></div>
+      <p class="note">Each person signs in with their own passcode. Passcodes are stored scrambled and can't be shown again: if someone forgets theirs, use “New passcode”. The main administrator signs in as “admin” with the passcode kept in Cloudflare. Changes apply at the person's next refresh (within a minute).</p></div>`;
   let users = [];
   const showFresh = (name, user, pass) => { sec.querySelector('#ufresh').innerHTML = `<div class="note" style="border-color:var(--cert);margin-top:10px"><b>Passcode for ${esc(name || user)} (user name “${esc(user)}”):</b> <code style="font-size:15px;padding:2px 8px;background:var(--sf2);border-radius:6px">${esc(pass)}</code> <button class="btn sm" type="button" id="ucopy">Copy</button><div class="sm mut">Copy it now and send it to the person. It can't be shown again.</div></div>`;
     sec.querySelector('#ucopy').onclick = async () => { try{ await navigator.clipboard.writeText('User name: ' + user + '\nPasscode: ' + pass); toast('Copied'); }catch(e){ toast('Select the passcode and copy it'); } }; };
@@ -1781,6 +1805,109 @@ function onlineSetup(m){
     X.utils.book_append_sheet(wb, ws, 'Users'); await saveWb(X, wb, 'FCT_Users_' + today() + '.xlsx');
   };
   loadUsers();
+}
+
+/* ------------------------------------------------------------ activity logging, sync status and Users page (Vr.13) */
+const ACT = { q: [], busy: false, last: '', iv: null };
+function devShort(){ const ua = navigator.userAgent || ''; const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : 'Other'; const br = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : /Firefox\//.test(ua) ? 'Firefox' : ''; return os + (br ? ' ' + br : ''); }
+function actLog(k, d){
+  if (S.mode !== 'online' || !ON.tok) return;
+  d = String(d == null ? '' : d).replace(/\s+/g, ' ').trim().slice(0, 280);
+  const l = ACT.q[ACT.q.length - 1]; if (l && l.k === k && l.d === d && Date.now() - Date.parse(l.t) < 2000) return;
+  ACT.q.push({t: new Date().toISOString(), k, d, pg: location.hash.slice(1) || 'dashboard'}); if (ACT.q.length > 400) ACT.q.splice(0, ACT.q.length - 400);
+}
+async function actFlush(unload){
+  if (S.mode !== 'online' || !ON.tok || !ACT.q.length || ACT.busy) return; ACT.busy = true; const ev = ACT.q.splice(0, 80);
+  try{ const r = await fetch(API + '/api/activity', {method: 'POST', keepalive: !!unload, headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + ON.tok}, body: JSON.stringify({events: ev, dev: devShort()})}); if (!r.ok && r.status !== 401) ACT.q = ev.concat(ACT.q).slice(-400); }
+  catch(e){ ACT.q = ev.concat(ACT.q).slice(-400); }
+  ACT.busy = false;
+}
+setInterval(() => actFlush(false), 20000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) actFlush(true); });
+window.addEventListener('pagehide', () => actFlush(true));
+Object.assign(window, {startOnline, refreshOnline, signOut, put, actFlush, __fct: {S, ON, ACT}}); // async functions inside the block are not global, inline buttons need them
+window.addEventListener('error', e => { try{ actLog('error', (e.message || 'Error') + (e.lineno ? ' (line ' + e.lineno + ')' : '')); }catch(_){} });
+window.addEventListener('unhandledrejection', e => { try{ actLog('error', 'Unhandled: ' + String(e.reason && e.reason.message || e.reason).slice(0, 200)); }catch(_){} });
+function actView(v){
+  const sig = v + '|' + [F.co, F.pr, F.ct, F.st].join('|'); if (sig === ACT.last) return; ACT.last = sig;
+  const lab = {exec:'Executive', dashboard:'Dashboard', contracts:'Contracts', invoices:'Payments (IPCs)', variations:'Variations', cashflow:'Cash flow', alerts:'Alerts', users:'Users', setup:'Settings'}[v] || v;
+  const f = [F.co && 'company: ' + F.co, F.pr && 'project: ' + F.pr, F.ct && 'cost type: ' + F.ct, F.st && 'stage: ' + F.st].filter(Boolean).join(' · ');
+  actLog('view', lab + (f ? ' · ' + f : ''));
+}
+function syncBanner(){
+  if (S.mode !== 'online' || !S.loaded) return '';
+  if (!navigator.onLine) return '<div class="syncb bad" role="status">You are offline. The figures shown are from ' + (ON.lastDb ? new Date(ON.lastDb).toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'}) : 'earlier') + ' and changes cannot be saved until the connection is back.</div>';
+  const age = ON.lastDb ? Date.now() - ON.lastDb : 0;
+  if (ON.fails && age > 5 * 60000) return `<div class="syncb bad" role="status">The data could not be refreshed for ${Math.round(age / 60000)} minutes, so figures may be out of date (last updated ${new Date(ON.lastDb).toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'})}). <button class="btn sm" type="button" onclick="refreshOnline(true)">Try again</button></div>`;
+  if (ON.workerV && ON.workerV !== VERSION && S.isAdmin) return `<div class="syncb wn" role="status">This page is ${esc(VERSION)} but the server (Cloudflare Worker) is ${esc(ON.workerV)}. Update the one that is older so both match.</div>`;
+  return '';
+}
+
+function vUsers(m){
+  if (S.mode !== 'online' || !S.isAdmin){ m.innerHTML = '<div class="empty"><h2>Administrators only</h2></div>'; return; }
+  const c = cfg();
+  m.innerHTML = `<div class="head"><div><h1>Users and system</h1><p class="mut">Who can use the tool, what they did, and whether the online files are in sync.</p></div></div>
+  <nav class="exnav" aria-label="Sections"><a href="#us1">1 · Users and access</a><a href="#us2">2 · Activity log</a><a href="#us3">3 · Online files and sync</a></nav>
+  <section class="exsec" id="us1" style="padding:0"></section>
+  <section class="card exsec" id="us2"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">Activity log</h2>
+      <span class="acts" style="margin:0"><button class="btn" type="button" id="alref">Refresh</button><button class="btn" type="button" id="alxl">Export to Excel</button></span></div>
+    <div class="tools" style="margin-top:12px"><label class="sm">Period<select id="alper"><option value="1">Today</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="3650">Everything kept</option></select></label>
+      <label class="sm">User<select id="alusr"><option value="">All users</option></select></label>
+      <label class="sm">Type<select id="altyp"><option value="">All types</option><option value="sign-in">Sign-ins</option><option value="sign-in failed">Failed sign-ins</option><option value="sign-out">Sign-outs</option><option value="view">Page views</option><option value="save">Records saved</option><option value="delete">Records deleted</option><option value="export">Exports</option><option value="import">Imports</option><option value="error">Errors</option></select></label>
+      <input type="search" id="alq" placeholder="Search details…" aria-label="Search the activity log"></div>
+    <div id="alsum" class="exfl" style="margin-top:12px"></div><div id="altbl" style="margin-top:12px"><p class="mut">Loading…</p></div>
+    <div class="acts"><label class="sm">Keep the activity log for <select id="alkeep">${[90,180,365,730].map(d => `<option value="${d}" ${num(c.logKeepDays || 180) === d ? 'selected' : ''}>${d} days</option>`).join('')}</select></label><span class="mut sm">Older entries are removed automatically from the “Activity log” and “Change log” tabs of the FCT Database Sheet.</span></div></section>
+  <section class="card exsec" id="us3"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">Online files and sync status</h2><button class="btn" type="button" id="stref">Check again</button></div><div id="stbody" style="margin-top:12px"><p class="mut">Checking…</p></div></section>`;
+  m.querySelectorAll('.exnav a').forEach(a => a.onclick = e => { e.preventDefault(); const el = m.querySelector(a.getAttribute('href')); if (el) el.scrollIntoView({behavior: 'smooth', block: 'start'}); });
+  usersBox(m.querySelector('#us1'));
+  // activity log
+  let items = [];
+  const typL = {'sign-in':'Sign-in', 'sign-in failed':'Failed sign-in', 'sign-out':'Sign-out', view:'Page view', save:'Saved', delete:'Deleted', export:'Export', import:'Import', error:'Error'};
+  const typC = {'sign-in failed':'crit', error:'crit', delete:'warn', save:'ok', export:'cert', import:'cert'};
+  const filt = () => { const u = $('#alusr').value, t = $('#altyp').value, q = $('#alq').value.trim().toLowerCase(); return items.filter(x => (!u || x.u === u) && (!t || x.k === t) && (!q || (x.d + ' ' + x.pg + ' ' + x.dev).toLowerCase().includes(q))); };
+  const draw = () => {
+    const ls = filt(), users = new Set(ls.map(x => x.u)), cnt = k => ls.filter(x => x.k === k).length;
+    $('#alsum').innerHTML = [['Entries', ls.length, ''], ['People', users.size, ''], ['Sign-ins', cnt('sign-in'), ''], ['Records saved', cnt('save'), 'gd'], ['Failed sign-ins', cnt('sign-in failed'), cnt('sign-in failed') ? 'bad' : ''], ['Errors', cnt('error'), cnt('error') ? 'bad' : '']].map(([l,v,cl]) => `<div class="${cl}"><div class="l">${l}</div><div class="v">${v}</div></div>`).join('');
+    const show = ls.slice(0, 500);
+    $('#altbl').innerHTML = ls.length ? `<div class="scroll"><table><thead><tr><th>When</th><th>User</th><th>Type</th><th>Page</th><th>Details</th><th>Device</th></tr></thead><tbody>${show.map(x => `<tr><td style="white-space:nowrap" class="sm">${esc(new Date(x.t).toLocaleString('en-GB', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'}))}</td><td><b>${esc(x.u)}</b></td><td><span class="tag ${typC[x.k] || ''}">${esc(typL[x.k] || x.k)}</span></td><td class="sm">${esc(x.pg)}</td><td class="sm" style="max-width:520px;overflow-wrap:anywhere">${esc(x.d)}</td><td class="sm mut">${esc(x.dev)}</td></tr>`).join('')}</tbody></table></div>${ls.length > show.length ? `<p class="mut sm">Showing the latest 500 of ${ls.length}. Use the filters or Export to Excel for all.</p>` : ''}` : '<p class="mut">No activity for these filters.</p>';
+  };
+  const load = async () => { $('#altbl').innerHTML = '<p class="mut">Loading…</p>';
+    try{ await actFlush(false); const j = await apiJson('/api/activity?days=' + $('#alper').value); items = j.items || [];
+      const cur = $('#alusr').value; $('#alusr').innerHTML = '<option value="">All users</option>' + [...new Set(items.map(x => x.u))].sort().map(u => `<option ${u === cur ? 'selected' : ''}>${esc(u)}</option>`).join(''); draw();
+      if (j.pruned) toast(j.pruned + ' old log entries removed (kept ' + j.keep + ' days)');
+    }catch(e){ $('#altbl').innerHTML = '<p class="tc">' + esc(e.message) + '</p>'; } };
+  ['#alusr', '#altyp'].forEach(s => $(s).onchange = draw); $('#alq').oninput = draw; $('#alper').onchange = load; $('#alref').onclick = load;
+  $('#alkeep').onchange = async e => { try{ await put('config', 'settings', Object.assign({}, S.cfg || {}, {logKeepDays: num(e.target.value)})); toast('The activity log is now kept ' + e.target.value + ' days'); }catch(_){} };
+  $('#alxl').onclick = async () => { const ls = filt(); if (!ls.length){ toast('Nothing to export.'); return; } const X = await loadX(), wb = X.utils.book_new();
+    const ws = X.utils.json_to_sheet(ls.map(x => ({When: new Date(x.t).toLocaleString('en-GB'), User: x.u, Type: typL[x.k] || x.k, Page: x.pg, Details: x.d, Device: x.dev})));
+    ws['!cols'] = [{wch:20},{wch:16},{wch:14},{wch:14},{wch:90},{wch:22}]; X.utils.book_append_sheet(wb, ws, 'Activity'); actLog('export', 'Activity log (' + ls.length + ' entries)'); await saveWb(X, wb, 'FCT_Activity_Log_' + today() + '.xlsx'); };
+  load();
+  // online files and sync status
+  const st = async () => { const b = $('#stbody'); b.innerHTML = '<p class="mut">Checking…</p>';
+    let j; try{ j = await apiJson('/api/status'); }catch(e){ b.innerHTML = '<p class="tc">' + esc(e.message) + '</p>'; return; }
+    const row = (ok, t, d) => `<div class="sck ${ok === true ? 'ok' : ok === false ? 'bad' : 'wn'}"><span aria-hidden="true">${ok === true ? '✓' : ok === false ? '✕' : '!'}</span><span><b>${t}</b>${d ? '<br><span class="mut sm">' + d + '</span>' : ''}</span></div>`;
+    const when = x => x ? esc(new Date(x).toLocaleString('en-GB', {day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'})) : '–';
+    const ageMin = ON.lastDb ? Math.round((Date.now() - ON.lastDb) / 60000) : null;
+    const sec = Object.entries(j.secrets || {}).filter(([,v]) => !v).map(([k]) => k);
+    b.innerHTML = `<div class="grid2" style="gap:16px">
+      <div class="box" style="margin:0"><h3>Connections</h3><div style="display:grid;gap:10px">
+        ${row(true, 'Server (Cloudflare Worker fct-tool-api) ' + esc(j.worker), j.worker === VERSION ? 'Same version as this page.' : 'This page is ' + esc(VERSION) + ': update the older one so both match.')}
+        ${row(sec.length ? false : true, sec.length ? 'Missing secrets: ' + esc(sec.join(', ')) : 'All secrets are set', sec.length ? 'Add them in Cloudflare › Workers › fct-tool-api › Settings › Variables and Secrets.' : '')}
+        ${j.google && j.google.ok ? row(true, 'Google Drive sign-in works', 'Through your Google Cloud app “KEC Delivery Dashboard”.') : row(false, 'Google Drive sign-in failed', esc((j.google || {}).error || '') + ((j.google || {}).revoked ? '<br>The refresh token was revoked or expired. Make a new one in the OAuth Playground and paste it into the GOOGLE_REFRESH_TOKEN secret. Keep the Google Cloud app “In production”, or tokens expire after 7 days.' : ''))}
+        ${row(navigator.onLine, navigator.onLine ? 'This device is online' : 'This device is offline', '')}
+      </div></div>
+      <div class="box" style="margin:0"><h3>This browser</h3><div style="display:grid;gap:10px">
+        ${row(ageMin != null && ageMin <= 2 ? true : ageMin != null && ageMin <= 10 ? null : false, 'Data last refreshed ' + (ON.lastDb ? when(ON.lastDb) : '–'), ageMin != null ? ageMin + ' min ago · refreshes every minute' + (ON.fails ? ' · ' + ON.fails + ' failed attempt(s) since the last success' : '') : '')}
+        ${row(ON.lastC ? true : false, 'Contracts file last read ' + (ON.lastC ? when(ON.lastC) : '–'), (S.rows.length ? S.rows.length + ' contract lines read' : '') + ' · read again every 10 minutes')}
+        ${row(ACT.q.length < 50, 'Activity entries waiting to be sent: ' + ACT.q.length, 'Sent every 20 seconds and when the page is closed.')}
+      </div></div></div>
+    <div class="grid2" style="gap:16px;margin-top:16px">
+      <div class="box" style="margin:0"><h3>Contracts file (read only)</h3>${j.contracts && !j.contracts.error ? `<dl class="dl">${[['File', j.contracts.name], ['Last changed', when(j.contracts.modifiedTime)], ['Changed by', (j.contracts.lastModifyingUser || {}).displayName || '–'], ['Size', j.contracts.size ? Math.round(j.contracts.size / 1024) + ' KB' : '–']].map(([k,v]) => `<div><dt>${k}</dt><dd>${esc(String(v))}</dd></div>`).join('')}</dl>${j.contracts.webViewLink ? `<p><a href="${esc(j.contracts.webViewLink)}" target="_blank" rel="noopener">Open in Google Drive</a></p>` : ''}${ON.cMod && j.contracts.modifiedTime && ON.cMod !== j.contracts.modifiedTime ? row(null, 'The file changed after this browser read it', 'It is read again within 10 minutes, or press Refresh data now.') : ''}` : row(false, 'Cannot read the contracts file', esc((j.contracts || {}).error || ''))}</div>
+      <div class="box" style="margin:0"><h3>FCT Database (Google Sheet)</h3>${j.sheet && !j.sheet.error ? `<dl class="dl">${[['File', j.sheet.name], ['Last changed', when(j.sheet.modifiedTime)], ['Changed by', (j.sheet.lastModifyingUser || {}).displayName || '–']].map(([k,v]) => `<div><dt>${k}</dt><dd>${esc(String(v))}</dd></div>`).join('')}</dl>
+        <table style="margin-top:8px"><thead><tr><th>Tab</th><th class="num">Rows</th></tr></thead><tbody>${(j.tabs || []).map(t => `<tr><td>${esc(t.tab)}</td><td class="num">${t.rows}</td></tr>`).join('')}</tbody></table>${j.sheet.webViewLink ? `<p><a href="${esc(j.sheet.webViewLink)}" target="_blank" rel="noopener">Open in Google Drive</a></p>` : ''}<p class="mut sm">You can edit the Sheet directly. If someone saves a record in the tool after it was changed in the Sheet, the tool asks before overwriting.</p>` : row(false, 'Cannot read the FCT Database Sheet', esc((j.sheet || {}).error || ''))}</div>
+    </div>`;
+  };
+  $('#stref').onclick = st; st();
 }
 
 const vSetupBase = vSetup; vSetup = function(m){ vSetupBase(m); if (S.mode==='online') onlineSetup(m); };
