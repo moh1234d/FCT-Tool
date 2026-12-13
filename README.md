@@ -1,1 +1,10 @@
-# FCT-Tool
+# Delivery Financial Control Tool (FCT)
+
+Front end of the Delivery Financial Control Tool, served by GitHub Pages.
+
+- **Page:** `index.html` (version shown in the header, e.g. Vr.11). It holds no project data.
+- **Data:** read and written through the Cloudflare Worker `fct-tool-api`:
+  - contracts are read live from the contracts file on Google Drive;
+  - IPCs, VOs, contracts added in the tool, settings, users and a change log are kept in the Google Sheet "FCT Database" on Google Drive.
+- **Sign-in:** user names and passcodes managed by the administrator in Settings.
+- `worker/worker.js` is a copy of the Worker code, kept here for reference.
