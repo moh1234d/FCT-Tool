@@ -1,10 +1,13 @@
-// FCT Tool API - Cloudflare Worker (Vr.13)
+// FCT Tool API - Cloudflare Worker (Vr.14)
 // Reads the contracts file from Google Drive and keeps the tool's records in the "FCT Database" Google Sheet.
 // Secrets: GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN, TOKEN_SECRET, ADMIN_PASS
-// Vars: GOOGLE_CLIENT_ID, FCT_SHEET_ID, DRIVE_CONTRACTS_FILE, ALLOWED_ORIGINS (comma separated)
+// Vars: GOOGLE_CLIENT_ID, FCT_SHEET_ID, DRIVE_CONTRACTS_FILE, ALLOWED_ORIGINS (comma separated), optional ACT_SHEET_ID
+// The activity log lives in its own Google Sheet "FCT Activity Log" (created next to the FCT Database on first use).
 
-const VER = 'Vr.13';
-const TABS = { cnew: 'Contracts added', ipcs: 'IPCs', vos: 'VOs', config: 'Config', users: 'Users', log: 'Change log', act: 'Activity log' };
+const VER = 'Vr.14';
+const TABS = { cnew: 'Contracts added', ipcs: 'IPCs', vos: 'VOs', config: 'Config', users: 'Users', log: 'Change log' };
+const ACT_TAB = 'Activity log', ACT_NAME = 'FCT Activity Log', ACT_HEAD = ['when', 'user', 'action', 'page', 'details', 'device'];
+let actRef = null, actP = null;
 let pruneAt = 0;
 const FIRST = { cnew: ['cnt','nm','v','p','f','val','avo','pvo','status'], ipcs: ['lk','cnt','no','rev','vendor','vendSubOn','subOn','netVat','stage','certCum','certOn','apprOn','paidOn','paidAmt','curStatus'], vos: ['lk','no','status','title','claimed','assessed','approved','raisedOn','subOn','apprOn'], config: [] };
 const DATE_KEY = /(On|Due)$|^(perFrom|perTo|cd|ntp|rc|snapshot)$/;
@@ -193,7 +196,7 @@ async function ensureTabs(env) {
       body: JSON.stringify({ requests: missing.map(title => ({ addSheet: { properties: { title, gridProperties: { frozenRowCount: 1 } } } })) }) })).json();
     res.replies.forEach(r => { const pr = r.addSheet.properties; have[pr.title] = pr.sheetId; });
     for (const t of missing) {
-      const head = t === TABS.log ? ['when', 'user', 'action', 'collection', 'id', 'details'] : t === TABS.act ? ['when', 'user', 'action', 'page', 'details', 'device'] : ['id', 'updated', 'by'];
+      const head = t === TABS.log ? ['when', 'user', 'action', 'collection', 'id', 'details'] : ['id', 'updated', 'by'];
       await gfetch(env, S_API(env) + '/values/' + RG(t, '!A1') + '?valueInputOption=RAW', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values: [head] }) });
     }
     const sh1 = meta.sheets.find(s => s.properties.title === 'Sheet1');
@@ -257,9 +260,56 @@ async function delRow(env, coll, id) {
   const idx = v.findIndex((r, i) => i > 0 && String(r[0]) === id); if (idx < 1) return;
   await gfetch(env, S_API(env) + ':batchUpdate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ requests: [{ deleteDimension: { range: { sheetId: ids[TABS[coll]], dimension: 'ROWS', startIndex: idx, endIndex: idx + 1 } } }] }) });
 }
+const SH = id => 'https://sheets.googleapis.com/v4/spreadsheets/' + id;
+const DRV = 'https://www.googleapis.com/drive/v3/files';
+async function actSheet(env) {
+  if (actRef) return actRef;
+  if (!actP) actP = findOrMakeAct(env).then(r => (actRef = r), e => { actP = null; throw e; });
+  return actP;
+}
+async function sheetIdOf(env, sid) {
+  const m = await (await gfetch(env, SH(sid) + '?fields=sheets.properties')).json();
+  const t = m.sheets.find(x => x.properties.title === ACT_TAB) || m.sheets[0]; return t.properties.sheetId;
+}
+async function findOrMakeAct(env) {
+  if (env.ACT_SHEET_ID) return { id: env.ACT_SHEET_ID, gid: await sheetIdOf(env, env.ACT_SHEET_ID) };
+  const v = await readRaw(env, 'config'); const h = v[0] || [];
+  const row = v.find((x, i) => i > 0 && String(x[0]) === 'files');
+  let saved = {}; try { saved = row ? JSON.parse(row[h.indexOf('value')] || '{}') : {}; } catch (e) {}
+  if (saved.act) { try { return { id: saved.act, gid: await sheetIdOf(env, saved.act) }; } catch (e) {} }
+  let parent = '';
+  try { parent = ((await (await gfetch(env, DRV + '/' + env.FCT_SHEET_ID + '?fields=parents')).json()).parents || [])[0] || ''; } catch (e) {}
+  let id = '';
+  try {
+    const q = "name='" + ACT_NAME + "' and mimeType='application/vnd.google-apps.spreadsheet' and trashed=false" + (parent ? " and '" + parent + "' in parents" : '');
+    const f = await (await gfetch(env, DRV + '?q=' + encodeURIComponent(q) + '&fields=files(id)&orderBy=createdTime')).json();
+    if (f.files && f.files.length) id = f.files[0].id;
+  } catch (e) {}
+  let gid;
+  if (id) gid = await sheetIdOf(env, id);
+  else {
+    const c = await (await gfetch(env, 'https://sheets.googleapis.com/v4/spreadsheets', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ properties: { title: ACT_NAME }, sheets: [{ properties: { title: ACT_TAB, gridProperties: { frozenRowCount: 1 } } }] }) })).json();
+    id = c.spreadsheetId; gid = c.sheets[0].properties.sheetId;
+    await gfetch(env, SH(id) + '/values/' + RG(ACT_TAB, '!A1') + '?valueInputOption=RAW', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values: [ACT_HEAD] }) });
+    if (parent) { try { const cur = ((await (await gfetch(env, DRV + '/' + id + '?fields=parents')).json()).parents || []).join(','); await gfetch(env, DRV + '/' + id + '?addParents=' + parent + (cur ? '&removeParents=' + cur : ''), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: '{}' }); } catch (e) {} }
+  }
+  // move rows from the old "Activity log" tab of the FCT Database (Vr.13), then remove that tab
+  try {
+    const ids = await ensureTabs(env);
+    if (ACT_TAB in ids) {
+      const old = ((await (await gfetch(env, S_API(env) + '/values/' + RG(ACT_TAB) + '?valueRenderOption=UNFORMATTED_VALUE')).json()).values || []).slice(1).filter(r => r[0]);
+      if (old.length) await gfetch(env, SH(id) + '/values/' + RG(ACT_TAB, '!A1') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values: old }) });
+      await gfetch(env, S_API(env) + ':batchUpdate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ requests: [{ deleteSheet: { sheetId: ids[ACT_TAB] } }] }) });
+      delete ids[ACT_TAB];
+    }
+  } catch (e) {}
+  try { await upsert(env, 'config', 'files', Object.assign({}, saved, { act: id }), 'system'); } catch (e) {}
+  return { id, gid };
+}
 async function appendAct(env, rows) {
-  await ensureTabs(env);
-  await gfetch(env, S_API(env) + '/values/' + RG(TABS.act, '!A1') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values: rows }) });
+  const a = await actSheet(env);
+  await gfetch(env, SH(a.id) + '/values/' + RG(ACT_TAB, '!A1') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values: rows }) });
 }
 function hashRow(r) { const a = r.slice(3).map(x => x === undefined || x === null ? '' : x); while (a.length && a[a.length - 1] === '') a.pop(); const s = JSON.stringify(a); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
 async function rowHash(env, coll, id) {
@@ -269,19 +319,19 @@ async function rowHash(env, coll, id) {
 async function keepDays(env) {
   try { const v = await readRaw(env, 'config'); const h = v[0] || []; const r = v.find((x, i) => i > 0 && String(x[0]) === 'settings'); if (!r) return 180; const o = JSON.parse(r[h.indexOf('value')] || '{}'); return Number(o.logKeepDays) || 180; } catch (e) { return 180; }
 }
-async function prune(env, tab, keep) {
-  const ids = await ensureTabs(env);
-  const r = await (await gfetch(env, S_API(env) + '/values/' + RG(tab, '!A:A'))).json(); const col = (r.values || []).map(x => x[0]);
+async function prune(env, sid, gid, tab, keep) {
+  const r = await (await gfetch(env, SH(sid) + '/values/' + RG(tab, '!A:A'))).json(); const col = (r.values || []).map(x => x[0]);
   const cut = new Date(Date.now() - keep * 864e5).toISOString(); let n = 0;
   for (let i = 1; i < col.length; i++) { if (String(col[i] || '') < cut) n = i; else break; }
-  if (n > 0) await gfetch(env, S_API(env) + ':batchUpdate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ requests: [{ deleteDimension: { range: { sheetId: ids[tab], dimension: 'ROWS', startIndex: 1, endIndex: n + 1 } } }] }) });
+  if (n > 0) await gfetch(env, SH(sid) + ':batchUpdate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ requests: [{ deleteDimension: { range: { sheetId: gid, dimension: 'ROWS', startIndex: 1, endIndex: n + 1 } } }] }) });
   return n;
 }
 async function readActivity(env, days) {
-  await ensureTabs(env);
+  const ids = await ensureTabs(env), a = await actSheet(env);
   const keep = await keepDays(env); let pruned = 0;
-  if (Date.now() - pruneAt > 6 * 3600e3) { pruneAt = Date.now(); try { pruned = (await prune(env, TABS.act, keep)) + (await prune(env, TABS.log, keep)); } catch (e) {} }
-  const r = await (await gfetch(env, S_API(env) + '/values:batchGet?ranges=' + RG(TABS.act) + '&ranges=' + RG(TABS.log) + '&valueRenderOption=UNFORMATTED_VALUE')).json();
+  if (Date.now() - pruneAt > 6 * 3600e3) { pruneAt = Date.now(); try { pruned = (await prune(env, a.id, a.gid, ACT_TAB, keep)) + (await prune(env, env.FCT_SHEET_ID, ids[TABS.log], TABS.log, keep)); } catch (e) {} }
+  const [ra, rl] = await Promise.all([gfetch(env, SH(a.id) + '/values/' + RG(ACT_TAB) + '?valueRenderOption=UNFORMATTED_VALUE').then(x => x.json()), gfetch(env, S_API(env) + '/values/' + RG(TABS.log) + '?valueRenderOption=UNFORMATTED_VALUE').then(x => x.json())]);
+  const r = { valueRanges: [ra, rl] };
   const since = new Date(Date.now() - Math.min(days, 3650) * 864e5).toISOString(), out = [];
   ((r.valueRanges[0] || {}).values || []).slice(1).forEach(x => { if (String(x[0] || '') >= since) out.push({ t: x[0], u: x[1] || '', k: x[2] || '', pg: x[3] || '', d: x[4] || '', dev: x[5] || '' }); });
   ((r.valueRanges[1] || {}).values || []).slice(1).forEach(x => { if (String(x[0] || '') >= since) out.push({ t: x[0], u: x[1] || '', k: x[2] === 'delete' ? 'delete' : 'save', pg: x[3] || '', d: (x[4] || '') + (x[5] ? ' · ' + String(x[5]).slice(0, 240) : ''), dev: '' }); });
@@ -294,6 +344,7 @@ async function status(env) {
   const meta = async id => (await gfetch(env, 'https://www.googleapis.com/drive/v3/files/' + id + '?fields=name,modifiedTime,size,webViewLink,lastModifyingUser(displayName)')).json();
   try { o.contracts = await meta(env.DRIVE_CONTRACTS_FILE); } catch (e) { o.contracts = { error: String(e.message || e) }; }
   try { o.sheet = await meta(env.FCT_SHEET_ID); } catch (e) { o.sheet = { error: String(e.message || e) }; }
+  try { const a = await actSheet(env); o.activity = await meta(a.id); const rr = await (await gfetch(env, SH(a.id) + '/values/' + RG(ACT_TAB, '!A:A'))).json(); o.activity.rows = Math.max(0, (rr.values || []).length - 1); } catch (e) { o.activity = { error: String(e.message || e) }; }
   try {
     await ensureTabs(env); const names = Object.values(TABS);
     const r = await (await gfetch(env, S_API(env) + '/values:batchGet?' + names.map(t => 'ranges=' + RG(t, '!A:A')).join('&'))).json();

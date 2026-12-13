@@ -306,7 +306,7 @@ form.f .w{grid-column:1/-1}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.13';
+const VERSION = 'Vr.14';
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
 const VO_PEND = new Set(VO_ST.slice(0,5));
@@ -1856,7 +1856,7 @@ function vUsers(m){
       <label class="sm">Type<select id="altyp"><option value="">All types</option><option value="sign-in">Sign-ins</option><option value="sign-in failed">Failed sign-ins</option><option value="sign-out">Sign-outs</option><option value="view">Page views</option><option value="save">Records saved</option><option value="delete">Records deleted</option><option value="export">Exports</option><option value="import">Imports</option><option value="error">Errors</option></select></label>
       <input type="search" id="alq" placeholder="Search details…" aria-label="Search the activity log"></div>
     <div id="alsum" class="exfl" style="margin-top:12px"></div><div id="altbl" style="margin-top:12px"><p class="mut">Loading…</p></div>
-    <div class="acts"><label class="sm">Keep the activity log for <select id="alkeep">${[90,180,365,730].map(d => `<option value="${d}" ${num(c.logKeepDays || 180) === d ? 'selected' : ''}>${d} days</option>`).join('')}</select></label><span class="mut sm">Older entries are removed automatically from the “Activity log” and “Change log” tabs of the FCT Database Sheet.</span></div></section>
+    <div class="acts"><label class="sm">Keep the activity log for <select id="alkeep">${[90,180,365,730].map(d => `<option value="${d}" ${num(c.logKeepDays || 180) === d ? 'selected' : ''}>${d} days</option>`).join('')}</select></label><span class="mut sm">The activity log is kept in its own Google Sheet, “FCT Activity Log”, next to the FCT Database. Older entries are removed automatically from it and from the “Change log” tab of the FCT Database.</span></div></section>
   <section class="card exsec" id="us3"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">Online files and sync status</h2><button class="btn" type="button" id="stref">Check again</button></div><div id="stbody" style="margin-top:12px"><p class="mut">Checking…</p></div></section>`;
   m.querySelectorAll('.exnav a').forEach(a => a.onclick = e => { e.preventDefault(); const el = m.querySelector(a.getAttribute('href')); if (el) el.scrollIntoView({behavior: 'smooth', block: 'start'}); });
   usersBox(m.querySelector('#us1'));
@@ -1905,7 +1905,8 @@ function vUsers(m){
       <div class="box" style="margin:0"><h3>Contracts file (read only)</h3>${j.contracts && !j.contracts.error ? `<dl class="dl">${[['File', j.contracts.name], ['Last changed', when(j.contracts.modifiedTime)], ['Changed by', (j.contracts.lastModifyingUser || {}).displayName || '–'], ['Size', j.contracts.size ? Math.round(j.contracts.size / 1024) + ' KB' : '–']].map(([k,v]) => `<div><dt>${k}</dt><dd>${esc(String(v))}</dd></div>`).join('')}</dl>${j.contracts.webViewLink ? `<p><a href="${esc(j.contracts.webViewLink)}" target="_blank" rel="noopener">Open in Google Drive</a></p>` : ''}${ON.cMod && j.contracts.modifiedTime && ON.cMod !== j.contracts.modifiedTime ? row(null, 'The file changed after this browser read it', 'It is read again within 10 minutes, or press Refresh data now.') : ''}` : row(false, 'Cannot read the contracts file', esc((j.contracts || {}).error || ''))}</div>
       <div class="box" style="margin:0"><h3>FCT Database (Google Sheet)</h3>${j.sheet && !j.sheet.error ? `<dl class="dl">${[['File', j.sheet.name], ['Last changed', when(j.sheet.modifiedTime)], ['Changed by', (j.sheet.lastModifyingUser || {}).displayName || '–']].map(([k,v]) => `<div><dt>${k}</dt><dd>${esc(String(v))}</dd></div>`).join('')}</dl>
         <table style="margin-top:8px"><thead><tr><th>Tab</th><th class="num">Rows</th></tr></thead><tbody>${(j.tabs || []).map(t => `<tr><td>${esc(t.tab)}</td><td class="num">${t.rows}</td></tr>`).join('')}</tbody></table>${j.sheet.webViewLink ? `<p><a href="${esc(j.sheet.webViewLink)}" target="_blank" rel="noopener">Open in Google Drive</a></p>` : ''}<p class="mut sm">You can edit the Sheet directly. If someone saves a record in the tool after it was changed in the Sheet, the tool asks before overwriting.</p>` : row(false, 'Cannot read the FCT Database Sheet', esc((j.sheet || {}).error || ''))}</div>
-    </div>`;
+    </div>
+    <div class="box" style="margin:16px 0 0"><h3>FCT Activity Log (separate Google Sheet)</h3>${j.activity && !j.activity.error ? `<dl class="dl">${[['File', j.activity.name], ['Entries', j.activity.rows != null ? j.activity.rows : '–'], ['Kept for', (j.keepDays || 180) + ' days'], ['Last changed', when(j.activity.modifiedTime)]].map(([k,v]) => `<div><dt>${k}</dt><dd>${esc(String(v))}</dd></div>`).join('')}</dl>${j.activity.webViewLink ? `<p><a href="${esc(j.activity.webViewLink)}" target="_blank" rel="noopener">Open in Google Drive</a></p>` : ''}` : row(false, 'Cannot reach the activity log file', esc((j.activity || {}).error || ''))}</div>`;
   };
   $('#stref').onclick = st; st();
 }
