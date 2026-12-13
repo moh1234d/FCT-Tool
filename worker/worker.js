@@ -1,10 +1,10 @@
-// FCT Tool API - Cloudflare Worker (Vr.14)
+// FCT Tool API - Cloudflare Worker (Vr.15)
 // Reads the contracts file from Google Drive and keeps the tool's records in the "FCT Database" Google Sheet.
 // Secrets: GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN, TOKEN_SECRET, ADMIN_PASS
 // Vars: GOOGLE_CLIENT_ID, FCT_SHEET_ID, DRIVE_CONTRACTS_FILE, ALLOWED_ORIGINS (comma separated), optional ACT_SHEET_ID
 // The activity log lives in its own Google Sheet "FCT Activity Log" (created next to the FCT Database on first use).
 
-const VER = 'Vr.14';
+const VER = 'Vr.15';
 const TABS = { cnew: 'Contracts added', ipcs: 'IPCs', vos: 'VOs', config: 'Config', users: 'Users', log: 'Change log' };
 const ACT_TAB = 'Activity log', ACT_NAME = 'FCT Activity Log', ACT_HEAD = ['when', 'user', 'action', 'page', 'details', 'device'];
 let actRef = null, actP = null;
@@ -12,7 +12,7 @@ let pruneAt = 0;
 const FIRST = { cnew: ['cnt','nm','v','p','f','val','avo','pvo','status'], ipcs: ['lk','cnt','no','rev','vendor','vendSubOn','subOn','netVat','stage','certCum','certOn','apprOn','paidOn','paidAmt','curStatus'], vos: ['lk','no','status','title','claimed','assessed','approved','raisedOn','subOn','apprOn'], config: [] };
 const DATE_KEY = /(On|Due)$|^(perFrom|perTo|cd|ntp|rc|snapshot)$/;
 const ROLES = ['view', 'edit', 'admin'];
-const RIGHTS = ['contract', 'ipc', 'flow', 'vo', 'del', 'xl', 'imp'];
+const RIGHTS = ['contract', 'ipcAdd', 'ipcEdit', 'flow', 'voAdd', 'voEdit', 'del', 'xl', 'imp'];
 let uCache = { at: 0, list: null };
 const enc = new TextEncoder();
 
@@ -61,9 +61,15 @@ export default {
         const b = await req.json();
         if (!['cnew', 'ipcs', 'vos', 'config'].includes(b.coll)) return json({ error: 'Unknown collection' }, 400);
         if (!b.id || typeof b.id !== 'string' || b.id.length > 80) return json({ error: 'Bad id' }, 400);
-        const r = me.rights || {}, okColl = me.admin || (b.coll === 'cnew' ? r.contract : b.coll === 'ipcs' ? (r.ipc || r.flow || r.imp) : b.coll === 'vos' ? r.vo : false);
+        const r = me.rights || {};
+        let cur0; const getCur = async () => cur0 === undefined ? (cur0 = await rowHash(env, b.coll, b.id)) : cur0;
+        let okColl = me.admin || (b.coll === 'cnew' ? r.contract : false);
+        if (!me.admin && (b.coll === 'ipcs' || b.coll === 'vos')) {
+          const isNew = b.data !== null && !(await getCur());
+          okColl = b.coll === 'ipcs' ? (isNew ? (r.ipcAdd || r.imp) : (r.ipcEdit || r.flow || r.imp)) : (isNew ? r.voAdd : r.voEdit);
+        }
         if (!okColl || (b.data === null && !me.admin && !r.del)) return json({ error: 'Your user is not allowed to make this change. Ask the administrator.' }, 403);
-        if (b.base && !b.force) { const cur = await rowHash(env, b.coll, b.id); if (cur && cur.h !== b.base) return json({ conflict: { by: cur.by, updated: cur.updated }, error: 'This record was changed by ' + (cur.by || 'someone') + ' after you opened it.' }, 409); }
+        if (b.base && !b.force) { const cur = await getCur(); if (cur && cur.h !== b.base) return json({ conflict: { by: cur.by, updated: cur.updated }, error: 'This record was changed by ' + (cur.by || 'someone') + ' after you opened it.' }, 409); }
         let nh = null; if (b.data === null) await delRow(env, b.coll, b.id); else nh = await upsert(env, b.coll, b.id, b.data, me.user);
         await logChange(env, me.user, b.data === null ? 'delete' : 'save', b.coll, b.id, b.data);
         return json({ ok: true, h: nh });
@@ -134,6 +140,9 @@ function norm(r) {
   const level = r.level === 'admin' || (legacy && r.role === 'admin') ? 'admin' : 'custom';
   let rights = r.rights && typeof r.rights === 'object' ? r.rights : null;
   if (!rights) rights = legacy && r.role === 'edit' ? { contract: true, ipc: true, flow: true, vo: true, del: false, xl: true, imp: true } : { xl: false };
+  rights = Object.assign({}, rights);
+  if (rights.ipcAdd === undefined && rights.ipcEdit === undefined) rights.ipcAdd = rights.ipcEdit = !!rights.ipc; // Vr.14 and older: one "IPC" right = add and edit
+  if (rights.voAdd === undefined && rights.voEdit === undefined) rights.voAdd = rights.voEdit = !!rights.vo;
   const rr = {}; RIGHTS.forEach(k => rr[k] = level === 'admin' ? true : !!rights[k]);
   return { user: String(r.id).toLowerCase(), name: r.name || '', level, projects: level === 'admin' ? '*' : arr(r.projects === undefined ? '*' : r.projects), pages: level === 'admin' ? '*' : arr(r.pages === undefined ? '*' : r.pages),
     steps: level === 'admin' ? '*' : arr(r.steps === undefined ? '*' : r.steps), rights: rr, until: r.until || '', note: r.note || '', active: r.active !== false && r.active !== 'FALSE',

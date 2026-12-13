@@ -306,7 +306,7 @@ form.f .w{grid-column:1/-1}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.14';
+const VERSION = 'Vr.15';
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
 const VO_PEND = new Set(VO_ST.slice(0,5));
@@ -488,7 +488,7 @@ function render(){
   document.querySelectorAll('#nav a').forEach(a => a.getAttribute('href')==='#'+v ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'));
   const src = S.mode==='online' ? 'Google Drive · '+((ON.me&&ON.me.name)||ON.user||'')+(S.isAdmin?' (admin)':'') : S.mode==='shared' ? 'Shared database' : S.mode==='local' ? 'Saved in this browser only' : 'Connecting…';
   const so = $('#sout'); if (so) so.hidden = S.mode!=='online';
-  const nm = $('#newm'); if (nm){ nm.hidden = !S.loaded || !(can('contract')||can('ipc')||can('vo')); nm.querySelectorAll('[data-new]').forEach(b => b.closest('li').hidden = !can({c:'contract',i:'ipc',v:'vo'}[b.dataset.new])); }
+  const nm = $('#newm'); if (nm){ nm.hidden = !S.loaded || !(can('contract')||can('ipcAdd')||can('voAdd')); nm.querySelectorAll('[data-new]').forEach(b => b.closest('li').hidden = !can({c:'contract',i:'ipcAdd',v:'voAdd'}[b.dataset.new])); }
   document.querySelectorAll('#nav a').forEach(a => a.hidden = !pageOk(a.getAttribute('href').slice(1)));
   $('#src').textContent = src + (S.meta && S.meta.source ? ' · contracts from '+S.meta.source+' ('+fD(S.meta.snapshot)+')' : '') + (S.canWrite ? '' : ' · view only');
   renderFilters();
@@ -795,7 +795,7 @@ function openLine(lk){
   <h3>Contract</h3>${dl([['Company',l.f||'–'],['Project code',l.pc||'–'],['Stage',l.st||'–'],['Cost type',l.ct||'–'],['Contract date',fD(l.cd)],['NTP',fD(l.ntp)],['Duration',l.dur||'–'],['Revised completion',fD(l.rc)],['Status',l.exp||l.stat||'–'],['Last invoice',fD(l.lid)],['CNT #',l.c1||'–'],['Finance key',l.fk||'–'],['Source',l.added?'Added in tool':'Imported']].concat(l.terms?[['Advance',fP(num(l.terms.adv))+' · '+(l.terms.advMethod||'')],['Retention',fP(num(l.terms.ret))+' (cap '+fP(num(l.terms.retCap))+')'],['Payment term',(l.terms.payTerm??'–')+' days'],['IPC review period',(num(l.terms.reviewDays)>0?l.terms.reviewDays:(D.c.reviewDays??45))+' days'],['Delay damages cap',fP(num(l.terms.ld))],['Vendor type',l.vt||'–'],['Reference',l.ref||'–']]:[]))}${l.doc?`<p><a href="${esc(l.doc)}" target="_blank" rel="noopener">Open contract documents</a></p>`:''}
   <h3>Payments (${D.ipcs.filter(i=>i.lk===l.lk||(i.split&&i.lk===l.no+'|*')).length})</h3>${(()=>{const li=D.ipcs.filter(i=>i.lk===l.lk||(i.split&&i.lk===l.no+'|*')); return li.length?`<div class="scroll"><table><thead><tr><th>Payment</th><th>Department</th><th class="num">Net with VAT</th><th>Status</th></tr></thead><tbody>${li.map(i=>`<tr data-ipc="${esc(i.id)}"><td>${esc(i.no)} ${esc(i.rev||'')}${i.split?' <span class="sm mut">(shared)</span>':''}</td><td>${esc(i.done||i.paidOn?'–':i.stg.n)}</td><td class="num">${fF(i.split ? i.val*(i.shares.filter(z=>z.lk===l.lk).reduce((b,z)=>b+z.pct,0))/100 : i.val)}${i.split?'<div class="sm mut">share of '+fF(i.val)+'</div>':''}</td><td>${stTag(i)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mut">None logged in the tool.</p>';})()}
   <h3 style="margin-top:14px">Variation orders (${l.voList.length})</h3>${l.voList.length?`<div class="scroll"><table><thead><tr><th>VO</th><th>Status</th><th class="num">Value</th></tr></thead><tbody>${l.voList.map(v=>`<tr data-vo="${esc(v.id)}"><td>${esc(v.no)} ${esc(v.title||'')}</td><td>${esc(v.status)}</td><td class="num">${fF(v.approved||v.assessed||v.claimed)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mut">None logged in the tool.</p>'}
-  ${S.canWrite && l.no?`<div class="acts">${can('ipc')?'<button class="btn pri" id="nipc" type="button">New payment for this contract</button>':''}${can('vo')?'<button class="btn" id="nvo" type="button">New VO</button>':''}${l.added&&can('contract')?'<button class="btn" id="edc" type="button">Edit contract</button>':''}</div>`:''}`);
+  ${S.canWrite && l.no?`<div class="acts">${can('ipcAdd')?'<button class="btn pri" id="nipc" type="button">New payment for this contract</button>':''}${can('voAdd')?'<button class="btn" id="nvo" type="button">New VO</button>':''}${l.added&&can('contract')?'<button class="btn" id="edc" type="button">Edit contract</button>':''}</div>`:''}`);
   const b = $('#dbody');
   b.querySelectorAll('tr[data-ipc]').forEach(r => r.onclick = () => openIpc(r.dataset.ipc));
   b.querySelectorAll('tr[data-vo]').forEach(r => r.onclick = () => voForm(Object.assign({}, S.vos[r.dataset.vo], {id:r.dataset.vo})));
@@ -831,7 +831,7 @@ function vIpcs(m){
   const open = all.filter(flt.open), st = D.c.stages, appr = all.filter(flt.appr), paid = all.filter(i=>i.paidOn);
   const ds = deptStats(all);
   m.innerHTML = `<div class="head"><div><h1>${open.length} payments in the approval route, SAR ${fmt(sum(open,'sv'))}</h1><p class="mut">${esc(scopeText())} · net amounts with VAT · ${all.filter(flt.over).length} overdue or paid late</p></div>
-    <div class="acts" style="margin:0">${can('ipc')?'<button class="btn pri" id="nipc" type="button">New payment</button>':''}${can('imp')?'<label class="btn" style="display:inline-flex;align-items:center">Import payments tracker<input type="file" accept=".xlsx,.xlsm,.xls" id="impT" hidden></label>':''}${can('xl')?'<button class="btn" id="expT" type="button">Export payments tracker</button>':''}</div></div>
+    <div class="acts" style="margin:0">${can('ipcAdd')?'<button class="btn pri" id="nipc" type="button">New payment</button>':''}${can('imp')?'<label class="btn" style="display:inline-flex;align-items:center">Import payments tracker<input type="file" accept=".xlsx,.xlsm,.xls" id="impT" hidden></label>':''}${can('xl')?'<button class="btn" id="expT" type="button">Export payments tracker</button>':''}</div></div>
   <div class="kpis">${kpi('','In the approval route','SAR '+fmt(sum(open,'sv')),open.length+' payments')}${kpi('c','Approved by CEO, awaiting payment','SAR '+fmt(sum(appr,'sv')),appr.length+' payments')}${kpi('p','Paid','SAR '+fmt(sum(paid,i=>i.sv)),paid.length+' payments')}${kpi('o','Held past the department target',String(open.filter(i=>i.status==='Overdue').length),'payments · '+all.filter(i=>i.payLate).length+' approved but unpaid past '+D.c.payTerm+' days')}</div>
   <section class="card" style="margin-bottom:18px"><h2>Where each payment is today, and for how long</h2><div class="legend"><span>One column per step of the KEC route, left to right. Days at that step against its target; black tick = target. Click a card for its route.</span></div>
    ${open.length?`<div class="scroll">${boardHtml(open)}</div>`:'<p class="mut">No open payments.</p>'}</section>
@@ -938,7 +938,7 @@ function openIpc(id){
     ${i.notes?`<p class="mut">${esc(i.notes)}</p>`:''}
     ${acts}
     <details class="card" style="margin-top:16px"><summary style="cursor:pointer;font-weight:700">Step-by-step log</summary><ol class="tl" style="margin-top:12px">${tl}</ol></details>
-    ${can('ipc')?'<div class="acts"><button class="btn" id="ied" type="button">Edit details</button>'+(l?'<button class="btn" id="iln" type="button">Open contract</button>':'')+'</div>':''}`, true);
+    ${can('ipcEdit')||l?'<div class="acts">'+(can('ipcEdit')?'<button class="btn" id="ied" type="button">Edit details</button>':'')+(l?'<button class="btn" id="iln" type="button">Open contract</button>':'')+'</div>':''}`, true);
   const b = $('#dbody');
   const ed = b.querySelector('#ied'); if (ed) ed.onclick = () => ipcForm(Object.assign({}, S.ipcs[id], {id}));
   const ln = b.querySelector('#iln'); if (ln) ln.onclick = () => openLine(l.lk);
@@ -1078,7 +1078,7 @@ function vVos(m){
   const lines = D.lines.filter(l=>l.inc && pass(l)); const grow = lines.filter(l=>l.voGrowth>=D.c.voRed).length;
   m.innerHTML = `<div class="head"><div><h1>SAR ${fmt(sum(pend,val))} of variations pending, SAR ${fmt(sum(appr,val))} approved in the tool</h1>
     <p class="mut">${esc(scopeText())} · ${all.length} VOs logged · ${grow} contract lines above ${D.c.voRed}% VO growth (approved + pending vs original value)</p></div>
-    ${can('vo')?'<button class="btn pri" id="nvo" type="button">New VO</button>':''}</div>
+    ${can('voAdd')?'<button class="btn pri" id="nvo" type="button">New VO</button>':''}</div>
   <div class="grid2" style="margin-bottom:18px">
    <section class="card"><h2>By status</h2><div class="pipe">${VO_ST.map(s=>{const it=all.filter(v=>v.status===s);const mx=Math.max(1,...VO_ST.map(x=>all.filter(v=>v.status===x).length));
      return `<div class="r" data-tip="${esc(s+': '+it.length+' VOs · SAR '+fF(sum(it,val)))}"><span>${esc(s)}</span><div class="b ${s==='Approved'?'pd':s==='Rejected'||s==='Withdrawn'?'ret':''}" style="width:${it.length/mx*100}%"></div><span class="num">${it.length}</span></div>`}).join('')}</div></section>
@@ -1328,7 +1328,7 @@ function ipcForm(i){
 
 /* ---- New / edit variation order */
 function voForm(v){
-  v = v || {}; const isNew = !v.id; const c = D.c, ro = !can('vo'), dis = ro ? 'disabled' : '';
+  v = v || {}; const isNew = !v.id; const c = D.c, ro = !can(isNew ? 'voAdd' : 'voEdit'), dis = ro ? 'disabled' : '';
   const contrib = q => q.status==='Approved' && !q.inMaster ? num(q.approved) : VO_PEND.has(q.status) ? num(q.assessed||q.claimed) : 0;
   drawer(`<h2 style="color:#fff">${isNew?'New variation order':esc(v.no)+' · '+esc((lineFor(v.lk)||{}).no||'')}</h2>`, `
   <div class="fx"><form class="f" id="vof">
@@ -1687,7 +1687,7 @@ async function onlineDel(coll, id){ await docWrite(coll, id, null); if (S[coll])
 
 /* ------------------------------------------------------------ user permissions (Vr.12) */
 const PERM_PAGES = [['exec','Executive'],['dashboard','Dashboard'],['contracts','Contracts'],['invoices','Payments (IPCs)'],['variations','Variations'],['cashflow','Cash flow'],['alerts','Alerts']];
-const PERM_RIGHTS = [['contract','Add and edit contracts'],['ipc','Log and edit payments (IPCs)'],['flow','Move payments through the approval steps'],['vo','Log and edit variation orders'],['imp','Import the payments tracker'],['del','Delete records'],['xl','Export to Excel']];
+const PERM_RIGHTS = [['contract','Add and edit contracts'],['ipcAdd','Add payments (IPCs)'],['ipcEdit','Edit payments (IPCs)'],['flow','Move payments through the approval steps'],['voAdd','Add variation orders (VOs)'],['voEdit','Edit variation orders (VOs)'],['imp','Import the payments tracker'],['del','Delete records'],['xl','Export to Excel']];
 function meP(){ return S.mode === 'online' ? (ON.me || null) : null; }
 function can(k){ const m = meP(); if (!m) return k === 'xl' ? true : !!S.canWrite; return !!(m.admin || (m.rights || {})[k]); }
 function canStep(k){ const m = meP(); if (!m) return !!S.canWrite; if (m.admin) return true; if (!(m.rights || {}).flow) return false; return m.steps === '*' || (m.steps || []).map(String).includes(String(k)); }
@@ -1701,8 +1701,9 @@ function accessTags(u){
   const t = [];
   t.push(u.projects === '*' ? '<span class="tag">All projects</span>' : `<span class="tag" title="${esc((u.projects||[]).join(', '))}">${(u.projects||[]).length} project${(u.projects||[]).length === 1 ? '' : 's'}</span>`);
   if (u.pages !== '*') t.push(`<span class="tag" title="${esc((u.pages||[]).map(p => (PERM_PAGES.find(x => x[0] === p) || [p,p])[1]).join(', '))}">${(u.pages||[]).length} page${(u.pages||[]).length === 1 ? '' : 's'}</span>`);
-  const r = PERM_RIGHTS.filter(([k]) => u.rights && u.rights[k]);
-  t.push(r.length ? r.map(([k,l]) => `<span class="tag ok">${esc({contract:'Contracts',ipc:'IPCs',flow:'Approval steps'+(u.steps !== '*' && u.steps ? ' ('+u.steps.length+')' : ''),vo:'VOs',imp:'Import',del:'Delete',xl:'Excel'}[k])}</span>`).join(' ') : '<span class="tag">View only</span>');
+  const rt = u.rights || {}, pair = (a, e, n) => rt[a] && rt[e] ? [n] : rt[a] ? ['Add ' + n] : rt[e] ? ['Edit ' + n] : [];
+  const tg = [rt.contract ? 'Contracts' : '', ...pair('ipcAdd', 'ipcEdit', 'IPCs'), rt.flow ? 'Approval steps' + (u.steps !== '*' && u.steps ? ' (' + u.steps.length + ')' : '') : '', ...pair('voAdd', 'voEdit', 'VOs'), rt.imp ? 'Import' : '', rt.del ? 'Delete' : '', rt.xl ? 'Excel' : ''].filter(Boolean);
+  t.push(tg.length ? tg.map(x => `<span class="tag ok">${esc(x)}</span>`).join(' ') : '<span class="tag">View only</span>');
   if (u.until) t.push(`<span class="tag ${u.until < today() ? 'crit' : 'warn'}">Until ${esc(fD(u.until))}</span>`);
   return t.join(' ');
 }
@@ -1825,7 +1826,7 @@ async function actFlush(unload){
 setInterval(() => actFlush(false), 20000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) actFlush(true); });
 window.addEventListener('pagehide', () => actFlush(true));
-Object.assign(window, {startOnline, refreshOnline, signOut, put, actFlush, __fct: {S, ON, ACT}}); // async functions inside the block are not global, inline buttons need them
+Object.assign(window, {startOnline, refreshOnline, signOut, put, actFlush, __fct: {S, ON, ACT, get D(){ return D; }}}); // async functions inside the block are not global, inline buttons need them
 window.addEventListener('error', e => { try{ actLog('error', (e.message || 'Error') + (e.lineno ? ' (line ' + e.lineno + ')' : '')); }catch(_){} });
 window.addEventListener('unhandledrejection', e => { try{ actLog('error', 'Unhandled: ' + String(e.reason && e.reason.message || e.reason).slice(0, 200)); }catch(_){} });
 function actView(v){
