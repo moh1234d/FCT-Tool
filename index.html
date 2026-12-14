@@ -275,6 +275,7 @@ form.f .w{grid-column:1/-1}
 .ag li{padding:7px 0;border-top:1px solid var(--line);font-size:14px;display:flex;justify-content:space-between;gap:12px}
 .ico{width:18px;height:18px;border-radius:50%;display:inline-grid;place-items:center;font-size:12px;font-weight:800;color:#fff;flex:none}
 .ico.crit{background:var(--crit)}.ico.warn{background:var(--warn)}.ico.info{background:var(--mut)}
+#verBan{position:sticky;top:0;z-index:90;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:center;padding:10px 16px;background:#f5d98b;color:#3b2a00;font-size:14px;border-bottom:1px solid #c79a1d}#verBan .btn{min-height:34px;padding:4px 14px;background:#fff;color:#3b2a00;border-color:#c79a1d}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:70;display:none;font-size:14px;max-width:90vw}
 .empty{border:2px dashed var(--line);border-radius:14px;padding:28px;text-align:center}
 .note{font-size:13px;color:var(--mut);margin-top:8px}
@@ -309,12 +310,12 @@ form.f .w{grid-column:1/-1}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.18';
+const VERSION = 'Vr.19';
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
 const VO_PEND = new Set(VO_ST.slice(0,5));
 const DEF = {
-  paidBasis:'certified', cxStage:[], cxCost:[], chkOff:[], capCert:true, vat:15, payTerm:30, reviewDays:45, reviewEnd:'pay', voAmber:5, voRed:10, potInEac:true, fcMin:3, fcUnd:12,
+  paidBasis:'certified', cxStage:[], cxCost:[], chkOff:[], verMin:10, capCert:true, vat:15, payTerm:30, reviewDays:45, reviewEnd:'pay', voAmber:5, voRed:10, potInEac:true, fcMin:3, fcUnd:12,
   /* Stages follow the KEC Internal Payments Monitoring tracker (03 Dec 2026), left to right. */
   stages:[
     {n:'Consultant review',g:'Technical review',o:'Supervision consultant',d:3,t:''},{n:'PMC review',g:'Technical review',o:'PMC',d:3,t:'certify'},
@@ -1558,6 +1559,7 @@ function vSetup(m){
     <label>Days allowed to submit to the next department<input type="number" name="subDays" min="0" value="${num(c.subDays??2)}" ${ro}></label>
     <label>New payments start at stage No.<input type="number" name="startStage" min="1" max="${c.stages.length}" value="${num(c.startStage)+1}" ${ro}></label>
     <label>Forecast: months for undated or overdue lines<input type="number" name="fcUnd" min="1" value="${c.fcUnd||12}" ${ro}></label>
+    <label>Check for a newer version of the tool every (minutes, 0 = off)<input type="number" name="verMin" min="0" max="1440" value="${num(c.verMin ?? 10)}" ${ro}></label>
     <div class="w box sm" style="margin:0"><b>Finance records</b> uses the contracts database's “Gross Paid” plus payments recorded on IPCs in this tool. <b>Same as Certified</b> shows Paid equal to Certified (current rule).</div>
   </form></section>
   ${cxCard(c, ro)}
@@ -1599,6 +1601,7 @@ function vSetup(m){
     if (stages.filter(s=>s.t==='pay').length!==1 || stages.filter(s=>s.t==='certify').length>1 || stages.filter(s=>s.t==='approve').length>1){ toast('Set one Payment stage, and at most one Certification and one Final approval stage.'); return; }
     const pI = stages.findIndex(s=>s.t==='pay'); if (stages.some((s,k)=>(s.t==='certify'||s.t==='approve') && k>pI)){ toast('Certification and Final approval must come before Payment.'); return; }
     const o = {paidBasis:fd.paidBasis, capCert:fd.capCert==='1', payTerm:num(fd.payTerm), reviewDays:Math.max(1,num(fd.reviewDays)||45), reviewEnd:fd.reviewEnd||'pay', vat:num(fd.vat), voAmber:num(fd.voAmber), voRed:num(fd.voRed), potInEac:fd.potInEac==='1', fcMin:Math.max(1,num(fd.fcMin)), fcUnd:Math.max(1,num(fd.fcUnd)), subDays:num(fd.subDays), startStage:Math.min(stages.length-1,Math.max(0,num(fd.startStage)-1)), docTypes:c.docTypes||DEF.docTypes, vendorTypes:c.vendorTypes||DEF.vendorTypes, stages, causes:m.querySelector('#causes').value.split('\n').map(x=>x.trim()).filter(Boolean), upd:new Date().toISOString()};
+    o.verMin = fd.verMin === undefined || fd.verMin === '' ? 10 : Math.min(1440, Math.max(0, num(fd.verMin)));
     o.cxStage = cxUn('st'); o.cxCost = cxUn('ct'); o.chkOff = [...m.querySelectorAll('input[data-chk]')].filter(x => !x.checked).map(x => x.dataset.chk);
     { const L = rawLines(), a = new Set(o.cxStage), b = new Set(o.cxCost); if (L.length && !L.some(l => !(a.has(l.st||'') || b.has(l.ct||''))) && !(await ask('These choices leave no contracts in the tool. Save anyway?','Save'))) return; }
     if (c.logKeepDays) o.logKeepDays = c.logKeepDays;
@@ -1888,6 +1891,27 @@ function actView(v){
   const f = [F.co && 'company: ' + F.co, F.pr && 'project: ' + F.pr, F.ct && 'cost type: ' + F.ct, F.st && 'stage: ' + F.st].filter(Boolean).join(' · ');
   actLog('view', lab + (f ? ' · ' + f : ''));
 }
+/* Newer-version warning (Vr.19), same idea as the KEC dashboard: the page reads a small version file next to the published page
+   at start, then every few minutes (Settings) and when the tab comes back to the front. */
+const VER_URL = (() => { const c = (document.querySelector('meta[name="fct-ver"]') || {}).content || 'https://moh1234d.github.io/FCT-Tool/version.json'; try{ return new URL(c, location.href).href; }catch(e){ return c; } })();
+const VCHK = {t: 0, cur: ''};
+function verBanner(cur){
+  let b = document.getElementById('verBan');
+  if (!cur || vnum(cur) <= vnum(VERSION)){ if (b) b.remove(); return; }
+  if (!b){ b = document.createElement('div'); b.id = 'verBan'; b.setAttribute('role', 'alert'); document.body.prepend(b); }
+  let same = false; try{ same = new URL(VER_URL).origin === location.origin; }catch(e){}
+  b.innerHTML = '<span><b>A newer version of the tool is available (' + esc(cur) + ').</b> You are using ' + esc(VERSION) + '. Reload to get the latest version.</span>' + (same ? '<button type="button" class="btn" id="verGo">Reload</button>' : '<a class="btn" id="verGo" href="' + esc(VER_URL.replace(/version\.json.*$/, '')) + '" target="_blank" rel="noopener">Open the latest version</a>');
+  const g = b.querySelector('#verGo'); if (same) g.onclick = () => { try{ const u = new URL(location.href); u.searchParams.set('v', cur); location.replace(u.toString()); }catch(e){ location.reload(); } };
+}
+async function verCheck(force){
+  const min = num(cfg().verMin ?? 10);
+  if (!min){ verBanner(''); return; }
+  if (!force && Date.now() - VCHK.t < min * 60000) return; VCHK.t = Date.now();
+  try{ const r = await fetch(VER_URL + (VER_URL.includes('?') ? '&' : '?') + 't=' + Date.now(), {cache: 'no-store'}); if (!r.ok) return; const j = await r.json(); if (j && j.v){ VCHK.cur = j.v; verBanner(j.v); } }catch(e){}
+}
+setTimeout(() => { if (S.loaded) verCheck(true); else setTimeout(() => verCheck(true), 6000); }, 8000);
+setInterval(() => verCheck(false), 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) verCheck(false); });
 function syncBanner(){
   if (S.mode !== 'online' || !S.loaded) return '';
   if (!navigator.onLine) return '<div class="syncb bad" role="status">You are offline. The figures shown are from ' + (ON.lastDb ? new Date(ON.lastDb).toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'}) : 'earlier') + ' and changes cannot be saved until the connection is back.</div>';

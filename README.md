@@ -8,3 +8,7 @@ Front end of the Delivery Financial Control Tool, served by GitHub Pages.
   - IPCs, VOs, contracts added in the tool, settings, users and a change log are kept in the Google Sheet "FCT Database" on Google Drive.
 - **Sign-in:** user names and passcodes managed by the administrator in Settings › Users and access (projects, pages, rights, approval steps, access end date).
 - `worker/worker.js` is a copy of the Worker code, kept here for reference.
+
+## Release note
+
+`version.json` holds the current published version. Update it together with `index.html` on every release: pages that are open on an older version compare themselves with it and show a "newer version available" banner.
