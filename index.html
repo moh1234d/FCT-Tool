@@ -306,7 +306,7 @@ form.f .w{grid-column:1/-1}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.15';
+const VERSION = 'Vr.16';
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
 const VO_PEND = new Set(VO_ST.slice(0,5));
@@ -1810,6 +1810,8 @@ function usersBox(sec){
 
 /* ------------------------------------------------------------ activity logging, sync status and Users page (Vr.13) */
 const ACT = { q: [], busy: false, last: '', iv: null };
+const NEEDS_WORKER = 15; // oldest server version (Vr.NN) this page works with
+const vnum = v => parseInt(String(v || '').replace(/\D/g, ''), 10) || 0;
 function devShort(){ const ua = navigator.userAgent || ''; const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : 'Other'; const br = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : /Firefox\//.test(ua) ? 'Firefox' : ''; return os + (br ? ' ' + br : ''); }
 function actLog(k, d){
   if (S.mode !== 'online' || !ON.tok) return;
@@ -1840,7 +1842,7 @@ function syncBanner(){
   if (!navigator.onLine) return '<div class="syncb bad" role="status">You are offline. The figures shown are from ' + (ON.lastDb ? new Date(ON.lastDb).toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'}) : 'earlier') + ' and changes cannot be saved until the connection is back.</div>';
   const age = ON.lastDb ? Date.now() - ON.lastDb : 0;
   if (ON.fails && age > 5 * 60000) return `<div class="syncb bad" role="status">The data could not be refreshed for ${Math.round(age / 60000)} minutes, so figures may be out of date (last updated ${new Date(ON.lastDb).toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'})}). <button class="btn sm" type="button" onclick="refreshOnline(true)">Try again</button></div>`;
-  if (ON.workerV && ON.workerV !== VERSION && S.isAdmin) return `<div class="syncb wn" role="status">This page is ${esc(VERSION)} but the server (Cloudflare Worker) is ${esc(ON.workerV)}. Update the one that is older so both match.</div>`;
+  if (ON.workerV && vnum(ON.workerV) < NEEDS_WORKER && S.isAdmin) return `<div class="syncb wn" role="status">This page needs the server (Cloudflare Worker) at Vr.${NEEDS_WORKER} or newer, but it is ${esc(ON.workerV)}. Update the server.</div>`;
   return '';
 }
 
@@ -1848,41 +1850,33 @@ function vUsers(m){
   if (S.mode !== 'online' || !S.isAdmin){ m.innerHTML = '<div class="empty"><h2>Administrators only</h2></div>'; return; }
   const c = cfg();
   m.innerHTML = `<div class="head"><div><h1>Users and system</h1><p class="mut">Who can use the tool, what they did, and whether the online files are in sync.</p></div></div>
-  <nav class="exnav" aria-label="Sections"><a href="#us1">1 · Users and access</a><a href="#us2">2 · Activity log</a><a href="#us3">3 · Online files and sync</a></nav>
+  <nav class="exnav" aria-label="Sections"><a href="#us1">1 · Users and access</a><a href="#us2">2 · Activity log (export)</a><a href="#us3">3 · Online files and sync</a></nav>
   <section class="exsec" id="us1" style="padding:0"></section>
-  <section class="card exsec" id="us2"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">Activity log</h2>
-      <span class="acts" style="margin:0"><button class="btn" type="button" id="alref">Refresh</button><button class="btn" type="button" id="alxl">Export to Excel</button></span></div>
-    <div class="tools" style="margin-top:12px"><label class="sm">Period<select id="alper"><option value="1">Today</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="3650">Everything kept</option></select></label>
-      <label class="sm">User<select id="alusr"><option value="">All users</option></select></label>
-      <label class="sm">Type<select id="altyp"><option value="">All types</option><option value="sign-in">Sign-ins</option><option value="sign-in failed">Failed sign-ins</option><option value="sign-out">Sign-outs</option><option value="view">Page views</option><option value="save">Records saved</option><option value="delete">Records deleted</option><option value="export">Exports</option><option value="import">Imports</option><option value="error">Errors</option></select></label>
-      <input type="search" id="alq" placeholder="Search details…" aria-label="Search the activity log"></div>
-    <div id="alsum" class="exfl" style="margin-top:12px"></div><div id="altbl" style="margin-top:12px"><p class="mut">Loading…</p></div>
-    <div class="acts"><label class="sm">Keep the activity log for <select id="alkeep">${[90,180,365,730].map(d => `<option value="${d}" ${num(c.logKeepDays || 180) === d ? 'selected' : ''}>${d} days</option>`).join('')}</select></label><span class="mut sm">The activity log is kept in its own Google Sheet, “FCT Activity Log”, next to the FCT Database. Older entries are removed automatically from it and from the “Change log” tab of the FCT Database.</span></div></section>
+  <section class="card exsec" id="us2"><h2 style="margin:0 0 6px">Activity log</h2>
+    <p class="mut" style="margin:0 0 12px">Sign-ins, failed sign-ins, page views, records saved or deleted, exports, imports and errors, with user, time and device. It is kept in the “FCT Activity Log” Google Sheet and is not shown on screen: export it to Excel when you need it.</p>
+    <div class="acts" style="margin:0;align-items:end"><label class="sm">Period<select id="alper"><option value="1">Today</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="3650">Everything kept</option></select></label>
+      <button class="btn pri" type="button" id="alxl">Export activity log to Excel</button><span id="alnote" class="mut sm" role="status"></span></div>
+    <div class="acts"><label class="sm">Keep the activity log for <select id="alkeep">${[90,180,365,730].map(d => `<option value="${d}" ${num(c.logKeepDays || 180) === d ? 'selected' : ''}>${d} days</option>`).join('')}</select></label><span class="mut sm">Older entries are removed automatically from the activity log and from the “Change log” tab of the FCT Database.</span></div></section>
   <section class="card exsec" id="us3"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">Online files and sync status</h2><button class="btn" type="button" id="stref">Check again</button></div><div id="stbody" style="margin-top:12px"><p class="mut">Checking…</p></div></section>`;
   m.querySelectorAll('.exnav a').forEach(a => a.onclick = e => { e.preventDefault(); const el = m.querySelector(a.getAttribute('href')); if (el) el.scrollIntoView({behavior: 'smooth', block: 'start'}); });
   usersBox(m.querySelector('#us1'));
-  // activity log
-  let items = [];
-  const typL = {'sign-in':'Sign-in', 'sign-in failed':'Failed sign-in', 'sign-out':'Sign-out', view:'Page view', save:'Saved', delete:'Deleted', export:'Export', import:'Import', error:'Error'};
-  const typC = {'sign-in failed':'crit', error:'crit', delete:'warn', save:'ok', export:'cert', import:'cert'};
-  const filt = () => { const u = $('#alusr').value, t = $('#altyp').value, q = $('#alq').value.trim().toLowerCase(); return items.filter(x => (!u || x.u === u) && (!t || x.k === t) && (!q || (x.d + ' ' + x.pg + ' ' + x.dev).toLowerCase().includes(q))); };
-  const draw = () => {
-    const ls = filt(), users = new Set(ls.map(x => x.u)), cnt = k => ls.filter(x => x.k === k).length;
-    $('#alsum').innerHTML = [['Entries', ls.length, ''], ['People', users.size, ''], ['Sign-ins', cnt('sign-in'), ''], ['Records saved', cnt('save'), 'gd'], ['Failed sign-ins', cnt('sign-in failed'), cnt('sign-in failed') ? 'bad' : ''], ['Errors', cnt('error'), cnt('error') ? 'bad' : '']].map(([l,v,cl]) => `<div class="${cl}"><div class="l">${l}</div><div class="v">${v}</div></div>`).join('');
-    const show = ls.slice(0, 500);
-    $('#altbl').innerHTML = ls.length ? `<div class="scroll"><table><thead><tr><th>When</th><th>User</th><th>Type</th><th>Page</th><th>Details</th><th>Device</th></tr></thead><tbody>${show.map(x => `<tr><td style="white-space:nowrap" class="sm">${esc(new Date(x.t).toLocaleString('en-GB', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'}))}</td><td><b>${esc(x.u)}</b></td><td><span class="tag ${typC[x.k] || ''}">${esc(typL[x.k] || x.k)}</span></td><td class="sm">${esc(x.pg)}</td><td class="sm" style="max-width:520px;overflow-wrap:anywhere">${esc(x.d)}</td><td class="sm mut">${esc(x.dev)}</td></tr>`).join('')}</tbody></table></div>${ls.length > show.length ? `<p class="mut sm">Showing the latest 500 of ${ls.length}. Use the filters or Export to Excel for all.</p>` : ''}` : '<p class="mut">No activity for these filters.</p>';
-  };
-  const load = async () => { $('#altbl').innerHTML = '<p class="mut">Loading…</p>';
-    try{ await actFlush(false); const j = await apiJson('/api/activity?days=' + $('#alper').value); items = j.items || [];
-      const cur = $('#alusr').value; $('#alusr').innerHTML = '<option value="">All users</option>' + [...new Set(items.map(x => x.u))].sort().map(u => `<option ${u === cur ? 'selected' : ''}>${esc(u)}</option>`).join(''); draw();
-      if (j.pruned) toast(j.pruned + ' old log entries removed (kept ' + j.keep + ' days)');
-    }catch(e){ $('#altbl').innerHTML = '<p class="tc">' + esc(e.message) + '</p>'; } };
-  ['#alusr', '#altyp'].forEach(s => $(s).onchange = draw); $('#alq').oninput = draw; $('#alper').onchange = load; $('#alref').onclick = load;
+  // activity log: export only
+  const typL = {'sign-in':'Sign-in', 'sign-in failed':'Failed sign-in', 'sign-out':'Sign-out', view:'Page view', save:'Saved', delete:'Deleted', export:'Export', import:'Import', error:'Error', conflict:'Save conflict'};
   $('#alkeep').onchange = async e => { try{ await put('config', 'settings', Object.assign({}, S.cfg || {}, {logKeepDays: num(e.target.value)})); toast('The activity log is now kept ' + e.target.value + ' days'); }catch(_){} };
-  $('#alxl').onclick = async () => { const ls = filt(); if (!ls.length){ toast('Nothing to export.'); return; } const X = await loadX(), wb = X.utils.book_new();
-    const ws = X.utils.json_to_sheet(ls.map(x => ({When: new Date(x.t).toLocaleString('en-GB'), User: x.u, Type: typL[x.k] || x.k, Page: x.pg, Details: x.d, Device: x.dev})));
-    ws['!cols'] = [{wch:20},{wch:16},{wch:14},{wch:14},{wch:90},{wch:22}]; X.utils.book_append_sheet(wb, ws, 'Activity'); actLog('export', 'Activity log (' + ls.length + ' entries)'); await saveWb(X, wb, 'FCT_Activity_Log_' + today() + '.xlsx'); };
-  load();
+  $('#alxl').onclick = async () => {
+    const btn = $('#alxl'), note = $('#alnote'); btn.disabled = true; note.textContent = 'Preparing the file…';
+    try{
+      await actFlush(false);
+      const j = await apiJson('/api/activity?days=' + $('#alper').value), ls = j.items || [];
+      if (!ls.length){ note.textContent = 'There is no activity in this period.'; return; }
+      const X = await loadX(), wb = X.utils.book_new();
+      const ws = X.utils.json_to_sheet(ls.map(x => ({When: new Date(x.t).toLocaleString('en-GB'), User: x.u, Type: typL[x.k] || x.k, Page: x.pg, Details: x.d, Device: x.dev})));
+      ws['!cols'] = [{wch:20},{wch:16},{wch:14},{wch:14},{wch:90},{wch:22}]; X.utils.book_append_sheet(wb, ws, 'Activity');
+      actLog('export', 'Activity log (' + ls.length + ' entries, ' + $('#alper').selectedOptions[0].textContent.toLowerCase() + ')');
+      await saveWb(X, wb, 'FCT_Activity_Log_' + today() + '.xlsx'); note.textContent = ls.length + ' entries exported.';
+    }catch(e){ note.textContent = e.message; }
+    finally{ btn.disabled = false; }
+  };
   // online files and sync status
   const st = async () => { const b = $('#stbody'); b.innerHTML = '<p class="mut">Checking…</p>';
     let j; try{ j = await apiJson('/api/status'); }catch(e){ b.innerHTML = '<p class="tc">' + esc(e.message) + '</p>'; return; }
@@ -1892,7 +1886,7 @@ function vUsers(m){
     const sec = Object.entries(j.secrets || {}).filter(([,v]) => !v).map(([k]) => k);
     b.innerHTML = `<div class="grid2" style="gap:16px">
       <div class="box" style="margin:0"><h3>Connections</h3><div style="display:grid;gap:10px">
-        ${row(true, 'Server (Cloudflare Worker fct-tool-api) ' + esc(j.worker), j.worker === VERSION ? 'Same version as this page.' : 'This page is ' + esc(VERSION) + ': update the older one so both match.')}
+        ${row(vnum(j.worker) >= NEEDS_WORKER ? true : null, 'Server (Cloudflare Worker fct-tool-api) ' + esc(j.worker), vnum(j.worker) >= NEEDS_WORKER ? 'Compatible with this page (' + esc(VERSION) + ').' : 'This page needs the server at Vr.' + NEEDS_WORKER + ' or newer. Update the server.')}
         ${row(sec.length ? false : true, sec.length ? 'Missing secrets: ' + esc(sec.join(', ')) : 'All secrets are set', sec.length ? 'Add them in Cloudflare › Workers › fct-tool-api › Settings › Variables and Secrets.' : '')}
         ${j.google && j.google.ok ? row(true, 'Google Drive sign-in works', 'Through your Google Cloud app “KEC Delivery Dashboard”.') : row(false, 'Google Drive sign-in failed', esc((j.google || {}).error || '') + ((j.google || {}).revoked ? '<br>The refresh token was revoked or expired. Make a new one in the OAuth Playground and paste it into the GOOGLE_REFRESH_TOKEN secret. Keep the Google Cloud app “In production”, or tokens expire after 7 days.' : ''))}
         ${row(navigator.onLine, navigator.onLine ? 'This device is online' : 'This device is offline', '')}
