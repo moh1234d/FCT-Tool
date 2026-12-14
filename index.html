@@ -309,12 +309,12 @@ form.f .w{grid-column:1/-1}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.17';
+const VERSION = 'Vr.18';
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
 const VO_PEND = new Set(VO_ST.slice(0,5));
 const DEF = {
-  paidBasis:'certified', cxStage:[], cxCost:[], capCert:true, vat:15, payTerm:30, reviewDays:45, reviewEnd:'pay', voAmber:5, voRed:10, potInEac:true, fcMin:3, fcUnd:12,
+  paidBasis:'certified', cxStage:[], cxCost:[], chkOff:[], capCert:true, vat:15, payTerm:30, reviewDays:45, reviewEnd:'pay', voAmber:5, voRed:10, potInEac:true, fcMin:3, fcUnd:12,
   /* Stages follow the KEC Internal Payments Monitoring tracker (03 Dec 2026), left to right. */
   stages:[
     {n:'Consultant review',g:'Technical review',o:'Supervision consultant',d:3,t:''},{n:'PMC review',g:'Technical review',o:'PMC',d:3,t:'certify'},
@@ -1483,6 +1483,21 @@ function hideTip(){ $('#tip').style.display='none'; }
 document.addEventListener('mousemove', e => { const t = e.target.closest && e.target.closest('[data-tip]'); if (t) showTip(e, t.getAttribute('data-tip')); else if (!(e.target.id==='hit')) hideTip(); });
 
 /* ------------------------------------------------------------ alerts */
+/* Data checks: logical checks on the contracts data itself. Each one can be switched off in Settings (admin). */
+const DCHK = [
+  {id:'projCo', t:'Project listed under more than one company', d:'Every project should belong to one company only. A stray “Funded” value on one contract splits the project in the filters and in the user access list.'},
+  {id:'blankStCt', t:'Contract with no Stage or no Cost type', d:'Stage and Cost type are used by the filters and by the contract filter in Settings, so they should not be blank.'}];
+function dataChecks(c){
+  const off = new Set(c.chkOff || []), out = [], L = rawLines().map(r => Object.assign({}, r, {no: r.c2 || r.c1 || ''}));
+  const lkOf = l => (l.no||'?') + '|' + (l.pid||l.p||''), opn = l => (D && D.byLk[lkOf(l)]) ? ['line', lkOf(l)] : null;
+  if (!off.has('projCo')){ const by = {}; L.forEach(l => { if (!l.p || !l.f) return; ((by[l.p] = by[l.p] || {})[l.f] = by[l.p][l.f] || []).push(l); });
+    const items = Object.entries(by).filter(([p,o]) => Object.keys(o).length > 1).sort((a,b) => a[0].localeCompare(b[0])).map(([p,o]) => { const cs = Object.entries(o).sort((a,b) => b[1].length - a[1].length), minor = cs.slice(1).flatMap(x => x[1]);
+      return {t: p + ' · ' + cs.map(([f,a]) => f + ' (' + a.length + ' line' + (a.length===1?'':'s') + ')').join(' and ') + ' · check ' + minor.slice(0,4).map(l => l.no || 'no number').join(', ') + (minor.length>4 ? ' …' : ''), open: opn(minor[0])}; });
+    if (items.length) out.push({sev:'warn', g:'Data check: project listed under more than one company', items}); }
+  if (!off.has('blankStCt')){
+    [['st','Data check: contract with no Stage'],['ct','Data check: contract with no Cost type']].forEach(([k,g]) => { const items = L.filter(l => !String(l[k]||'').trim()).map(l => ({t: (l.no||'No number') + ' · ' + (l.p||'') + (l.v ? ' · ' + l.v : ''), open: opn(l)})); if (items.length) out.push({sev:'warn', g, items}); }); }
+  return out;
+}
 function buildAlerts(){
   if (!D) return []; const c = D.c, G = {};
   const add = (sev, g, t, open) => (G[g] = G[g] || {sev, g, items:[]}).items.push({t, open});
@@ -1501,12 +1516,12 @@ function buildAlerts(){
     if (l.c1 && l.c2 && l.c1!==l.c2) add('info','CNT # and CNT % differ', `${l.no} · ${l.p} · CNT # ${l.c1}`, ['line',l.lk]);
     if (l.w.includes('Same contract listed twice for this project')) add('warn','Same contract listed twice for one project', `${l.no} · ${l.p}`, ['line',l.lk]); });
   ls.filter(l=>!(l.val>0)).forEach(l => add('info','No contract value: left out of totals', `${l.no||'No number'} · ${l.p} · ${l.v||''}`, ['line',l.lk]));
-  const o = {crit:0,warn:1,info:2}; return Object.values(G).sort((a,b)=>o[a.sev]-o[b.sev] || b.items.length-a.items.length);
+  const o = {crit:0,warn:1,info:2}; return Object.values(G).concat(dataChecks(c)).sort((a,b)=>o[a.sev]-o[b.sev] || b.items.length-a.items.length);
 }
 function vAlerts(m, al){
   m.innerHTML = `<div class="head"><div><h1>${al.reduce((a,g)=>a+g.items.length,0)} items need attention</h1><p class="mut">${esc(scopeText())} · thresholds and payment term are set in Settings</p></div></div>
   ${al.length?`<div class="al">${al.map((g,gi)=>`<details class="ag" ${g.sev==='crit'||gi<2?'open':''}><summary>${sevIco(g.sev)}<span>${esc(g.g)}</span><b class="num" style="margin-inline-start:auto">${g.items.length}</b></summary>
-    <ul>${g.items.slice(0,80).map((it,k)=>`<li><span>${esc(it.t)}</span><button class="link" data-g="${gi}" data-k="${k}">Open</button></li>`).join('')}${g.items.length>80?`<li class="mut">… ${g.items.length-80} more: narrow the filters to see them.</li>`:''}</ul></details>`).join('')}</div>`:'<div class="empty"><h2>Nothing needs attention</h2><p class="mut">No alerts for this selection.</p></div>'}`;
+    <ul>${g.items.slice(0,80).map((it,k)=>`<li><span>${esc(it.t)}</span>${it.open?`<button class="link" data-g="${gi}" data-k="${k}">Open</button>`:''}</li>`).join('')}${g.items.length>80?`<li class="mut">… ${g.items.length-80} more: narrow the filters to see them.</li>`:''}</ul></details>`).join('')}</div>`:'<div class="empty"><h2>Nothing needs attention</h2><p class="mut">No alerts for this selection.</p></div>'}`;
   m.querySelectorAll('button[data-g]').forEach(b => b.onclick = () => { const it = al[+b.dataset.g].items[+b.dataset.k]; it.open[0]==='ipc' ? openIpc(it.open[1]) : openLine(it.open[1]); });
 }
 
@@ -1514,11 +1529,17 @@ function vAlerts(m, al){
 function cxVals(k, ex){ const n = {}; rawLines().forEach(l => { const v = l[k] || ''; n[v] = (n[v]||0) + 1; }); (ex||[]).forEach(v => { if (!(v in n)) n[v] = 0; });
   return Object.entries(n).sort((a,b) => ((a[0]===''?1:0) - (b[0]===''?1:0)) || a[0].localeCompare(b[0])); }
 function cxCard(c, ro){
+  if (S.mode === 'online' && !S.isAdmin) return '';
   const box = (k, title, ex) => { const vs = cxVals(k, ex);
     return `<fieldset class="cxf"><legend>${title}</legend>${vs.length ? vs.map(([v,n]) => `<label class="cxk"><input type="checkbox" data-cx="${k}" value="${esc(v)}" ${ex.includes(v)?'':'checked'} ${ro}><span>${esc(v||'(blank)')}</span><span class="mut sm">${n}</span></label>`).join('') : '<p class="mut sm">No values found in the contracts data.</p>'}
     ${ro?'':`<div class="acts"><button type="button" class="btn" data-cxall="${k}">Select all</button><button type="button" class="btn" data-cxnone="${k}">Clear all</button></div>`}</fieldset>`; };
   return `<section class="card"><h2>Contracts included in the tool</h2><p class="mut sm">Tick the stages and cost types you want to work with. Contracts that are not ticked are left out of every page, total and dropdown, together with their IPCs and VOs. Nothing is deleted: tick them again to bring them back. The number is the contract lines in the contracts data. Press Save settings to apply.</p>
     <div class="cxg">${box('st','Stage',c.cxStage||[])}${box('ct','Cost type',c.cxCost||[])}</div><p class="note" id="cxsum"></p></section>`; }
+function chkCard(c, ro){
+  if (S.mode === 'online' && !S.isAdmin) return '';
+  const off = new Set(c.chkOff || []), rows = {projCo: (() => { const by = {}; rawLines().forEach(l => { if (l.p && l.f) (by[l.p] = by[l.p] || new Set()).add(l.f); }); return Object.values(by).filter(x => x.size > 1).length; })(), blankStCt: rawLines().filter(l => !String(l.st||'').trim() || !String(l.ct||'').trim()).length};
+  return `<section class="card"><h2>Data checks</h2><p class="mut sm">The tool checks the contracts data and lists problems on the Alerts page. Untick a check to switch it off.</p>
+    ${DCHK.map(k => `<label class="cxk" style="align-items:flex-start"><input type="checkbox" data-chk="${k.id}" ${off.has(k.id)?'':'checked'} ${ro}><span><b>${esc(k.t)}</b><br><span class="mut sm">${esc(k.d)}</span></span><span class="${rows[k.id]?'':'mut '}sm" style="white-space:nowrap">${rows[k.id] ? rows[k.id] + ' found' : 'none found'}</span></label>`).join('')}</section>`; }
 function vSetup(m){
   const c = cfg(), ro = (!S.canWrite || (S.mode==='online' && !S.isAdmin)) ? 'disabled' : '';
   m.innerHTML = `<div class="head"><div><h1>Settings and data</h1><p class="mut">${S.mode==='shared'||S.mode==='online'?'Settings are shared: everyone using this tool, on web or phone, sees the same rules.':'Settings are saved in this browser only.'} Tool version ${VERSION}.</p></div></div>
@@ -1540,6 +1561,7 @@ function vSetup(m){
     <div class="w box sm" style="margin:0"><b>Finance records</b> uses the contracts database's “Gross Paid” plus payments recorded on IPCs in this tool. <b>Same as Certified</b> shows Paid equal to Certified (current rule).</div>
   </form></section>
   ${cxCard(c, ro)}
+  ${chkCard(c, ro)}
   <section class="card"><h2>IPC review and approval stages</h2><p class="mut sm">The stages follow the KEC payments tracker, left to right. “Certification” is where a certified cumulative amount can be entered; “Final approval” sets the Approved status (CEO); “Payment” records the payment and closes the item. Target days drive the overdue flags.</p>
     <div id="stg">${c.stages.map((s,k)=>`<div class="stg" data-k="${k}"><input name="n" value="${esc(s.n)}" aria-label="Stage name" ${ro}><input name="o" value="${esc(s.o||'')}" aria-label="Owner" placeholder="Owner" ${ro}><input name="g" value="${esc(phaseOf(s))}" aria-label="Phase (groups steps on the Executive tracker)" placeholder="Phase" list="phl" ${ro}><input name="d" type="number" value="${s.d}" aria-label="Target days" ${ro}><select name="t" aria-label="Stage type" ${ro}><option value="" ${!s.t?'selected':''}>Review</option><option value="certify" ${s.t==='certify'?'selected':''}>Certification</option><option value="approve" ${s.t==='approve'?'selected':''}>Final approval</option><option value="pay" ${s.t==='pay'?'selected':''}>Payment</option></select><label class="sm" style="display:flex;gap:4px;align-items:center;color:var(--mut)" title="Has its own submission date"><input type="checkbox" name="sub" ${s.sub?'checked':''} style="min-height:auto" ${ro}>Sub. date</label>
       <span style="display:flex;gap:4px">${ro?'':`<button class="btn" type="button" data-a="up" aria-label="Move up">↑</button><button class="btn" type="button" data-a="dn" aria-label="Move down">↓</button><button class="btn dng" type="button" data-a="rm" aria-label="Remove">×</button>`}</span></div>`).join('')}</div>
@@ -1577,7 +1599,7 @@ function vSetup(m){
     if (stages.filter(s=>s.t==='pay').length!==1 || stages.filter(s=>s.t==='certify').length>1 || stages.filter(s=>s.t==='approve').length>1){ toast('Set one Payment stage, and at most one Certification and one Final approval stage.'); return; }
     const pI = stages.findIndex(s=>s.t==='pay'); if (stages.some((s,k)=>(s.t==='certify'||s.t==='approve') && k>pI)){ toast('Certification and Final approval must come before Payment.'); return; }
     const o = {paidBasis:fd.paidBasis, capCert:fd.capCert==='1', payTerm:num(fd.payTerm), reviewDays:Math.max(1,num(fd.reviewDays)||45), reviewEnd:fd.reviewEnd||'pay', vat:num(fd.vat), voAmber:num(fd.voAmber), voRed:num(fd.voRed), potInEac:fd.potInEac==='1', fcMin:Math.max(1,num(fd.fcMin)), fcUnd:Math.max(1,num(fd.fcUnd)), subDays:num(fd.subDays), startStage:Math.min(stages.length-1,Math.max(0,num(fd.startStage)-1)), docTypes:c.docTypes||DEF.docTypes, vendorTypes:c.vendorTypes||DEF.vendorTypes, stages, causes:m.querySelector('#causes').value.split('\n').map(x=>x.trim()).filter(Boolean), upd:new Date().toISOString()};
-    o.cxStage = cxUn('st'); o.cxCost = cxUn('ct');
+    o.cxStage = cxUn('st'); o.cxCost = cxUn('ct'); o.chkOff = [...m.querySelectorAll('input[data-chk]')].filter(x => !x.checked).map(x => x.dataset.chk);
     { const L = rawLines(), a = new Set(o.cxStage), b = new Set(o.cxCost); if (L.length && !L.some(l => !(a.has(l.st||'') || b.has(l.ct||''))) && !(await ask('These choices leave no contracts in the tool. Save anyway?','Save'))) return; }
     if (c.logKeepDays) o.logKeepDays = c.logKeepDays;
     try{ await put('config','settings',o); S.cfg=o; toast('Settings saved'); schedule(); }catch(e){} };
