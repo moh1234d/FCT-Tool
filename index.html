@@ -63,6 +63,9 @@ main{padding:22px max(4vw,16px) 60px;max-width:1500px;margin:0 auto}
 .kpi.c{background:var(--cert);color:#fff}.kpi.p{background:var(--paid);color:#fff}
 .kpi.c .l,.kpi.c .s,.kpi.p .l,.kpi.p .s{color:#ffffffd9}
 .kpi.o .v{color:var(--crit)}
+.cxg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}@media(max-width:700px){.cxg{grid-template-columns:minmax(0,1fr)}}
+.cxf{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:0;min-width:0}.cxf legend{font-weight:700;padding:0 6px}
+.cxk{display:flex;align-items:center;gap:10px;padding:5px 0;min-height:40px;cursor:pointer}.cxk input{min-height:auto;width:18px;height:18px}.cxk span:last-child{margin-left:auto}
 .grid2{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:22px}
 @media(max-width:980px){.grid2{grid-template-columns:minmax(0,1fr)}}
 .card{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:16px}
@@ -285,7 +288,6 @@ form.f .w{grid-column:1/-1}
 </head>
 <body>
 
-
 <header>
   <div class="brand"><b>Delivery Financial Control</b><span class="ver" id="ver">Vr.01</span><span class="src" id="src">Connecting to the database…</span><button class="btn sm" type="button" id="sout" hidden onclick="signOut(false)" style="background:transparent;color:#cfe2df;border-color:#ffffff40">Sign out</button><div class="newm" id="newm" hidden><button type="button" id="newb" aria-haspopup="true" aria-expanded="false">+ New ▾</button><menu><li><button type="button" data-new="c">New contract</button></li><li><button type="button" data-new="i">New payment (IPC)</button></li><li><button type="button" data-new="v">New variation order</button></li></menu></div></div>
   <nav id="nav">
@@ -298,6 +300,7 @@ form.f .w{grid-column:1/-1}
   <label>Cost type<select id="fct"></select></label>
   <label>Stage<select id="fst"></select></label>
   <button class="btn" id="fclr" type="button">Clear filters</button>
+  <span class="tag warn" id="fcx" hidden></span>
 </div>
 <main id="main"><p class="mut">Loading the financial control tool…</p></main>
 <aside id="dr" aria-hidden="true"><div class="dh"><div id="dt"></div><button class="x" id="dx" type="button" aria-label="Close">×</button></div><div class="db" id="dbody"></div></aside>
@@ -306,12 +309,12 @@ form.f .w{grid-column:1/-1}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.16';
+const VERSION = 'Vr.17';
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
 const VO_PEND = new Set(VO_ST.slice(0,5));
 const DEF = {
-  paidBasis:'certified', capCert:true, vat:15, payTerm:30, reviewDays:45, reviewEnd:'pay', voAmber:5, voRed:10, potInEac:true, fcMin:3, fcUnd:12,
+  paidBasis:'certified', cxStage:[], cxCost:[], capCert:true, vat:15, payTerm:30, reviewDays:45, reviewEnd:'pay', voAmber:5, voRed:10, potInEac:true, fcMin:3, fcUnd:12,
   /* Stages follow the KEC Internal Payments Monitoring tracker (03 Dec 2026), left to right. */
   stages:[
     {n:'Consultant review',g:'Technical review',o:'Supervision consultant',d:3,t:''},{n:'PMC review',g:'Technical review',o:'PMC',d:3,t:'certify'},
@@ -341,6 +344,9 @@ const mDiff = (a,b) => { const [y1,m1]=a.split('-').map(Number),[y2,m2]=b.split(
 const mLab = m => { const [y,mo] = m.split('-'); return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+mo-1]+'-'+y.slice(2); };
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2));
 const cfg = () => { const c = Object.assign({}, DEF, S.cfg || {}); if (!Array.isArray(c.stages) || !c.stages.length) c.stages = DEF.stages; if (!Array.isArray(c.causes) || !c.causes.length) c.causes = DEF.causes; return c; };
+/* Contract filter (Settings): stages and cost types that are left out of the tool. Stored as the unticked values. */
+const contractEx = c => { const a = new Set(c.cxStage || []), b = new Set(c.cxCost || []); return l => !!((a.size && a.has(l.st || '')) || (b.size && b.has(l.ct || ''))); };
+const rawLines = () => S.rows.concat(expandNew()).filter(r => projOk(r.p));
 function toast(t){ const e=$('#toast'); e.textContent=t; e.style.display='block'; clearTimeout(toast.h); toast.h=setTimeout(()=>e.style.display='none',3200); }
 function ask(q, yes='Confirm'){ return new Promise(r=>{ $('#mq').textContent=q; $('#myes').textContent=yes; $('#mdl').classList.add('on');
   const done=v=>{$('#mdl').classList.remove('on');$('#myes').onclick=$('#mno').onclick=null;r(v)}; $('#myes').onclick=()=>done(true); $('#mno').onclick=()=>done(false); }); }
@@ -395,10 +401,13 @@ async function init(){
 /* ------------------------------------------------------------ model */
 function derive(){
   const c = cfg(), td = today();
-  const lines = S.rows.concat(expandNew()).filter(r => projOk(r.p)).map(r => { const no = r.c2 || r.c1 || ''; return Object.assign({}, r, {no, lk:(no||'?')+'|'+(r.pid||r.p||'')}); });
+  const all = rawLines().map(r => { const no = r.c2 || r.c1 || ''; return Object.assign({}, r, {no, lk:(no||'?')+'|'+(r.pid||r.p||'')}); });
+  const cx = contractEx(c), lines = all.filter(l => !cx(l)), keep = new Set(lines.map(l => l.lk)), tot = {}, hn = {};
+  all.forEach(l => { tot[l.no] = (tot[l.no]||0) + 1; if (cx(l)) hn[l.no] = (hn[l.no]||0) + 1; });
+  const hidLk = lk => !!lk && !keep.has(lk) && (all.some(l => l.lk === lk && cx(l)) || (/\|\*$/.test(lk) && !!hn[lk.slice(0,-2)] && hn[lk.slice(0,-2)] === tot[lk.slice(0,-2)]));
   const cnt = {}; lines.forEach(l => cnt[l.lk]=(cnt[l.lk]||0)+1);
   const ib = {}, vb = {};
-  const ipcs = Object.entries(S.ipcs).map(([id,i]) => Object.assign({}, i, {id})), vos = Object.entries(S.vos).map(([id,v]) => Object.assign({}, v, {id}));
+  const ipcs = Object.entries(S.ipcs).map(([id,i]) => Object.assign({}, i, {id})).filter(i => !hidLk(i.lk)), vos = Object.entries(S.vos).map(([id,v]) => Object.assign({}, v, {id})).filter(v => !hidLk(v.lk));
   ipcs.forEach(i => (ib[i.lk] = ib[i.lk] || []).push(i)); vos.forEach(v => (vb[v.lk] = vb[v.lk] || []).push(v));
   for (const l of lines){
     const li = ib[l.lk] || [], lv = vb[l.lk] || [];
@@ -456,6 +465,7 @@ function derive(){
   const opts = lines.filter(l=>l.no).map(l => ({lk:l.lk, lab:[l.no, l.pid||l.p, l.v].filter(Boolean).join(' · ')}));
   const lim = projLimited();
   D = {lines, byLk, ipcs: lim ? ipcs.filter(i => (i.line && projOk(i.line.p)) || (i.shares||[]).some(s => projOk(s.p))) : ipcs, vos: lim ? vos.filter(v => byLk[v.lk] || (/\|\*$/.test(v.lk||'') && lines.some(l => l.no===v.lk.slice(0,-2)))) : vos, c, td, opts, labToLk:Object.fromEntries(opts.map(o=>[o.lab,o.lk])), lkToLab:Object.fromEntries(opts.map(o=>[o.lk,o.lab]))};
+  D.hid = {lines: all.length - lines.length, ipcs: Object.values(S.ipcs).filter(i => hidLk(i.lk)).length, vos: Object.values(S.vos).filter(v => hidLk(v.lk)).length, on: !!((c.cxStage||[]).length || (c.cxCost||[]).length)};
   const seen = new Set(); D.lines.filter(l=>l.no).forEach(l => { if (seen.has(l.no)) { const k = l.no+'|*'; if (!D.lkToLab[k]){ const lab = l.no+' · all projects (shared contract)'; D.opts.push({lk:k, lab}); D.lkToLab[k]=lab; D.labToLk[lab]=k; } } seen.add(l.no); });
 }
 
@@ -471,6 +481,8 @@ function renderFilters(){
   fillSel($('#fct'), uniq(L.map(l=>l.ct)), F.ct, 'All cost types');
   fillSel($('#fst'), uniq(L.map(l=>l.st)), F.st, 'All stages');
   $('#fb').hidden = view()==='setup';
+  { const h = D.hid, c = D.c, ch = $('#fcx'); if (h && h.on){ ch.hidden = false; ch.textContent = 'Contract filter on · ' + h.lines + ' line' + (h.lines===1?'':'s') + ' left out';
+      ch.title = ['Stages left out: ' + ((c.cxStage||[]).map(x=>x||'(blank)').join(', ') || 'none'), 'Cost types left out: ' + ((c.cxCost||[]).map(x=>x||'(blank)').join(', ') || 'none'), 'Change this in Settings.'].join('\n'); } else ch.hidden = true; }
 }
 ['co','pr','ct','st'].forEach(k => $('#f'+k).addEventListener('change', e => { F[k]=e.target.value; if(k==='co') F.pr=''; pref('f',F); schedule(); }));
 $('#fclr').onclick = () => { F.co=F.pr=F.ct=F.st=''; pref('f',F); schedule(); };
@@ -768,7 +780,7 @@ function vContracts(m){
   ls.forEach(l => l.cp = pc(l.certified,l.revised));
   const key = CS.k; ls.sort((a,b) => { const x=a[key], y=b[key]; return (typeof x==='number'||typeof y==='number' ? num(x)-num(y) : String(x||'').localeCompare(String(y||''))) * CS.d; });
   const t = totals(ls.filter(l=>l.inc)), cols = [['no','Contract'],['p','Project'],['v','Contractor'],['ct','Cost type'],['revised','Revised (SAR M)'],['certified','Certified (SAR M)'],['cp','%'],['paidV','Paid (SAR M)'],['remain','Remaining (SAR M)'],['exp','Expiry'],['w','']];
-  m.innerHTML = `<div class="head"><div><h1>Contracts register</h1><p class="mut">${esc(scopeText())} · ${ls.length} lines · revised SAR ${fmt(t.rev)} · certified SAR ${fmt(t.cert)} · paid SAR ${fmt(t.paid)}</p></div></div>
+  m.innerHTML = `<div class="head"><div><h1>Contracts register</h1><p class="mut">${esc(scopeText())} · ${ls.length} lines · revised SAR ${fmt(t.rev)} · certified SAR ${fmt(t.cert)} · paid SAR ${fmt(t.paid)}</p>${D.hid && D.hid.on ? `<p class="note">Settings leave out ${D.hid.lines} contract line${D.hid.lines===1?'':'s'}${D.hid.ipcs||D.hid.vos ? `, ${D.hid.ipcs} IPC${D.hid.ipcs===1?'':'s'} and ${D.hid.vos} VO${D.hid.vos===1?'':'s'}` : ''} by stage or cost type.</p>` : ''}</div></div>
   <div class="tools"><input type="search" id="cq" placeholder="Search contract, project, contractor…" value="${esc(CS.q)}" aria-label="Search contracts">
     <label class="chip" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="cx" ${CS.x?'checked':''} style="min-height:auto"> Show lines left out of totals</label>
     <button class="btn" id="cexp" type="button">Export to Excel</button></div>
@@ -1113,7 +1125,7 @@ function expandNew(){
 }
 const ck = (cls, t) => `<div class="ck ${cls}"><span aria-hidden="true">${cls==='bad'?'✕':cls==='wn'?'!':cls==='ok'?'✓':'•'}</span><span>${t}</span></div>`;
 const fsec = t => `<div class="fsec">${esc(t)}</div>`;
-const uniqOf = k => [...new Set((D.lines||[]).map(l => l[k]).filter(Boolean))].sort();
+const uniqOf = k => [...new Set(rawLines().map(l => l[k]).filter(Boolean))].sort();
 const linkOk = u => !u || /^https?:\/\/\S+$/i.test(u.trim());
 function lineFor(lk){ if (!lk) return null; if (D.byLk[lk]) return D.byLk[lk];
   if (/\|\*$/.test(lk)){ const no = lk.slice(0,-2), ls = D.lines.filter(l => l.no===no); if (!ls.length) return null;
@@ -1220,7 +1232,7 @@ function contractForm(o){
       ob.parts = ps; ob.p = ''; ob.pid = ''; ob.pc = ''; }
     else { if (!fd.p.trim()){ toast('Pick the project.'); f.p.focus(); return; } ob.p = fd.p.trim(); ob.pid = fd.pid.trim() || ob.p; ob.pc = fd.pc.trim(); ob.parts = null; }
     const id = o.id || uid();
-    try{ await put('cnew', id, ob); S.cnew[id] = ob; toast(isNew ? ob.cnt+' added to the register' : 'Saved'); derive(); const l = D.lines.find(x => x.added===id); l ? openLine(l.lk) : closeDr(); schedule(); }catch(err){} };
+    try{ await put('cnew', id, ob); S.cnew[id] = ob; toast((isNew ? ob.cnt+' added to the register' : 'Saved') + (contractEx(cfg())(ob) ? '. It is left out of the tool by the stage / cost type filter in Settings.' : '')); derive(); const l = D.lines.find(x => x.added===id); l ? openLine(l.lk) : closeDr(); schedule(); }catch(err){} };
 }
 
 /* ---- New / edit payment (IPC) */
@@ -1499,9 +1511,17 @@ function vAlerts(m, al){
 }
 
 /* ------------------------------------------------------------ settings + data */
+function cxVals(k, ex){ const n = {}; rawLines().forEach(l => { const v = l[k] || ''; n[v] = (n[v]||0) + 1; }); (ex||[]).forEach(v => { if (!(v in n)) n[v] = 0; });
+  return Object.entries(n).sort((a,b) => ((a[0]===''?1:0) - (b[0]===''?1:0)) || a[0].localeCompare(b[0])); }
+function cxCard(c, ro){
+  const box = (k, title, ex) => { const vs = cxVals(k, ex);
+    return `<fieldset class="cxf"><legend>${title}</legend>${vs.length ? vs.map(([v,n]) => `<label class="cxk"><input type="checkbox" data-cx="${k}" value="${esc(v)}" ${ex.includes(v)?'':'checked'} ${ro}><span>${esc(v||'(blank)')}</span><span class="mut sm">${n}</span></label>`).join('') : '<p class="mut sm">No values found in the contracts data.</p>'}
+    ${ro?'':`<div class="acts"><button type="button" class="btn" data-cxall="${k}">Select all</button><button type="button" class="btn" data-cxnone="${k}">Clear all</button></div>`}</fieldset>`; };
+  return `<section class="card"><h2>Contracts included in the tool</h2><p class="mut sm">Tick the stages and cost types you want to work with. Contracts that are not ticked are left out of every page, total and dropdown, together with their IPCs and VOs. Nothing is deleted: tick them again to bring them back. The number is the contract lines in the contracts data. Press Save settings to apply.</p>
+    <div class="cxg">${box('st','Stage',c.cxStage||[])}${box('ct','Cost type',c.cxCost||[])}</div><p class="note" id="cxsum"></p></section>`; }
 function vSetup(m){
   const c = cfg(), ro = (!S.canWrite || (S.mode==='online' && !S.isAdmin)) ? 'disabled' : '';
-  m.innerHTML = `<div class="head"><div><h1>Settings and data</h1><p class="mut">${S.mode==='shared'?'Settings are shared: everyone using this tool, on web or phone, sees the same rules.':'Settings are saved in this browser only.'} Tool version ${VERSION}.</p></div></div>
+  m.innerHTML = `<div class="head"><div><h1>Settings and data</h1><p class="mut">${S.mode==='shared'||S.mode==='online'?'Settings are shared: everyone using this tool, on web or phone, sees the same rules.':'Settings are saved in this browser only.'} Tool version ${VERSION}.</p></div></div>
   <div class="grid2"><div>
   <section class="card"><h2>Rules</h2><form class="f" id="rf">
     <label>Paid basis<select name="paidBasis" ${ro}><option value="certified" ${c.paidBasis==='certified'?'selected':''}>Same as Certified</option><option value="finance" ${c.paidBasis==='finance'?'selected':''}>Finance records</option></select></label>
@@ -1519,6 +1539,7 @@ function vSetup(m){
     <label>Forecast: months for undated or overdue lines<input type="number" name="fcUnd" min="1" value="${c.fcUnd||12}" ${ro}></label>
     <div class="w box sm" style="margin:0"><b>Finance records</b> uses the contracts database's “Gross Paid” plus payments recorded on IPCs in this tool. <b>Same as Certified</b> shows Paid equal to Certified (current rule).</div>
   </form></section>
+  ${cxCard(c, ro)}
   <section class="card"><h2>IPC review and approval stages</h2><p class="mut sm">The stages follow the KEC payments tracker, left to right. “Certification” is where a certified cumulative amount can be entered; “Final approval” sets the Approved status (CEO); “Payment” records the payment and closes the item. Target days drive the overdue flags.</p>
     <div id="stg">${c.stages.map((s,k)=>`<div class="stg" data-k="${k}"><input name="n" value="${esc(s.n)}" aria-label="Stage name" ${ro}><input name="o" value="${esc(s.o||'')}" aria-label="Owner" placeholder="Owner" ${ro}><input name="g" value="${esc(phaseOf(s))}" aria-label="Phase (groups steps on the Executive tracker)" placeholder="Phase" list="phl" ${ro}><input name="d" type="number" value="${s.d}" aria-label="Target days" ${ro}><select name="t" aria-label="Stage type" ${ro}><option value="" ${!s.t?'selected':''}>Review</option><option value="certify" ${s.t==='certify'?'selected':''}>Certification</option><option value="approve" ${s.t==='approve'?'selected':''}>Final approval</option><option value="pay" ${s.t==='pay'?'selected':''}>Payment</option></select><label class="sm" style="display:flex;gap:4px;align-items:center;color:var(--mut)" title="Has its own submission date"><input type="checkbox" name="sub" ${s.sub?'checked':''} style="min-height:auto" ${ro}>Sub. date</label>
       <span style="display:flex;gap:4px">${ro?'':`<button class="btn" type="button" data-a="up" aria-label="Move up">↑</button><button class="btn" type="button" data-a="dn" aria-label="Move down">↓</button><button class="btn dng" type="button" data-a="rm" aria-label="Remove">×</button>`}</span></div>`).join('')}</div>
@@ -1530,13 +1551,19 @@ function vSetup(m){
   ${ro?'':'<div class="acts"><button class="btn pri" id="ssave" type="button">Save settings</button><button class="btn" id="sdef" type="button">Restore defaults</button></div>'}
   </div><div>
   <section class="card"><h2>Contracts data</h2>
-    <dl class="dl">${[['Source',S.meta&&S.meta.source||'–'],['Snapshot',fD(S.meta&&S.meta.snapshot)],['Imported',S.meta&&S.meta.at?new Date(S.meta.at).toLocaleString('en-GB'):'–'],['Contract lines (imported)',String(S.rows.length)],['Contracts added in tool',String(Object.keys(S.cnew||{}).length)],['IPCs logged',String(Object.keys(S.ipcs).length)+' ('+Object.entries(S.ipcs).filter(([k,o])=>isSample(k,o)).length+' sample)'],['VOs logged',String(Object.keys(S.vos).length)],['Storage',S.mode==='shared'?'Shared database':'This browser']].map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+    <dl class="dl">${[['Source',S.meta&&S.meta.source||'–'],['Snapshot',fD(S.meta&&S.meta.snapshot)],['Imported',S.meta&&S.meta.at?new Date(S.meta.at).toLocaleString('en-GB'):'–'],['Contract lines (imported)',String(S.rows.length)],['Contracts added in tool',String(Object.keys(S.cnew||{}).length)],['IPCs logged',String(Object.keys(S.ipcs).length)+' ('+Object.entries(S.ipcs).filter(([k,o])=>isSample(k,o)).length+' sample)'],['VOs logged',String(Object.keys(S.vos).length)],['Storage',S.mode==='online'?'Online database (Google Sheets)':S.mode==='shared'?'Shared database':'This browser']].map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
     ${S.canWrite?`<p><label class="btn pri" style="display:inline-flex;align-items:center">Import contracts from Excel<input type="file" accept=".xlsx,.xlsm,.xls" data-imp hidden></label></p>
     <p class="acts"><button class="btn" type="button" data-sample>Load sample data</button><button class="btn" type="button" id="clrs">Remove sample payments and VOs</button></p>
     <p class="note">Sample data: the ${(sampleData()||{rows:[]}).rows.length} contract lines from FCT_Database Vr.03, the payments from the KEC tracker (03 Dec 2026), plus test payments at every workflow step and test VOs (their notes say “Sample”). Dates move forward so the delays stay realistic.</p>
     <p class="note">Reads the sheet “Contracts” from FCT_Database or the Contracts Database .xlsm and replaces the contract lines. IPCs and VOs stay; they link by contract number and project ID.</p>`:''}
     <p><button class="btn" id="xall" type="button">Export everything to Excel</button></p><p class="note">Contracts with dashboard figures, the payments tracker in the KEC layout, IPC log, workflow history, VO log and settings.</p>
   </section></div></div>`;
+  const cxIn = k => [...m.querySelectorAll('input[data-cx="'+k+'"]')], cxUn = k => cxIn(k).filter(x => !x.checked).map(x => x.value);
+  const cxSum = () => { const a = new Set(cxUn('st')), b = new Set(cxUn('ct')), L = rawLines(), n = L.filter(l => !(a.has(l.st||'') || b.has(l.ct||''))).length; const el = m.querySelector('#cxsum'); if (el) el.textContent = n + ' of ' + L.length + ' contract lines will be included.'; };
+  m.querySelectorAll('input[data-cx]').forEach(x => x.onchange = cxSum);
+  m.querySelectorAll('[data-cxall]').forEach(b => b.onclick = () => { cxIn(b.dataset.cxall).forEach(x => x.checked = true); cxSum(); });
+  m.querySelectorAll('[data-cxnone]').forEach(b => b.onclick = () => { cxIn(b.dataset.cxnone).forEach(x => x.checked = false); cxSum(); });
+  cxSum();
   bindImport(m);
   const xa = m.querySelector('#xall'); if (xa){ xa.hidden = !can('xl'); xa.onclick = () => exportXlsx(null); }
   if (ro) return;
@@ -1550,6 +1577,8 @@ function vSetup(m){
     if (stages.filter(s=>s.t==='pay').length!==1 || stages.filter(s=>s.t==='certify').length>1 || stages.filter(s=>s.t==='approve').length>1){ toast('Set one Payment stage, and at most one Certification and one Final approval stage.'); return; }
     const pI = stages.findIndex(s=>s.t==='pay'); if (stages.some((s,k)=>(s.t==='certify'||s.t==='approve') && k>pI)){ toast('Certification and Final approval must come before Payment.'); return; }
     const o = {paidBasis:fd.paidBasis, capCert:fd.capCert==='1', payTerm:num(fd.payTerm), reviewDays:Math.max(1,num(fd.reviewDays)||45), reviewEnd:fd.reviewEnd||'pay', vat:num(fd.vat), voAmber:num(fd.voAmber), voRed:num(fd.voRed), potInEac:fd.potInEac==='1', fcMin:Math.max(1,num(fd.fcMin)), fcUnd:Math.max(1,num(fd.fcUnd)), subDays:num(fd.subDays), startStage:Math.min(stages.length-1,Math.max(0,num(fd.startStage)-1)), docTypes:c.docTypes||DEF.docTypes, vendorTypes:c.vendorTypes||DEF.vendorTypes, stages, causes:m.querySelector('#causes').value.split('\n').map(x=>x.trim()).filter(Boolean), upd:new Date().toISOString()};
+    o.cxStage = cxUn('st'); o.cxCost = cxUn('ct');
+    { const L = rawLines(), a = new Set(o.cxStage), b = new Set(o.cxCost); if (L.length && !L.some(l => !(a.has(l.st||'') || b.has(l.ct||''))) && !(await ask('These choices leave no contracts in the tool. Save anyway?','Save'))) return; }
     if (c.logKeepDays) o.logKeepDays = c.logKeepDays;
     try{ await put('config','settings',o); S.cfg=o; toast('Settings saved'); schedule(); }catch(e){} };
   m.querySelector('#sdef').onclick = async () => { if (await ask('Restore the default rules and stages?','Restore')){ const o = JSON.parse(JSON.stringify(DEF)); try{ await put('config','settings',o); S.cfg=o; toast('Defaults restored'); schedule(); }catch(e){} } };
