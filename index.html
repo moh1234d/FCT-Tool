@@ -63,7 +63,7 @@ main{padding:22px max(4vw,16px) 60px;max-width:1500px;margin:0 auto}
 .kpi.c{background:var(--cert);color:#fff}.kpi.p{background:var(--paid);color:#fff}
 .kpi.c .l,.kpi.c .s,.kpi.p .l,.kpi.p .s{color:#ffffffd9}
 .kpi.o .v{color:var(--crit)}
-.cxg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}@media(max-width:700px){.cxg{grid-template-columns:minmax(0,1fr)}}
+.cxg{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}@media(max-width:700px){.cxg{grid-template-columns:minmax(0,1fr)}}
 .cxf{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:0;min-width:0}.cxf legend{font-weight:700;padding:0 6px}
 .cxk{display:flex;align-items:center;gap:10px;padding:5px 0;min-height:40px;cursor:pointer}.cxk input{min-height:auto;width:18px;height:18px}.cxk span:last-child{margin-left:auto}
 .grid2{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:22px}
@@ -310,12 +310,12 @@ form.f .w{grid-column:1/-1}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.19';
+const VERSION = 'Vr.20';
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
 const VO_PEND = new Set(VO_ST.slice(0,5));
 const DEF = {
-  paidBasis:'certified', cxStage:[], cxCost:[], chkOff:[], verMin:10, capCert:true, vat:15, payTerm:30, reviewDays:45, reviewEnd:'pay', voAmber:5, voRed:10, potInEac:true, fcMin:3, fcUnd:12,
+  paidBasis:'certified', cxStage:[], cxCost:[], cxStat:[], chkOff:[], verMin:10, srcFolder:'', srcPrefix:'', capCert:true, vat:15, payTerm:30, reviewDays:45, reviewEnd:'pay', voAmber:5, voRed:10, potInEac:true, fcMin:3, fcUnd:12,
   /* Stages follow the KEC Internal Payments Monitoring tracker (03 Dec 2026), left to right. */
   stages:[
     {n:'Consultant review',g:'Technical review',o:'Supervision consultant',d:3,t:''},{n:'PMC review',g:'Technical review',o:'PMC',d:3,t:'certify'},
@@ -346,7 +346,7 @@ const mLab = m => { const [y,mo] = m.split('-'); return ['Jan','Feb','Mar','Apr'
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2));
 const cfg = () => { const c = Object.assign({}, DEF, S.cfg || {}); if (!Array.isArray(c.stages) || !c.stages.length) c.stages = DEF.stages; if (!Array.isArray(c.causes) || !c.causes.length) c.causes = DEF.causes; return c; };
 /* Contract filter (Settings): stages and cost types that are left out of the tool. Stored as the unticked values. */
-const contractEx = c => { const a = new Set(c.cxStage || []), b = new Set(c.cxCost || []); return l => !!((a.size && a.has(l.st || '')) || (b.size && b.has(l.ct || ''))); };
+const contractEx = c => { const a = new Set(c.cxStage || []), b = new Set(c.cxCost || []), d = new Set(c.cxStat || []); return l => !!((a.size && a.has(l.st || '')) || (b.size && b.has(l.ct || '')) || (d.size && d.has(l.cs || ''))); };
 const rawLines = () => S.rows.concat(expandNew()).filter(r => projOk(r.p));
 function toast(t){ const e=$('#toast'); e.textContent=t; e.style.display='block'; clearTimeout(toast.h); toast.h=setTimeout(()=>e.style.display='none',3200); }
 function ask(q, yes='Confirm'){ return new Promise(r=>{ $('#mq').textContent=q; $('#myes').textContent=yes; $('#mdl').classList.add('on');
@@ -466,7 +466,7 @@ function derive(){
   const opts = lines.filter(l=>l.no).map(l => ({lk:l.lk, lab:[l.no, l.pid||l.p, l.v].filter(Boolean).join(' · ')}));
   const lim = projLimited();
   D = {lines, byLk, ipcs: lim ? ipcs.filter(i => (i.line && projOk(i.line.p)) || (i.shares||[]).some(s => projOk(s.p))) : ipcs, vos: lim ? vos.filter(v => byLk[v.lk] || (/\|\*$/.test(v.lk||'') && lines.some(l => l.no===v.lk.slice(0,-2)))) : vos, c, td, opts, labToLk:Object.fromEntries(opts.map(o=>[o.lab,o.lk])), lkToLab:Object.fromEntries(opts.map(o=>[o.lk,o.lab]))};
-  D.hid = {lines: all.length - lines.length, ipcs: Object.values(S.ipcs).filter(i => hidLk(i.lk)).length, vos: Object.values(S.vos).filter(v => hidLk(v.lk)).length, on: !!((c.cxStage||[]).length || (c.cxCost||[]).length)};
+  D.hid = {lines: all.length - lines.length, ipcs: Object.values(S.ipcs).filter(i => hidLk(i.lk)).length, vos: Object.values(S.vos).filter(v => hidLk(v.lk)).length, on: !!((c.cxStage||[]).length || (c.cxCost||[]).length || (c.cxStat||[]).length)};
   const seen = new Set(); D.lines.filter(l=>l.no).forEach(l => { if (seen.has(l.no)) { const k = l.no+'|*'; if (!D.lkToLab[k]){ const lab = l.no+' · all projects (shared contract)'; D.opts.push({lk:k, lab}); D.lkToLab[k]=lab; D.labToLk[lab]=k; } } seen.add(l.no); });
 }
 
@@ -483,7 +483,7 @@ function renderFilters(){
   fillSel($('#fst'), uniq(L.map(l=>l.st)), F.st, 'All stages');
   $('#fb').hidden = view()==='setup';
   { const h = D.hid, c = D.c, ch = $('#fcx'); if (h && h.on){ ch.hidden = false; ch.textContent = 'Contract filter on · ' + h.lines + ' line' + (h.lines===1?'':'s') + ' left out';
-      ch.title = ['Stages left out: ' + ((c.cxStage||[]).map(x=>x||'(blank)').join(', ') || 'none'), 'Cost types left out: ' + ((c.cxCost||[]).map(x=>x||'(blank)').join(', ') || 'none'), 'Change this in Settings.'].join('\n'); } else ch.hidden = true; }
+      ch.title = ['Stages left out: ' + ((c.cxStage||[]).map(x=>x||'(blank)').join(', ') || 'none'), 'Cost types left out: ' + ((c.cxCost||[]).map(x=>x||'(blank)').join(', ') || 'none'), 'Contract status left out: ' + ((c.cxStat||[]).map(x=>x||'(blank)').join(', ') || 'none'), 'Change this in Settings.'].join('\n'); } else ch.hidden = true; }
 }
 ['co','pr','ct','st'].forEach(k => $('#f'+k).addEventListener('change', e => { F[k]=e.target.value; if(k==='co') F.pr=''; pref('f',F); schedule(); }));
 $('#fclr').onclick = () => { F.co=F.pr=F.ct=F.st=''; pref('f',F); schedule(); };
@@ -781,7 +781,7 @@ function vContracts(m){
   ls.forEach(l => l.cp = pc(l.certified,l.revised));
   const key = CS.k; ls.sort((a,b) => { const x=a[key], y=b[key]; return (typeof x==='number'||typeof y==='number' ? num(x)-num(y) : String(x||'').localeCompare(String(y||''))) * CS.d; });
   const t = totals(ls.filter(l=>l.inc)), cols = [['no','Contract'],['p','Project'],['v','Contractor'],['ct','Cost type'],['revised','Revised (SAR M)'],['certified','Certified (SAR M)'],['cp','%'],['paidV','Paid (SAR M)'],['remain','Remaining (SAR M)'],['exp','Expiry'],['w','']];
-  m.innerHTML = `<div class="head"><div><h1>Contracts register</h1><p class="mut">${esc(scopeText())} · ${ls.length} lines · revised SAR ${fmt(t.rev)} · certified SAR ${fmt(t.cert)} · paid SAR ${fmt(t.paid)}</p>${D.hid && D.hid.on ? `<p class="note">Settings leave out ${D.hid.lines} contract line${D.hid.lines===1?'':'s'}${D.hid.ipcs||D.hid.vos ? `, ${D.hid.ipcs} IPC${D.hid.ipcs===1?'':'s'} and ${D.hid.vos} VO${D.hid.vos===1?'':'s'}` : ''} by stage or cost type.</p>` : ''}</div></div>
+  m.innerHTML = `<div class="head"><div><h1>Contracts register</h1><p class="mut">${esc(scopeText())} · ${ls.length} lines · revised SAR ${fmt(t.rev)} · certified SAR ${fmt(t.cert)} · paid SAR ${fmt(t.paid)}</p>${D.hid && D.hid.on ? `<p class="note">Settings leave out ${D.hid.lines} contract line${D.hid.lines===1?'':'s'}${D.hid.ipcs||D.hid.vos ? `, ${D.hid.ipcs} IPC${D.hid.ipcs===1?'':'s'} and ${D.hid.vos} VO${D.hid.vos===1?'':'s'}` : ''} by stage, cost type or contract status.</p>` : ''}</div></div>
   <div class="tools"><input type="search" id="cq" placeholder="Search contract, project, contractor…" value="${esc(CS.q)}" aria-label="Search contracts">
     <label class="chip" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="cx" ${CS.x?'checked':''} style="min-height:auto"> Show lines left out of totals</label>
     <button class="btn" id="cexp" type="button">Export to Excel</button></div>
@@ -805,7 +805,7 @@ function openLine(lk){
   `<p>${esc(l.nm||'')}</p>
   ${l.w.length?`<div class="box">${l.w.map(w=>`<div>${sevIco(l.inc?'warn':'info')} ${esc(w)}</div>`).join('')}</div>`:''}
   <h3>Money</h3>${dl([['Contract value','SAR '+fF(l.val)],['Approved VOs','SAR '+fF(num(l.avo)+l.voAppr)],['Project share',fP(num(l.sh)*100)],['Revised value (share)','SAR '+fF(l.revised)],['Certified','SAR '+fF(l.certified)+(l.capped?' (capped)':'')],['Certified as received','SAR '+fF(l.certRaw)],['Paid','SAR '+fF(l.paidV)],['Still to certify','SAR '+fF(l.remain)],['Potential VOs','SAR '+fF(l.pot)],['Estimate at completion','SAR '+fF(l.eac)],['VO growth',fP(l.voGrowth)],['Certified %',fP(pc(l.certified,l.revised))]])}
-  <h3>Contract</h3>${dl([['Company',l.f||'–'],['Project code',l.pc||'–'],['Stage',l.st||'–'],['Cost type',l.ct||'–'],['Contract date',fD(l.cd)],['NTP',fD(l.ntp)],['Duration',l.dur||'–'],['Revised completion',fD(l.rc)],['Status',l.exp||l.stat||'–'],['Last invoice',fD(l.lid)],['CNT #',l.c1||'–'],['Finance key',l.fk||'–'],['Source',l.added?'Added in tool':'Imported']].concat(l.terms?[['Advance',fP(num(l.terms.adv))+' · '+(l.terms.advMethod||'')],['Retention',fP(num(l.terms.ret))+' (cap '+fP(num(l.terms.retCap))+')'],['Payment term',(l.terms.payTerm??'–')+' days'],['IPC review period',(num(l.terms.reviewDays)>0?l.terms.reviewDays:(D.c.reviewDays??45))+' days'],['Delay damages cap',fP(num(l.terms.ld))],['Vendor type',l.vt||'–'],['Reference',l.ref||'–']]:[]))}${l.doc?`<p><a href="${esc(l.doc)}" target="_blank" rel="noopener">Open contract documents</a></p>`:''}
+  <h3>Contract</h3>${dl([['Company',l.f||'–'],['Project code',l.pc||'–'],['Stage',l.st||'–'],['Cost type',l.ct||'–'],['Contract date',fD(l.cd)],['NTP',fD(l.ntp)],['Duration',l.dur||'–'],['Revised completion',fD(l.rc)],['Status',l.exp||l.stat||'–'],['Last invoice',fD(l.lid)],['CNT #',l.c1||'–'],['Finance key',l.fk||'–'],['Source',l.added?'Added in tool':'Imported']].concat(l.pg?[['Program',l.pg]]:[]).concat(l.cs?[['Contract status',l.cs]]:[]).concat(l.cg?[['Cost category',l.cg]]:[]).concat(l.rec?[['Finance reconciliation',l.rec + (l.recd ? ' · ' + fD(l.recd) : '')]]:[]).concat(l.terms?[['Advance',fP(num(l.terms.adv))+' · '+(l.terms.advMethod||'')],['Retention',fP(num(l.terms.ret))+' (cap '+fP(num(l.terms.retCap))+')'],['Payment term',(l.terms.payTerm??'–')+' days'],['IPC review period',(num(l.terms.reviewDays)>0?l.terms.reviewDays:(D.c.reviewDays??45))+' days'],['Delay damages cap',fP(num(l.terms.ld))],['Vendor type',l.vt||'–'],['Reference',l.ref||'–']]:[]))}${l.doc?`<p><a href="${esc(l.doc)}" target="_blank" rel="noopener">Open contract documents</a></p>`:''}
   <h3>Payments (${D.ipcs.filter(i=>i.lk===l.lk||(i.split&&i.lk===l.no+'|*')).length})</h3>${(()=>{const li=D.ipcs.filter(i=>i.lk===l.lk||(i.split&&i.lk===l.no+'|*')); return li.length?`<div class="scroll"><table><thead><tr><th>Payment</th><th>Department</th><th class="num">Net with VAT</th><th>Status</th></tr></thead><tbody>${li.map(i=>`<tr data-ipc="${esc(i.id)}"><td>${esc(i.no)} ${esc(i.rev||'')}${i.split?' <span class="sm mut">(shared)</span>':''}</td><td>${esc(i.done||i.paidOn?'–':i.stg.n)}</td><td class="num">${fF(i.split ? i.val*(i.shares.filter(z=>z.lk===l.lk).reduce((b,z)=>b+z.pct,0))/100 : i.val)}${i.split?'<div class="sm mut">share of '+fF(i.val)+'</div>':''}</td><td>${stTag(i)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mut">None logged in the tool.</p>';})()}
   <h3 style="margin-top:14px">Variation orders (${l.voList.length})</h3>${l.voList.length?`<div class="scroll"><table><thead><tr><th>VO</th><th>Status</th><th class="num">Value</th></tr></thead><tbody>${l.voList.map(v=>`<tr data-vo="${esc(v.id)}"><td>${esc(v.no)} ${esc(v.title||'')}</td><td>${esc(v.status)}</td><td class="num">${fF(v.approved||v.assessed||v.claimed)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mut">None logged in the tool.</p>'}
   ${S.canWrite && l.no?`<div class="acts">${can('ipcAdd')?'<button class="btn pri" id="nipc" type="button">New payment for this contract</button>':''}${can('voAdd')?'<button class="btn" id="nvo" type="button">New VO</button>':''}${l.added&&can('contract')?'<button class="btn" id="edc" type="button">Edit contract</button>':''}</div>`:''}`);
@@ -1233,7 +1233,7 @@ function contractForm(o){
       ob.parts = ps; ob.p = ''; ob.pid = ''; ob.pc = ''; }
     else { if (!fd.p.trim()){ toast('Pick the project.'); f.p.focus(); return; } ob.p = fd.p.trim(); ob.pid = fd.pid.trim() || ob.p; ob.pc = fd.pc.trim(); ob.parts = null; }
     const id = o.id || uid();
-    try{ await put('cnew', id, ob); S.cnew[id] = ob; toast((isNew ? ob.cnt+' added to the register' : 'Saved') + (contractEx(cfg())(ob) ? '. It is left out of the tool by the stage / cost type filter in Settings.' : '')); derive(); const l = D.lines.find(x => x.added===id); l ? openLine(l.lk) : closeDr(); schedule(); }catch(err){} };
+    try{ await put('cnew', id, ob); S.cnew[id] = ob; toast((isNew ? ob.cnt+' added to the register' : 'Saved') + (contractEx(cfg())(ob) ? '. It is left out of the tool by the stage / cost type / status filter in Settings.' : '')); derive(); const l = D.lines.find(x => x.added===id); l ? openLine(l.lk) : closeDr(); schedule(); }catch(err){} };
 }
 
 /* ---- New / edit payment (IPC) */
@@ -1487,7 +1487,7 @@ document.addEventListener('mousemove', e => { const t = e.target.closest && e.ta
 /* Data checks: logical checks on the contracts data itself. Each one can be switched off in Settings (admin). */
 const DCHK = [
   {id:'projCo', t:'Project listed under more than one company', d:'Every project should belong to one company only. A stray “Funded” value on one contract splits the project in the filters and in the user access list.'},
-  {id:'blankStCt', t:'Contract with no Stage or no Cost type', d:'Stage and Cost type are used by the filters and by the contract filter in Settings, so they should not be blank.'}];
+  {id:'blankStCt', t:'Contract with no Stage or no Cost type', d:'Stage and Cost type are used by the filters and by the contract filter in Settings, so they should not be blank. Stage comes from the Projects Info sheet: add the project there if its Stage is missing.'}];
 function dataChecks(c){
   const off = new Set(c.chkOff || []), out = [], L = rawLines().map(r => Object.assign({}, r, {no: r.c2 || r.c1 || ''}));
   const lkOf = l => (l.no||'?') + '|' + (l.pid||l.p||''), opn = l => (D && D.byLk[lkOf(l)]) ? ['line', lkOf(l)] : null;
@@ -1534,13 +1534,19 @@ function cxCard(c, ro){
   const box = (k, title, ex) => { const vs = cxVals(k, ex);
     return `<fieldset class="cxf"><legend>${title}</legend>${vs.length ? vs.map(([v,n]) => `<label class="cxk"><input type="checkbox" data-cx="${k}" value="${esc(v)}" ${ex.includes(v)?'':'checked'} ${ro}><span>${esc(v||'(blank)')}</span><span class="mut sm">${n}</span></label>`).join('') : '<p class="mut sm">No values found in the contracts data.</p>'}
     ${ro?'':`<div class="acts"><button type="button" class="btn" data-cxall="${k}">Select all</button><button type="button" class="btn" data-cxnone="${k}">Clear all</button></div>`}</fieldset>`; };
-  return `<section class="card"><h2>Contracts included in the tool</h2><p class="mut sm">Tick the stages and cost types you want to work with. Contracts that are not ticked are left out of every page, total and dropdown, together with their IPCs and VOs. Nothing is deleted: tick them again to bring them back. The number is the contract lines in the contracts data. Press Save settings to apply.</p>
-    <div class="cxg">${box('st','Stage',c.cxStage||[])}${box('ct','Cost type',c.cxCost||[])}</div><p class="note" id="cxsum"></p></section>`; }
+  return `<section class="card"><h2>Contracts included in the tool</h2><p class="mut sm">Tick the stages, cost types and contract statuses you want to work with. Contracts that are not ticked are left out of every page, total and dropdown, together with their IPCs and VOs. Nothing is deleted: tick them again to bring them back. The number is the contract lines in the contracts data. Press Save settings to apply.</p>
+    <div class="cxg">${box('st','Stage',c.cxStage||[])}${box('ct','Cost type',c.cxCost||[])}${box('cs','Contract status',c.cxStat||[])}</div><p class="note" id="cxsum"></p></section>`; }
 function chkCard(c, ro){
   if (S.mode === 'online' && !S.isAdmin) return '';
   const off = new Set(c.chkOff || []), rows = {projCo: (() => { const by = {}; rawLines().forEach(l => { if (l.p && l.f) (by[l.p] = by[l.p] || new Set()).add(l.f); }); return Object.values(by).filter(x => x.size > 1).length; })(), blankStCt: rawLines().filter(l => !String(l.st||'').trim() || !String(l.ct||'').trim()).length};
   return `<section class="card"><h2>Data checks</h2><p class="mut sm">The tool checks the contracts data and lists problems on the Alerts page. Untick a check to switch it off.</p>
     ${DCHK.map(k => `<label class="cxk" style="align-items:flex-start"><input type="checkbox" data-chk="${k.id}" ${off.has(k.id)?'':'checked'} ${ro}><span><b>${esc(k.t)}</b><br><span class="mut sm">${esc(k.d)}</span></span><span class="${rows[k.id]?'':'mut '}sm" style="white-space:nowrap">${rows[k.id] ? rows[k.id] + ' found' : 'none found'}</span></label>`).join('')}</section>`; }
+function srcCard(c, ro){
+  if (S.mode !== 'online' || !S.isAdmin) return '';
+  return `<section class="card"><h2>Contracts source on Google Drive</h2><p class="mut sm">The tool reads the newest Excel file in this Drive folder whose name starts with the text below, so a new monthly file is picked up without any change here. Leave both empty to use the default (the Contracts Database folder, files starting “Delivery Contracts Database”). The file is only read, never changed.</p>
+    <div class="f"><label>Drive folder (link or ID)<input name="srcFolder" value="${esc(c.srcFolder||'')}" placeholder="Default: Contracts Database folder" ${ro}></label>
+    <label>File name starts with<input name="srcPrefix" value="${esc(c.srcPrefix||'')}" placeholder="Default: Delivery Contracts Database" ${ro}></label></div>
+    <p class="note">${ON.cName ? 'Reading now: ' + esc(ON.cName) + (ON.cMod ? ' · changed ' + esc(new Date(ON.cMod).toLocaleDateString('en-GB', {day:'2-digit', month:'short', year:'numeric'})) : '') : 'Not loaded yet.'}</p></section>`; }
 function vSetup(m){
   const c = cfg(), ro = (!S.canWrite || (S.mode==='online' && !S.isAdmin)) ? 'disabled' : '';
   m.innerHTML = `<div class="head"><div><h1>Settings and data</h1><p class="mut">${S.mode==='shared'||S.mode==='online'?'Settings are shared: everyone using this tool, on web or phone, sees the same rules.':'Settings are saved in this browser only.'} Tool version ${VERSION}.</p></div></div>
@@ -1563,6 +1569,7 @@ function vSetup(m){
     <div class="w box sm" style="margin:0"><b>Finance records</b> uses the contracts database's “Gross Paid” plus payments recorded on IPCs in this tool. <b>Same as Certified</b> shows Paid equal to Certified (current rule).</div>
   </form></section>
   ${cxCard(c, ro)}
+  ${srcCard(c, ro)}
   ${chkCard(c, ro)}
   <section class="card"><h2>IPC review and approval stages</h2><p class="mut sm">The stages follow the KEC payments tracker, left to right. “Certification” is where a certified cumulative amount can be entered; “Final approval” sets the Approved status (CEO); “Payment” records the payment and closes the item. Target days drive the overdue flags.</p>
     <div id="stg">${c.stages.map((s,k)=>`<div class="stg" data-k="${k}"><input name="n" value="${esc(s.n)}" aria-label="Stage name" ${ro}><input name="o" value="${esc(s.o||'')}" aria-label="Owner" placeholder="Owner" ${ro}><input name="g" value="${esc(phaseOf(s))}" aria-label="Phase (groups steps on the Executive tracker)" placeholder="Phase" list="phl" ${ro}><input name="d" type="number" value="${s.d}" aria-label="Target days" ${ro}><select name="t" aria-label="Stage type" ${ro}><option value="" ${!s.t?'selected':''}>Review</option><option value="certify" ${s.t==='certify'?'selected':''}>Certification</option><option value="approve" ${s.t==='approve'?'selected':''}>Final approval</option><option value="pay" ${s.t==='pay'?'selected':''}>Payment</option></select><label class="sm" style="display:flex;gap:4px;align-items:center;color:var(--mut)" title="Has its own submission date"><input type="checkbox" name="sub" ${s.sub?'checked':''} style="min-height:auto" ${ro}>Sub. date</label>
@@ -1583,7 +1590,7 @@ function vSetup(m){
     <p><button class="btn" id="xall" type="button">Export everything to Excel</button></p><p class="note">Contracts with dashboard figures, the payments tracker in the KEC layout, IPC log, workflow history, VO log and settings.</p>
   </section></div></div>`;
   const cxIn = k => [...m.querySelectorAll('input[data-cx="'+k+'"]')], cxUn = k => cxIn(k).filter(x => !x.checked).map(x => x.value);
-  const cxSum = () => { const a = new Set(cxUn('st')), b = new Set(cxUn('ct')), L = rawLines(), n = L.filter(l => !(a.has(l.st||'') || b.has(l.ct||''))).length; const el = m.querySelector('#cxsum'); if (el) el.textContent = n + ' of ' + L.length + ' contract lines will be included.'; };
+  const cxSum = () => { const a = new Set(cxUn('st')), b = new Set(cxUn('ct')), d = new Set(cxUn('cs')), L = rawLines(), n = L.filter(l => !(a.has(l.st||'') || b.has(l.ct||'') || d.has(l.cs||''))).length; const el = m.querySelector('#cxsum'); if (el) el.textContent = n + ' of ' + L.length + ' contract lines will be included.'; };
   m.querySelectorAll('input[data-cx]').forEach(x => x.onchange = cxSum);
   m.querySelectorAll('[data-cxall]').forEach(b => b.onclick = () => { cxIn(b.dataset.cxall).forEach(x => x.checked = true); cxSum(); });
   m.querySelectorAll('[data-cxnone]').forEach(b => b.onclick = () => { cxIn(b.dataset.cxnone).forEach(x => x.checked = false); cxSum(); });
@@ -1602,10 +1609,12 @@ function vSetup(m){
     const pI = stages.findIndex(s=>s.t==='pay'); if (stages.some((s,k)=>(s.t==='certify'||s.t==='approve') && k>pI)){ toast('Certification and Final approval must come before Payment.'); return; }
     const o = {paidBasis:fd.paidBasis, capCert:fd.capCert==='1', payTerm:num(fd.payTerm), reviewDays:Math.max(1,num(fd.reviewDays)||45), reviewEnd:fd.reviewEnd||'pay', vat:num(fd.vat), voAmber:num(fd.voAmber), voRed:num(fd.voRed), potInEac:fd.potInEac==='1', fcMin:Math.max(1,num(fd.fcMin)), fcUnd:Math.max(1,num(fd.fcUnd)), subDays:num(fd.subDays), startStage:Math.min(stages.length-1,Math.max(0,num(fd.startStage)-1)), docTypes:c.docTypes||DEF.docTypes, vendorTypes:c.vendorTypes||DEF.vendorTypes, stages, causes:m.querySelector('#causes').value.split('\n').map(x=>x.trim()).filter(Boolean), upd:new Date().toISOString()};
     o.verMin = fd.verMin === undefined || fd.verMin === '' ? 10 : Math.min(1440, Math.max(0, num(fd.verMin)));
-    o.cxStage = cxUn('st'); o.cxCost = cxUn('ct'); o.chkOff = [...m.querySelectorAll('input[data-chk]')].filter(x => !x.checked).map(x => x.dataset.chk);
-    { const L = rawLines(), a = new Set(o.cxStage), b = new Set(o.cxCost); if (L.length && !L.some(l => !(a.has(l.st||'') || b.has(l.ct||''))) && !(await ask('These choices leave no contracts in the tool. Save anyway?','Save'))) return; }
+    o.cxStage = cxUn('st'); o.cxCost = cxUn('ct'); o.cxStat = cxUn('cs');
+    { const sf = m.querySelector('[name=srcFolder]'), sp = m.querySelector('[name=srcPrefix]'); o.srcFolder = sf ? ((/\/folders\/([\w-]+)/.exec(sf.value) || [])[1] || sf.value.trim()) : (c.srcFolder || ''); o.srcPrefix = sp ? sp.value.trim() : (c.srcPrefix || ''); } o.chkOff = [...m.querySelectorAll('input[data-chk]')].filter(x => !x.checked).map(x => x.dataset.chk);
+    { const L = rawLines(), a = new Set(o.cxStage), b = new Set(o.cxCost), d = new Set(o.cxStat); if (L.length && !L.some(l => !(a.has(l.st||'') || b.has(l.ct||'') || d.has(l.cs||''))) && !(await ask('These choices leave no contracts in the tool. Save anyway?','Save'))) return; }
     if (c.logKeepDays) o.logKeepDays = c.logKeepDays;
-    try{ await put('config','settings',o); S.cfg=o; toast('Settings saved'); schedule(); }catch(e){} };
+    const srcChg = S.mode === 'online' && (o.srcFolder !== (c.srcFolder||'') || o.srcPrefix !== (c.srcPrefix||''));
+    try{ await put('config','settings',o); if (srcChg) setTimeout(() => refreshOnline(true), 400); S.cfg=o; toast('Settings saved'); schedule(); }catch(e){} };
   m.querySelector('#sdef').onclick = async () => { if (await ask('Restore the default rules and stages?','Restore')){ const o = JSON.parse(JSON.stringify(DEF)); try{ await put('config','settings',o); S.cfg=o; toast('Defaults restored'); schedule(); }catch(e){} } };
 }
 
@@ -1613,16 +1622,25 @@ function vSetup(m){
 let xlsxP = null;
 function loadX(){ if (window.XLSX) return Promise.resolve(window.XLSX); if (!xlsxP) xlsxP = new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload=()=>res(window.XLSX); s.onerror=()=>{xlsxP=null;rej(new Error('Could not load the Excel reader'))}; document.head.appendChild(s); }); return xlsxP; }
 function bindImport(m){ m.querySelectorAll('[data-sample]').forEach(b => b.onclick = () => loadSample(false)); const cs = m.querySelector('#clrs'); if (cs) cs.onclick = clearSample; m.querySelectorAll('input[data-imp]').forEach(inp => inp.onchange = async () => { const f = inp.files[0]; inp.value=''; if (f) await importFile(f); }); }
-const HMAP = {'#':'n','project name':'p','project no':'pc','id':'pid','funded':'f','cnt #':'c1','cnt %':'c2','vendor':'v','stage':'st','contract name':'nm','contract value':'val','approved vos':'avo','potential vos':'pvo','project share of contract %':'sh','project share of rv. contract value':'rv','gross certified':'cert','gross paid (contractor received amount)':'paid','last invoice date':'lid','contract date':'cd','ntp':'ntp','duration':'dur','revised completion':'rc','status':'stat','expiry status':'exp','cost type':'ct','contract / cost':'cc','cnt for finance lookup':'fk'};
-const CASE = {construction:'Construction',operation:'Operation',investment:'Investment',sales:'Sales',procurement:'Procurement',hard:'Hard',other:'Other',contract:'Contract',cost:'Cost'};
+const HMAP = {'#':'n','project name':'p','project no':'pc','id':'pid','funded':'f','company':'f','program':'pg','cnt #':'c1','cnt %':'c2','match key (cnt)':'mk','vendor':'v','stage':'st','contract name':'nm','description':'nm','scope of work':'sw','contract value':'val','approved vos':'avo','potential vos':'pvo','project share of contract %':'sh','project share of rv. contract value':'rv','revised contract value':'rv','gross certified':'cert','certified':'cert','gross paid (contractor received amount)':'paid','last invoice date':'lid','contract date':'cd','ntp':'ntp','duration':'dur','revised completion':'rc','status':'stat','contract status':'cs','expiry status':'exp','cost type':'ct','cost category':'cg','contract / cost':'cc','cnt for finance lookup':'fk','backcharge':'bc','estimate at completion':'eac'};
+const HPRE = [['revised contract value','rv'],['reconcle status','rec'],['reconcile status','rec'],['reconcle date','recd'],['reconcile date','recd']];
+const hkey = h => { h = String(h||'').replace(/\s+/g,' ').trim().toLowerCase(); if (HMAP[h]) return HMAP[h]; const p = HPRE.find(x => h.startsWith(x[0])); return p ? p[1] : null; };
+const CASE = {active:'Active',potential:'Potential',closed:'Closed',construction:'Construction',operation:'Operation',investment:'Investment',sales:'Sales',procurement:'Procurement',hard:'Hard',other:'Other',contract:'Contract',cost:'Cost'};
 function parseContracts(X, buf){
   const wb = X.read(buf, {type:'array', cellDates:true});
   const ws = wb.Sheets['Contracts']; if (!ws) throw new Error('No sheet named “Contracts” in the contracts file.');
   const aoa = X.utils.sheet_to_json(ws, {header:1, raw:true, defval:null});
   const hr = aoa.findIndex((r,i) => i<15 && r && r.some(c=>String(c||'').trim().toLowerCase()==='contract value') && r.some(c=>String(c||'').trim().toLowerCase()==='vendor'));
   if (hr<0) throw new Error('Could not find the header row in the contracts file (needs “Contract Value” and “Vendor”).');
-  const hdr = aoa[hr].map(h => String(h||'').trim().toLowerCase()); const idx = {}; hdr.forEach((h,i)=>{ if (HMAP[h] && idx[HMAP[h]]==null) idx[HMAP[h]] = i; });
+  const idx = {}; aoa[hr].forEach((h,i)=>{ const k = hkey(h); if (k && idx[k]==null) idx[k] = i; });
   const iso = v => v instanceof Date && !isNaN(v) ? new Date(v.getTime()-v.getTimezoneOffset()*6e4).toISOString().slice(0,10) : null;
+  /* Stage: the new Delivery Contracts Database has no Stage column on the Contracts sheet, so it is taken from the Projects Info sheet (the project's stage) */
+  let stByCode = {}, stByName = {};
+  if (idx.st == null && wb.Sheets['Projects Info']){
+    const pa = X.utils.sheet_to_json(wb.Sheets['Projects Info'], {header:1, raw:true, defval:null}), ph = (pa[0]||[]).map(h => String(h||'').replace(/\s+/g,' ').trim().toLowerCase());
+    const ci = ph.indexOf('project code'), ni = ph.indexOf('project'), si = ph.indexOf('stage');
+    if (si >= 0) pa.slice(1).forEach(r => { const st = r[si] == null ? '' : String(r[si]).trim(); if (!st) return; const c = ci>=0 && r[ci] != null ? String(r[ci]).trim().toLowerCase() : '', n = ni>=0 && r[ni] != null ? String(r[ni]).trim().toLowerCase() : ''; if (c) stByCode[c] = CASE[st.toLowerCase()] || st; if (n) stByName[n] = CASE[st.toLowerCase()] || st; });
+  }
   const rows = [];
   for (const r of aoa.slice(hr+1)){
     if (!r || (r[idx.p]==null && r[idx.v]==null && r[idx.val]==null)) continue;
@@ -1630,9 +1648,15 @@ function parseContracts(X, buf){
     for (const [k,i] of Object.entries(idx)){ let v = r[i]; if (v==null) continue;
       if (['lid','cd','ntp','rc'].includes(k)){ v = iso(v); if (!v) continue; }
       else if (v instanceof Date) v = iso(v);
-      else if (typeof v==='string'){ v = v.trim(); if (!v) continue; if (['st','ct','cc'].includes(k) && CASE[v]) v = CASE[v]; }
+      else if (typeof v==='string'){ v = v.trim(); if (!v || v==='—' || v==='-') continue; if (['st','ct','cc','cs'].includes(k) && CASE[v.toLowerCase()]) v = CASE[v.toLowerCase()]; if (k==='cg') v = v.charAt(0).toUpperCase() + v.slice(1); }
       else if (typeof v==='number') v = Math.round(v*100)/100;
       o[k] = v; }
+    /* an empty placeholder line (no value at all) is not a contract */
+    if (o.val==null && o.rv==null && o.cert==null) continue;
+    /* contracts not yet awarded have no CNT number: the database gives them a key such as TBC-10 */
+    if (!o.c1 && !o.c2 && o.mk!=null) o.c1 = typeof o.mk==='string' ? o.mk : 'CNT-' + String(Math.round(o.mk)).padStart(4,'0');
+    if (o.st==null){ const st = stByCode[String(o.pid||'').trim().toLowerCase()] || stByName[String(o.p||'').trim().toLowerCase()]; if (st) o.st = st; }
+    if (o.cs==null && o.stat!=null && /^(active|potential|closed)$/i.test(String(o.stat))) o.cs = CASE[String(o.stat).toLowerCase()];
     if (o.rv==null) o.rv = Math.round(num(o.sh==null?1:o.sh) * (num(o.val)+num(o.avo)) * 100)/100;
     if (o.sh==null) o.sh = 1;
     rows.push(o);
@@ -1864,7 +1888,7 @@ function usersBox(sec){
 
 /* ------------------------------------------------------------ activity logging, sync status and Users page (Vr.13) */
 const ACT = { q: [], busy: false, last: '', iv: null };
-const NEEDS_WORKER = 15; // oldest server version (Vr.NN) this page works with
+const NEEDS_WORKER = 20; // oldest server version (Vr.NN) this page works with
 const vnum = v => parseInt(String(v || '').replace(/\D/g, ''), 10) || 0;
 function devShort(){ const ua = navigator.userAgent || ''; const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : 'Other'; const br = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : /Firefox\//.test(ua) ? 'Firefox' : ''; return os + (br ? ' ' + br : ''); }
 function actLog(k, d){

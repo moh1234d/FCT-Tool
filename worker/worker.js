@@ -1,10 +1,11 @@
 // FCT Tool API - Cloudflare Worker (Vr.15)
 // Reads the contracts file from Google Drive and keeps the tool's records in the "FCT Database" Google Sheet.
 // Secrets: GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN, TOKEN_SECRET, ADMIN_PASS
-// Vars: GOOGLE_CLIENT_ID, FCT_SHEET_ID, DRIVE_CONTRACTS_FILE, ALLOWED_ORIGINS (comma separated), optional ACT_SHEET_ID
+// Vars: GOOGLE_CLIENT_ID, FCT_SHEET_ID, ALLOWED_ORIGINS (comma separated), optional ACT_SHEET_ID.
+// Contracts source (Vr.20): the newest file whose name starts with the prefix, in the Drive folder. Defaults below; an administrator can change both in Settings (saved as srcFolder / srcPrefix). DRIVE_CONTRACTS_FILE is no longer used.
 // The activity log lives in its own Google Sheet "FCT Activity Log" (created next to the FCT Database on first use).
 
-const VER = 'Vr.15';
+const VER = 'Vr.20';
 const TABS = { cnew: 'Contracts added', ipcs: 'IPCs', vos: 'VOs', config: 'Config', users: 'Users', log: 'Change log' };
 const ACT_TAB = 'Activity log', ACT_NAME = 'FCT Activity Log', ACT_HEAD = ['when', 'user', 'action', 'page', 'details', 'device'];
 let actRef = null, actP = null;
@@ -52,10 +53,9 @@ export default {
         return json(await status(env));
       }
       if (p === '/api/contracts' && req.method === 'GET') {
-        const r = await gfetch(env, 'https://www.googleapis.com/drive/v3/files/' + env.DRIVE_CONTRACTS_FILE + '?alt=media');
-        const m = await gfetch(env, 'https://www.googleapis.com/drive/v3/files/' + env.DRIVE_CONTRACTS_FILE + '?fields=name,modifiedTime');
-        const meta = await m.json();
-        return new Response(r.body, { headers: { ...cors, 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store', 'X-File-Name': encodeURIComponent(meta.name || ''), 'X-File-Modified': meta.modifiedTime || '', 'Access-Control-Expose-Headers': 'X-File-Name, X-File-Modified' } });
+        const f = await contractsFile(env);
+        const r = await gfetch(env, 'https://www.googleapis.com/drive/v3/files/' + f.id + '?alt=media&supportsAllDrives=true');
+        return new Response(r.body, { headers: { ...cors, 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store', 'X-File-Name': encodeURIComponent(f.name || ''), 'X-File-Modified': f.modifiedTime || '', 'Access-Control-Expose-Headers': 'X-File-Name, X-File-Modified' } });
       }
       if (p === '/api/doc' && req.method === 'POST') {
         const b = await req.json();
@@ -325,6 +325,20 @@ async function rowHash(env, coll, id) {
   const v = await readRaw(env, coll); const h = v[0] || []; const r = v.find((x, i) => i > 0 && String(x[0]) === id); if (!r) return null;
   return { h: hashRow(r), by: r[h.indexOf('by')] || '', updated: r[h.indexOf('updated')] || '' };
 }
+const SRC_DEF = { folder: '1g1_cVLnW2gQ_VDpQ3dC8KxNSsdqNvBjD', prefix: 'Delivery Contracts Database' };
+const folderId = v => { v = String(v || '').trim(); const m = /\/folders\/([\w-]+)/.exec(v) || /[?&]id=([\w-]+)/.exec(v); return m ? m[1] : v; };
+async function srcSettings(env) {
+  let o = {}; try { const v = await readRaw(env, 'config'); const h = v[0] || []; const r = v.find((x, i) => i > 0 && String(x[0]) === 'settings'); if (r) o = JSON.parse(r[h.indexOf('value')] || '{}'); } catch (e) {}
+  return { folder: folderId(o.srcFolder) || SRC_DEF.folder, prefix: String(o.srcPrefix || '').trim() || SRC_DEF.prefix };
+}
+async function contractsFile(env) {
+  const s = await srcSettings(env), esc = x => x.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  const q = "'" + esc(s.folder) + "' in parents and trashed = false and name contains '" + esc(s.prefix) + "' and (mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' or mimeType = 'application/vnd.ms-excel.sheet.macroEnabled.12')";
+  const r = await (await gfetch(env, 'https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) + '&orderBy=' + encodeURIComponent('modifiedTime desc') + '&pageSize=20&supportsAllDrives=true&includeItemsFromAllDrives=true&fields=' + encodeURIComponent('files(id,name,modifiedTime,size,webViewLink,lastModifyingUser(displayName))'))).json();
+  const f = (r.files || []).find(x => String(x.name || '').toLowerCase().includes(s.prefix.toLowerCase()));
+  if (!f) throw new Error('No Excel file with a name starting “' + s.prefix + '” was found in the contracts folder. Check the folder and name in Settings.');
+  f.folder = s.folder; f.prefix = s.prefix; return f;
+}
 async function keepDays(env) {
   try { const v = await readRaw(env, 'config'); const h = v[0] || []; const r = v.find((x, i) => i > 0 && String(x[0]) === 'settings'); if (!r) return 180; const o = JSON.parse(r[h.indexOf('value')] || '{}'); return Number(o.logKeepDays) || 180; } catch (e) { return 180; }
 }
@@ -351,7 +365,7 @@ async function status(env) {
   const o = { worker: VER, time: new Date().toISOString(), secrets: { ADMIN_PASS: !!env.ADMIN_PASS, TOKEN_SECRET: !!env.TOKEN_SECRET, GOOGLE_CLIENT_SECRET: !!env.GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN: !!env.GOOGLE_REFRESH_TOKEN } };
   try { tokCache = { t: null, exp: 0 }; await gtoken(env); o.google = { ok: true }; } catch (e) { o.google = { ok: false, error: String(e.message || e), revoked: /invalid_grant|expired|revoked/i.test(String(e.message || e)) }; return o; }
   const meta = async id => (await gfetch(env, 'https://www.googleapis.com/drive/v3/files/' + id + '?fields=name,modifiedTime,size,webViewLink,lastModifyingUser(displayName)')).json();
-  try { o.contracts = await meta(env.DRIVE_CONTRACTS_FILE); } catch (e) { o.contracts = { error: String(e.message || e) }; }
+  try { o.contracts = await contractsFile(env); } catch (e) { o.contracts = { error: String(e.message || e) }; }
   try { o.sheet = await meta(env.FCT_SHEET_ID); } catch (e) { o.sheet = { error: String(e.message || e) }; }
   try { const a = await actSheet(env); o.activity = await meta(a.id); const rr = await (await gfetch(env, SH(a.id) + '/values/' + RG(ACT_TAB, '!A:A'))).json(); o.activity.rows = Math.max(0, (rr.values || []).length - 1); } catch (e) { o.activity = { error: String(e.message || e) }; }
   try {
