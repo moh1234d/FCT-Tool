@@ -310,12 +310,13 @@ form.f .w{grid-column:1/-1}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.20';
+const VERSION = 'Vr.21';
+const PV = '21.1'; /* version of the contract-line parser: the administrator's page re-publishes the lines for restricted users when it changes */
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
 const VO_PEND = new Set(VO_ST.slice(0,5));
 const DEF = {
-  paidBasis:'certified', cxStage:[], cxCost:[], cxStat:[], chkOff:[], verMin:10, srcFolder:'', srcPrefix:'', capCert:true, vat:15, payTerm:30, reviewDays:45, reviewEnd:'pay', voAmber:5, voRed:10, potInEac:true, fcMin:3, fcUnd:12,
+  paidBasis:'certified', cxStage:[], cxCost:[], cxStat:[], chkOff:[], verMin:10, srcFolder:'', srcPrefix:'', capCert:true, vat:15, payTerm:30, reviewDays:45, reviewEnd:'pay', voAmber:5, voRed:10, potInEac:true, fcMin:3, fcUnd:12, lowDone:25, lowDoneMin:50, remAmber:150, remRed:250, dupDec:{},
   /* Stages follow the KEC Internal Payments Monitoring tracker (03 Dec 2026), left to right. */
   stages:[
     {n:'Consultant review',g:'Technical review',o:'Supervision consultant',d:3,t:''},{n:'PMC review',g:'Technical review',o:'PMC',d:3,t:'certify'},
@@ -400,10 +401,17 @@ async function init(){
 }
 
 /* ------------------------------------------------------------ model */
+const lineSig = l => l.no ? [l.no, l.pid||l.p, l.v, l.nm, ...['val','avo','pvo','rv','bc','cert'].map(k => Math.round(num(l[k])*100))].join('¦') : 'x' + l.n + '¦' + (l.p||'');
 function derive(){
   const c = cfg(), td = today();
   const all = rawLines().map(r => { const no = r.c2 || r.c1 || ''; return Object.assign({}, r, {no, lk:(no||'?')+'|'+(r.pid||r.p||'')}); });
-  const cx = contractEx(c), lines = all.filter(l => !cx(l)), keep = new Set(lines.map(l => l.lk)), tot = {}, hn = {};
+  /* Vr.21: each project's share of its contract is taken from the FULL contract, so hiding a project never moves its share to another project */
+  { const g = {}; all.forEach(l => { if (l.no) (g[l.no] = g[l.no] || []).push(l); }); Object.values(g).forEach(a => { if (a.every(l => l.cshare != null)) return; const tr = a.reduce((t,l) => t + Math.max(0, num(l.rv)), 0); a.forEach(l => { if (l.cshare == null) l.cshare = tr > 0 ? Math.max(0, num(l.rv)) / tr : 1 / a.length; }); }); }
+  /* Vr.21: identical rows are flagged for the owner's decision (Alerts): keep all, or count once */
+  const dg = {}; all.forEach(l => { l.sig = lineSig(l); (dg[l.sig] = dg[l.sig] || []).push(l); });
+  const dupGroups = Object.values(dg).filter(a => a.length > 1), dupDec = c.dupDec || {};
+  dupGroups.forEach(a => a.forEach((l, k) => { l.dupN = a.length; l.dupDrop = k > 0 && dupDec[l.sig] === 'once'; }));
+  const cx = contractEx(c), lines = all.filter(l => !cx(l) && !l.dupDrop), keep = new Set(lines.map(l => l.lk)), tot = {}, hn = {};
   all.forEach(l => { tot[l.no] = (tot[l.no]||0) + 1; if (cx(l)) hn[l.no] = (hn[l.no]||0) + 1; });
   const hidLk = lk => !!lk && !keep.has(lk) && (all.some(l => l.lk === lk && cx(l)) || (/\|\*$/.test(lk) && !!hn[lk.slice(0,-2)] && hn[lk.slice(0,-2)] === tot[lk.slice(0,-2)]));
   const cnt = {}; lines.forEach(l => cnt[l.lk]=(cnt[l.lk]||0)+1);
@@ -411,11 +419,13 @@ function derive(){
   const ipcs = Object.entries(S.ipcs).map(([id,i]) => Object.assign({}, i, {id})).filter(i => !hidLk(i.lk)), vos = Object.entries(S.vos).map(([id,v]) => Object.assign({}, v, {id})).filter(v => !hidLk(v.lk));
   ipcs.forEach(i => (ib[i.lk] = ib[i.lk] || []).push(i)); vos.forEach(v => (vb[v.lk] = vb[v.lk] || []).push(v));
   for (const l of lines){
-    const li = ib[l.lk] || [], lv = vb[l.lk] || [];
-    const ipcCert = li.filter(i=>i.certOn).reduce((m,i)=>Math.max(m,num(i.certCum)),0);
+    const li = ib[l.lk] || [], lv = vb[l.lk] || [], sI = l.no ? (ib[l.no+'|*'] || []) : [], sV = l.no ? (vb[l.no+'|*'] || []) : [];
+    /* records on a shared contract (key CNT|*) are split between its projects: manual split if entered, else the project's share of the contract */
+    const shr = rec => { const a = rec.alloc && typeof rec.alloc==='object' && Object.keys(rec.alloc).length ? rec.alloc : null; return a ? num(a[l.pid||l.p]) / 100 : num(l.cshare); };
+    const ipcCert = Math.max(li.filter(i=>i.certOn).reduce((m,i)=>Math.max(m,num(i.certCum)),0), ...sI.filter(i=>i.certOn).map(i=>num(i.certCum)*shr(i)));
     const ipcPaid = li.filter(i=>i.paidOn).reduce((a,i)=>a+num(i.paidAmt),0);
-    l.voAppr = lv.filter(v=>v.status==='Approved' && !v.inMaster).reduce((a,v)=>a+num(v.approved),0);
-    l.voPend = lv.filter(v=>VO_PEND.has(v.status)).reduce((a,v)=>a+num(v.assessed||v.claimed),0);
+    l.voAppr = lv.filter(v=>v.status==='Approved' && !v.inMaster).reduce((a,v)=>a+num(v.approved),0) + sV.filter(v=>v.status==='Approved' && !v.inMaster).reduce((a,v)=>a+num(v.approved)*shr(v),0);
+    l.voPend = lv.filter(v=>VO_PEND.has(v.status)).reduce((a,v)=>a+num(v.assessed||v.claimed),0) + sV.filter(v=>VO_PEND.has(v.status)).reduce((a,v)=>a+num(v.assessed||v.claimed)*shr(v),0);
     l.val = num(l.val); l.revised = num(l.rv) + l.voAppr;
     l.certRaw = Math.max(num(l.cert), ipcCert);
     l.capped = l.certRaw > l.revised + 1;
@@ -424,7 +434,8 @@ function derive(){
     l.outst = Math.max(0, l.certified - l.paidV);
     l.remain = Math.max(0, l.revised - l.certified);
     l.pot = num(l.pvo) + l.voPend;
-    l.eac = l.revised + (c.potInEac ? l.pot : 0);
+    l.eacIn = l.eac == null || l.eac === '' ? null : num(l.eac); l.bc = num(l.bc);
+    l.eac = l.revised + (c.potInEac ? l.pot : 0) + l.bc; /* backcharges reduce the estimate at completion; they are kept apart from the VOs */
     l.inc = !!l.no && l.val > 0;
     l.voGrowth = l.val > 0 ? (num(l.avo) + l.voAppr + l.voPend) / l.val * 100 : 0;
     l.w = [];
@@ -440,13 +451,14 @@ function derive(){
     const st = c.stages, h = i.hist || [];
     i.split = /\|\*$/.test(i.lk||''); i.line = byLk[i.lk] || (i.split ? lines.find(l => l.no===i.lk.slice(0,-2)) : null); i.stg = st[i.stage] || {n:'Stage '+(num(i.stage)+1), d:0, t:''};
     if (i.split){ const cl = lines.filter(l => l.no===i.lk.slice(0,-2)); const tr = cl.reduce((a,l)=>a+Math.max(0,num(l.rv)),0);
-      i.defShares = cl.map(l => ({lk:l.lk, p:l.p, pid:l.pid||l.p, pct: tr>0 ? Math.max(0,num(l.rv))/tr*100 : 100/cl.length}));
+      i.defShares = cl.map(l => ({lk:l.lk, p:l.p, pid:l.pid||l.p, pct: num(l.cshare)*100}));
       const ov = i.alloc && typeof i.alloc==='object' && Object.keys(i.alloc).length;
       i.shares = i.defShares.map(x => Object.assign({}, x, {pct: ov ? num(i.alloc[x.pid]) : x.pct})); i.manual = !!ov; }
     else i.shares = i.line ? [{lk:i.lk, p:i.line.p, pid:i.line.pid||i.line.p, pct:100}] : [];
     const last = h[h.length-1]; i.pend = !!(last && last.pend && !i.done); i.since = last ? (last.pend ? last.since : last.in) : i.subOn; i.days = i.done ? 0 : Math.max(0, dd(i.since || td, td));
-    const prev = (i.line ? ipcs.filter(x => x.lk===i.lk && x.id!==i.id && x.certOn && (!i.certOn || x.certOn < i.certOn || (x.certOn===i.certOn && x.no < i.no))).reduce((m,x)=>Math.max(m,num(x.certCum)), num(i.line && i.line.cert)) : 0);
-    i.prevCert = prev; i.certThis = i.certOn ? num(i.certCum) - prev : 0;
+    const base0 = !i.line ? 0 : i.split ? (() => { const cl = lines.filter(l => l.no===i.lk.slice(0,-2)), sc = cl.reduce((a,l)=>a+num(l.cshare),0); return sc > 0 ? cl.reduce((a,l)=>a+num(l.cert),0) / sc : 0; })() : num(i.line.cert);
+    const prev = (i.line ? ipcs.filter(x => x.lk===i.lk && x.id!==i.id && x.certOn && (!i.certOn || x.certOn < i.certOn || (x.certOn===i.certOn && x.no < i.no))).reduce((m,x)=>Math.max(m,num(x.certCum)), base0) : 0);
+    const rawThis = i.certOn ? num(i.certCum) - prev : 0; i.prevCert = prev; i.certAdj = rawThis < 0 ? rawThis : 0; i.certThis = Math.max(0, rawThis); /* below zero = the cumulative amount is under what the database already shows */
     i.net = i.certThis - num(i.adv) - num(i.ret) - num(i.ded); i.vatAmt = i.net * num(i.vat ?? c.vat) / 100;
     const tgt = i.pend ? num(c.subDays ?? 2) : i.stg.d; i.tgt = tgt;
     i.status = i.paidOn ? 'Paid' : i.done ? 'Completed' : i.returned ? 'Returned' : (tgt > 0 && i.days > tgt) ? 'Overdue' : 'On track';
@@ -465,7 +477,8 @@ function derive(){
   }
   const opts = lines.filter(l=>l.no).map(l => ({lk:l.lk, lab:[l.no, l.pid||l.p, l.v].filter(Boolean).join(' · ')}));
   const lim = projLimited();
-  D = {lines, byLk, ipcs: lim ? ipcs.filter(i => (i.line && projOk(i.line.p)) || (i.shares||[]).some(s => projOk(s.p))) : ipcs, vos: lim ? vos.filter(v => byLk[v.lk] || (/\|\*$/.test(v.lk||'') && lines.some(l => l.no===v.lk.slice(0,-2)))) : vos, c, td, opts, labToLk:Object.fromEntries(opts.map(o=>[o.lab,o.lk])), lkToLab:Object.fromEntries(opts.map(o=>[o.lk,o.lab]))};
+  const orph = ipcs.filter(i => !i.line), act = ipcs.filter(i => i.line);
+  D = {orph, dups: dupGroups, lines, byLk, ipcs: lim ? act.filter(i => (i.line && projOk(i.line.p)) || (i.shares||[]).some(s => projOk(s.p))) : act, vos: lim ? vos.filter(v => byLk[v.lk] || (/\|\*$/.test(v.lk||'') && lines.some(l => l.no===v.lk.slice(0,-2)))) : vos, c, td, opts, labToLk:Object.fromEntries(opts.map(o=>[o.lab,o.lk])), lkToLab:Object.fromEntries(opts.map(o=>[o.lk,o.lab]))};
   D.hid = {lines: all.length - lines.length, ipcs: Object.values(S.ipcs).filter(i => hidLk(i.lk)).length, vos: Object.values(S.vos).filter(v => hidLk(v.lk)).length, on: !!((c.cxStage||[]).length || (c.cxCost||[]).length || (c.cxStat||[]).length)};
   const seen = new Set(); D.lines.filter(l=>l.no).forEach(l => { if (seen.has(l.no)) { const k = l.no+'|*'; if (!D.lkToLab[k]){ const lab = l.no+' · all projects (shared contract)'; D.opts.push({lk:k, lab}); D.lkToLab[k]=lab; D.labToLk[lab]=k; } } seen.add(l.no); });
 }
@@ -503,7 +516,7 @@ function render(){
   const so = $('#sout'); if (so) so.hidden = S.mode!=='online';
   const nm = $('#newm'); if (nm){ nm.hidden = !S.loaded || !(can('contract')||can('ipcAdd')||can('voAdd')); nm.querySelectorAll('[data-new]').forEach(b => b.closest('li').hidden = !can({c:'contract',i:'ipcAdd',v:'voAdd'}[b.dataset.new])); }
   document.querySelectorAll('#nav a').forEach(a => a.hidden = !pageOk(a.getAttribute('href').slice(1)));
-  $('#src').textContent = src + (S.meta && S.meta.source ? ' · contracts from '+S.meta.source+' ('+fD(S.meta.snapshot)+')' : '') + (S.canWrite ? '' : ' · view only');
+  $('#src').textContent = src + (S.meta && S.meta.source ? ' · contracts from '+S.meta.source+' ('+fD(S.meta.snapshot)+')' : '') + (S.meta && S.meta.scoped && S.meta.stale ? ' · the administrator has not refreshed the contract lines since the file changed' : '') + (S.canWrite ? '' : ' · view only');
   renderFilters();
   const al = buildAlerts(); const nCrit = al.filter(g=>g.sev==='crit').reduce((a,g)=>a+g.items.length,0);
   $('#nb').hidden = !nCrit; $('#nb').textContent = nCrit;
@@ -523,7 +536,7 @@ function render(){
 function emptyState(){ return '<div class="empty"><h2>No contracts loaded yet</h2><p class="mut">Import the contracts database (FCT_Database or the Contracts Database .xlsm). The tool reads the sheet named “Contracts”.</p>'+(S.canWrite?'<p class="acts" style="justify-content:center"><label class="btn pri" style="display:inline-flex;align-items:center">Import Excel file<input type="file" accept=".xlsx,.xlsm,.xls" data-imp hidden></label><button class="btn" type="button" data-sample>Load sample data for testing</button></p>':'<p class="mut">Ask the owner to import the contracts.</p>')+'</div>'; }
 
 const sum = (a,k) => a.reduce((s,x)=>s+num(typeof k==='function'?k(x):x[k]),0);
-function totals(ls){ return {n:ls.length, val:sum(ls,'val'), rev:sum(ls,'revised'), cert:sum(ls,'certified'), paid:sum(ls,'paidV'), out:sum(ls,'outst'), rem:sum(ls,'remain'), pot:sum(ls,'pot'), eac:sum(ls,'eac'), avo:sum(ls,l=>num(l.avo)+l.voAppr)}; }
+function totals(ls){ return {n:ls.length, val:sum(ls,'val'), rev:sum(ls,'revised'), cert:sum(ls,'certified'), paid:sum(ls,'paidV'), out:sum(ls,'outst'), rem:sum(ls,'remain'), pot:sum(ls,'pot'), eac:sum(ls,'eac'), bc:sum(ls,l=>num(l.bc)), eacIn:sum(ls,l=>l.eacIn==null?0:l.eacIn), avo:sum(ls,l=>num(l.avo)+l.voAppr)}; }
 
 /* ------------------------------------------------------------ dashboard */
 function fcNext12(ls){
@@ -607,7 +620,7 @@ function projCardHtml(head){
       ${fig('Certified', fM1(t.cert), fP(pc(t.cert,t.rev))+' of revised', 'c')}
       ${fig('Paid', fM1(t.paid), c.paidBasis==='certified'?'= certified for now':fP(pc(t.paid,t.cert))+' of certified', 'p')}
       ${fig('Left to certify', fM1(t.rem), fP(pc(t.rem,t.rev))+' of revised', '')}
-      ${fig('Forecast at completion', fM1(t.eac), (over>=0?'+':'')+fP(pc(over,t.rev))+(over>0?' · potential VOs '+fM1(t.pot):' · on budget'), over>0 && pc(over,t.rev)>=c.voAmber ? 'r' : '')}
+      ${fig('Forecast at completion', fM1(t.eac), (over>=0?'+':'')+fP(pc(over,t.rev))+(over>0?' · '+eacWhy(t):' · on budget'), over>0 && pc(over,t.rev)>=c.voAmber ? 'r' : '')}
     </div>
     <div class="exbar3" role="img" aria-label="${esc(fP(pc(t.cert,t.rev))+' certified')}"><i class="c" style="width:${t.cert/w*100}%"></i><i style="width:${Math.max(0,t.rem)/w*100}%"></i>${over>0?`<i class="r" style="width:${over/w*100}%"></i>`:''}</div>
     <div class="mut sm" style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;margin:6px 0 18px"><span>Certified ${fM1(t.cert)} (${Math.round(pc(t.cert,t.rev))}%)</span><span>Left to certify ${fM1(t.rem)}</span>${over>0?`<span>Over revised at completion +${fM1(over)}</span>`:''}</div>
@@ -647,7 +660,7 @@ function vExec(m, al){
     ${k('Certified', fM0(t.cert), pct, fP(pct)+' of revised', 'c')}
     ${k('Paid', fM0(t.paid), pc(t.paid,t.rev), c.paidBasis==='certified'?'= certified for now':fP(pc(t.paid,t.cert))+' of certified', 'p')}
     ${k('Left to certify', fM0(t.rem), pc(t.rem,t.rev), fM0(f3)+' due in the next 3 months', '')}
-    ${k('Forecast at completion', fM0(t.eac), 100, (over>=0?'+':'')+fM0(over)+' ('+fP(pc(over,t.rev))+') from potential VOs', over>0&&pc(over,t.rev)>=c.voAmber?'r':'')}
+    ${k('Forecast at completion', fM0(t.eac), 100, (over>=0?'+':'')+fM0(over)+' ('+fP(pc(over,t.rev))+') · '+eacWhy(t), over>0&&pc(over,t.rev)>=c.voAmber?'r':'')}
   </div>
   <div class="exg">
     <section class="exc"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><h2>All projects · largest first</h2>${pr.length>8?`<button class="link sm" type="button" id="exall">${showAll?'Show the 8 largest':'Show all '+pr.length}</button>`:''}</div>
@@ -683,7 +696,7 @@ function vDash(m, al){
   const routeVal = sum(open,'sv');
   const kp = [['Revised value', fM1(t.rev), 100, 'awarded '+fM1(t.val)+' + VOs '+fM1(t.avo), ''],
     ['Certified', fM1(t.cert), pct, fP(pct)+' of revised', 'c'], ['Paid', fM1(t.paid), pc(t.paid,t.rev), c.paidBasis==='certified'?'= certified for now':fP(pc(t.paid,t.cert))+' of certified', 'p'],
-    ['To certify', fM1(t.rem), pc(t.rem,t.rev), fP(pc(t.rem,t.rev))+' of revised', ''], ['Estimate at completion', fM1(t.eac), 100, 'potential VOs +'+fM1(t.pot), ''],
+    ['To certify', fM1(t.rem), pc(t.rem,t.rev), fP(pc(t.rem,t.rev))+' of revised', ''], ['Estimate at completion', fM1(t.eac), 100, eacWhy(t), ''],
     ['In payment route', fM1(routeVal), open.length?late.length/open.length*100:0, open.length+' payments · '+late.length+' late', late.length?'o':'']];
   // forecast
   const fc = fcNext12(ls), fmx = Math.max(1,...fc.map(x=>x.v)), f3 = fc.slice(0,3).reduce((a,x)=>a+x.v,0), f12 = fc.reduce((a,x)=>a+x.v,0);
@@ -744,7 +757,7 @@ function vDash(m, al){
     </div>` : '<p class="mut">No ongoing IPCs. <a href="#invoices">Import the payments tracker</a>.</p>')}
   ${card('Project control matrix', `<p class="mut sm" style="margin:-6px 0 10px">Amber and red cells are past the limits in Settings. Click a project to filter the dashboard.</p>
     <div class="scroll"><div class="crm"><div class="mh"><span>Project</span><span>Revised</span><span>Certified</span><span>Done</span><span>To certify</span><span>VO growth</span><span>Payments in route</span></div>
-    ${prShow.map(r=>`<button type="button" class="mr" data-proj="${esc(r.p)}"><span>${esc(r.p)}</span><span>${fM1(r.x.rev)}</span><span>${fM1(r.x.cert)}</span><span class="${pc(r.x.cert,r.x.rev)<25&&r.x.rev>50e6?'ha':''}">${fP(pc(r.x.cert,r.x.rev))}</span><span class="${heat(r.x.rem,150e6,250e6)}">${fM1(r.x.rem)}</span><span class="${heat(r.vo,c.voAmber,c.voRed)}">${fP(r.vo)}</span><span class="${r.pl||r.psl?'hc':''}" title="${r.ps?esc('Shared payments: SAR '+fF(r.psv)+' (this project\'s share)'):''}">${r.pi||r.ps?(r.pi?r.pi+(r.pl?' · '+r.pl+' late':''):'')+(r.ps?(r.pi?' + ':'')+r.ps+' shared':''):'–'}</span></button>`).join('')}</div></div>
+    ${prShow.map(r=>`<button type="button" class="mr" data-proj="${esc(r.p)}"><span>${esc(r.p)}</span><span>${fM1(r.x.rev)}</span><span>${fM1(r.x.cert)}</span><span class="${pc(r.x.cert,r.x.rev)<num(c.lowDone)&&r.x.rev>num(c.lowDoneMin)*1e6?'ha':''}">${fP(pc(r.x.cert,r.x.rev))}</span><span class="${heat(r.x.rem,num(c.remAmber)*1e6,num(c.remRed)*1e6)}">${fM1(r.x.rem)}</span><span class="${heat(r.vo,c.voAmber,c.voRed)}">${fP(r.vo)}</span><span class="${r.pl||r.psl?'hc':''}" title="${r.ps?esc('Shared payments: SAR '+fF(r.psv)+' (this project\'s share)'):''}">${r.pi||r.ps?(r.pi?r.pi+(r.pl?' · '+r.pl+' late':''):'')+(r.ps?(r.pi?' + ':'')+r.ps+' shared':''):'–'}</span></button>`).join('')}</div></div>
     ${pr.length>12?`<p><button class="link" id="dall" type="button">${pref('dashAll')?'Show top 12 projects':'Show all '+pr.length+' projects'}</button></p>`:''}`)}
   ${card('Status by project', projCardHtml(''), 'id="crproj"')}
   <div class="crg3b">
@@ -766,6 +779,7 @@ function vDash(m, al){
   const da = m.querySelector('#dall'); if (da) da.onclick = () => { pref('dashAll', !pref('dashAll')); schedule(); };
   bindProjCard(m);
 }
+const eacWhy = t => [Math.abs(t.pot) > 0 ? 'potential VOs ' + (t.pot < 0 ? '−' : '+') + fM1(Math.abs(t.pot)) : '', Math.abs(t.bc) > 0 ? 'backcharges ' + (t.bc < 0 ? '−' : '+') + fM1(Math.abs(t.bc)) : ''].filter(Boolean).join(' · ') || 'no potential VOs or backcharges';
 const fM1 = n => (num(n)/1e6).toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1});
 const fM0 = n => (num(n)/1e6).toLocaleString('en-US',{maximumFractionDigits:0});
 function ipcPortion(i){ if (!i.split) return 1; if (!F.co && !F.pr && !F.ct && !F.st) return 1; return i.shares.reduce((a,x)=>a+(pass(D.byLk[x.lk]||D.lines.find(l=>l.lk===x.lk))?x.pct:0),0)/100; }
@@ -804,7 +818,7 @@ function openLine(lk){
   drawer(`<div class="sm" style="color:#b7cfcc">${esc(l.p)}${l.pid&&l.pid!==l.p?' · '+esc(l.pid):''}</div><h2 style="color:#fff">${esc(l.no||'No contract number')}</h2><div class="sm" style="color:#cfe2df">${esc(l.v||'')}</div>`,
   `<p>${esc(l.nm||'')}</p>
   ${l.w.length?`<div class="box">${l.w.map(w=>`<div>${sevIco(l.inc?'warn':'info')} ${esc(w)}</div>`).join('')}</div>`:''}
-  <h3>Money</h3>${dl([['Contract value','SAR '+fF(l.val)],['Approved VOs','SAR '+fF(num(l.avo)+l.voAppr)],['Project share',fP(num(l.sh)*100)],['Revised value (share)','SAR '+fF(l.revised)],['Certified','SAR '+fF(l.certified)+(l.capped?' (capped)':'')],['Certified as received','SAR '+fF(l.certRaw)],['Paid','SAR '+fF(l.paidV)],['Still to certify','SAR '+fF(l.remain)],['Potential VOs','SAR '+fF(l.pot)],['Estimate at completion','SAR '+fF(l.eac)],['VO growth',fP(l.voGrowth)],['Certified %',fP(pc(l.certified,l.revised))]])}
+  <h3>Money</h3>${dl([['Contract value','SAR '+fF(l.val)],['Approved VOs','SAR '+fF(num(l.avo)+l.voAppr)],['Share of the contract',fP(num(l.cshare)*100)],['Revised value (share)','SAR '+fF(l.revised)],['Certified','SAR '+fF(l.certified)+(l.capped?' (capped)':'')],['Certified as received','SAR '+fF(l.certRaw)],['Paid','SAR '+fF(l.paidV)],['Still to certify','SAR '+fF(l.remain)],['Potential VOs','SAR '+fF(l.pot)],['Backcharges','SAR '+fF(l.bc)],['Estimate at completion','SAR '+fF(l.eac)],['VO growth',fP(l.voGrowth)],['Certified %',fP(pc(l.certified,l.revised))]].concat(l.eacIn!=null && Math.abs(l.eacIn-l.eac)>1 ? [['Estimate in the database','SAR '+fF(l.eacIn)],['Difference to the database','SAR '+fF(l.eac-l.eacIn)]] : []).concat(num(l.cshare)<0.9999 && l.no ? (() => { const cl = D.lines.filter(x => x.no===l.no); return [['Contract total certified ('+cl.length+' project'+(cl.length===1?'':'s')+' shown)','SAR '+fF(cl.reduce((a,x)=>a+x.certified,0))],['Contract total revised','SAR '+fF(cl.reduce((a,x)=>a+x.revised,0))]]; })() : []))}
   <h3>Contract</h3>${dl([['Company',l.f||'–'],['Project code',l.pc||'–'],['Stage',l.st||'–'],['Cost type',l.ct||'–'],['Contract date',fD(l.cd)],['NTP',fD(l.ntp)],['Duration',l.dur||'–'],['Revised completion',fD(l.rc)],['Status',l.exp||l.stat||'–'],['Last invoice',fD(l.lid)],['CNT #',l.c1||'–'],['Finance key',l.fk||'–'],['Source',l.added?'Added in tool':'Imported']].concat(l.pg?[['Program',l.pg]]:[]).concat(l.cs?[['Contract status',l.cs]]:[]).concat(l.cg?[['Cost category',l.cg]]:[]).concat(l.rec?[['Finance reconciliation',l.rec + (l.recd ? ' · ' + fD(l.recd) : '')]]:[]).concat(l.terms?[['Advance',fP(num(l.terms.adv))+' · '+(l.terms.advMethod||'')],['Retention',fP(num(l.terms.ret))+' (cap '+fP(num(l.terms.retCap))+')'],['Payment term',(l.terms.payTerm??'–')+' days'],['IPC review period',(num(l.terms.reviewDays)>0?l.terms.reviewDays:(D.c.reviewDays??45))+' days'],['Delay damages cap',fP(num(l.terms.ld))],['Vendor type',l.vt||'–'],['Reference',l.ref||'–']]:[]))}${l.doc?`<p><a href="${esc(l.doc)}" target="_blank" rel="noopener">Open contract documents</a></p>`:''}
   <h3>Payments (${D.ipcs.filter(i=>i.lk===l.lk||(i.split&&i.lk===l.no+'|*')).length})</h3>${(()=>{const li=D.ipcs.filter(i=>i.lk===l.lk||(i.split&&i.lk===l.no+'|*')); return li.length?`<div class="scroll"><table><thead><tr><th>Payment</th><th>Department</th><th class="num">Net with VAT</th><th>Status</th></tr></thead><tbody>${li.map(i=>`<tr data-ipc="${esc(i.id)}"><td>${esc(i.no)} ${esc(i.rev||'')}${i.split?' <span class="sm mut">(shared)</span>':''}</td><td>${esc(i.done||i.paidOn?'–':i.stg.n)}</td><td class="num">${fF(i.split ? i.val*(i.shares.filter(z=>z.lk===l.lk).reduce((b,z)=>b+z.pct,0))/100 : i.val)}${i.split?'<div class="sm mut">share of '+fF(i.val)+'</div>':''}</td><td>${stTag(i)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mut">None logged in the tool.</p>';})()}
   <h3 style="margin-top:14px">Variation orders (${l.voList.length})</h3>${l.voList.length?`<div class="scroll"><table><thead><tr><th>VO</th><th>Status</th><th class="num">Value</th></tr></thead><tbody>${l.voList.map(v=>`<tr data-vo="${esc(v.id)}"><td>${esc(v.no)} ${esc(v.title||'')}</td><td>${esc(v.status)}</td><td class="num">${fF(v.approved||v.assessed||v.claimed)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mut">None logged in the tool.</p>'}
@@ -923,7 +937,7 @@ function routeHtml(i){
    <p class="note">Black tick = target. Hatched = time between departments, when nobody is reviewing the payment.</p></section>`;
 }
 function openIpc(id){
-  derive(); const i = D.ipcs.find(x=>x.id===id); if (!i) return closeDr();
+  derive(); const i = D.ipcs.find(x=>x.id===id) || D.orph.find(x=>x.id===id); if (!i) return closeDr();
   const st = D.c.stages, cur = num(i.stage), h = i.hist || [];
   const nextName = cur+1 < st.length ? st[cur+1].n : null;
   const tl = st.map((s,k) => { const es = h.filter(x=>x.s===k); const e = es[es.length-1]; const isNow = !i.done && !i.paidOn && k===cur && !i.returned;
@@ -1120,7 +1134,7 @@ function expandNew(){
   Object.entries(S.cnew||{}).forEach(([id,o]) => { if (!o || !o.cnt) return; const exp = expLabel(o, td);
     cnParts(o).forEach(z => { const k = num(z.pct)/100;
       out.push({p:z.p, pid:z.pid||z.p, pc:z.pc||'', f:o.f||'', c1:o.cnt, c2:o.cnt, v:o.v||'', st:o.st||'', nm:o.nm||'', val:num(o.val)*k, avo:num(o.avo)*k, pvo:num(o.pvo)*k, sh:1,
-        rv:(num(o.val)+num(o.avo))*k, cert:0, paid:0, cd:o.cd||null, ntp:o.ntp||null, dur:num(o.durM)?num(o.durM)+' Months':null, rc:o.rc||planEnd(o)||null, stat:exp, exp,
+        rv:(num(o.val)+num(o.avo))*k, cert:0, paid:0, cshare:k, cs:/^(active|potential|closed)$/i.test(o.cs||'')?o.cs:'Active', cd:o.cd||null, ntp:o.ntp||null, dur:num(o.durM)?num(o.durM)+' Months':null, rc:o.rc||planEnd(o)||null, stat:exp, exp,
         ct:o.ct||'', cc:o.cc||'', vt:o.vtype||'', ref:o.ref||'', added:id, doc:o.docLink||'', terms:{adv:o.adv, advMethod:o.advMethod, ret:o.ret, retCap:o.retCap, payTerm:o.payTerm, reviewDays:o.reviewDays, ld:o.ld}}); }); });
   return out;
 }
@@ -1487,6 +1501,9 @@ document.addEventListener('mousemove', e => { const t = e.target.closest && e.ta
 /* Data checks: logical checks on the contracts data itself. Each one can be switched off in Settings (admin). */
 const DCHK = [
   {id:'projCo', t:'Project listed under more than one company', d:'Every project should belong to one company only. A stray “Funded” value on one contract splits the project in the filters and in the user access list.'},
+  {id:'dupLines', t:'Identical contract lines', d:'Two or more rows of the contracts data are exactly the same (same contract, project, vendor and amounts). You decide, in Alerts, to keep all of them (different scopes) or count them once. Until you decide, all of them are counted.'},
+  {id:'orphIpc', t:'Payments not linked to a contract line', d:'A payment points to a contract line that no longer exists in the contracts data. It is left out of the totals and the payment pages until it is linked again (Edit details).'},
+  {id:'impProb', t:'Values the import could not read', d:'A cell in a money column holds text that is not a number. The value is left out and the line is flagged; correct it in the contracts file.'},
   {id:'blankStCt', t:'Contract with no Stage or no Cost type', d:'Stage and Cost type are used by the filters and by the contract filter in Settings, so they should not be blank. Stage comes from the Projects Info sheet: add the project there if its Stage is missing.'}];
 function dataChecks(c){
   const off = new Set(c.chkOff || []), out = [], L = rawLines().map(r => Object.assign({}, r, {no: r.c2 || r.c1 || ''}));
@@ -1497,7 +1514,20 @@ function dataChecks(c){
     if (items.length) out.push({sev:'warn', g:'Data check: project listed under more than one company', items}); }
   if (!off.has('blankStCt')){
     [['st','Data check: contract with no Stage'],['ct','Data check: contract with no Cost type']].forEach(([k,g]) => { const items = L.filter(l => !String(l[k]||'').trim()).map(l => ({t: (l.no||'No number') + ' · ' + (l.p||'') + (l.v ? ' · ' + l.v : ''), open: opn(l)})); if (items.length) out.push({sev:'warn', g, items}); }); }
+  if (!off.has('dupLines') && D && D.dups){ const dec = c.dupDec || {}, items = D.dups.filter(a => !dec[a[0].sig]).map(a => { const l = a[0]; return {t: (l.no||'No number') + ' · ' + (l.p||'') + (l.v ? ' · ' + l.v : '') + ' · SAR ' + fF(l.val) + ' · listed ' + a.length + ' times · decision needed', open: ['dup']}; }); if (items.length) out.push({sev:'warn', g:'Data check: identical contract lines, decision needed', items}); }
+  if (!off.has('orphIpc') && D && D.orph && D.orph.length) out.push({sev:'warn', g:'Data check: payments not linked to a contract line', items: D.orph.map(i => ({t: (i.no||'') + ' · ' + (i.vendor||'') + ' · ' + (i.cnt||i.lk) + ' · SAR ' + fF(i.netVat), open: ['ipc', i.id]}))});
+  if (!off.has('impProb') && S.diag && S.diag.length) out.push({sev:'warn', g:'Data check: values the import could not read', items: S.diag.slice(0,200).map(d => ({t: 'Row ' + d.row + ' · ' + d.col + ' · “' + d.value + '” is not a number (left out)'}))});
   return out;
+}
+function openDup(){
+  const c = cfg(), dec = c.dupDec || {}, ro = S.mode === 'online' && !S.isAdmin, gs = D.dups || [];
+  drawer('Identical contract lines', `<p class="mut sm">${ro ? 'Only the administrator can decide. ' : ''}Keep all: the rows are different scopes of the same contract. Count once: the extra rows are copies and are left out of every total. Nothing is deleted from the contracts file.</p>
+    ${gs.map((a,k) => { const l = a[0], d = dec[l.sig] || ''; return `<div class="box"><b>${esc(l.no||'No number')} · ${esc(l.p||'')}</b><div class="mut sm">${esc(l.v||'')} · contract value SAR ${fF(l.val)} · certified SAR ${fF(l.cert)} · listed ${a.length} times</div>
+      <label class="chk"><input type="radio" name="d${k}" value="keep" ${d==='keep'?'checked':''} ${ro?'disabled':''}> Keep all ${a.length}</label><label class="chk"><input type="radio" name="d${k}" value="once" ${d==='once'?'checked':''} ${ro?'disabled':''}> Count once (the other ${a.length-1} are copies)</label></div>`; }).join('') || '<p class="mut">No identical lines.</p>'}
+    ${ro || !gs.length ? '' : '<div class="acts"><button class="btn pri" id="dupsave" type="button">Save decisions</button></div>'}`, true);
+  const b = $('#dupsave'); if (b) b.onclick = async () => { const nd = Object.assign({}, dec);
+    gs.forEach((a,k) => { const r = document.querySelector('#dbody input[name=d'+k+']:checked'); if (r) nd[a[0].sig] = r.value; else delete nd[a[0].sig]; });
+    try{ const o = Object.assign({}, S.cfg || {}, {dupDec: nd}); await put('config','settings',o); S.cfg = o; toast('Decisions saved'); closeDr(); schedule(); }catch(e){} };
 }
 function buildAlerts(){
   if (!D) return []; const c = D.c, G = {};
@@ -1523,7 +1553,7 @@ function vAlerts(m, al){
   m.innerHTML = `<div class="head"><div><h1>${al.reduce((a,g)=>a+g.items.length,0)} items need attention</h1><p class="mut">${esc(scopeText())} · thresholds and payment term are set in Settings</p></div></div>
   ${al.length?`<div class="al">${al.map((g,gi)=>`<details class="ag" ${g.sev==='crit'||gi<2?'open':''}><summary>${sevIco(g.sev)}<span>${esc(g.g)}</span><b class="num" style="margin-inline-start:auto">${g.items.length}</b></summary>
     <ul>${g.items.slice(0,80).map((it,k)=>`<li><span>${esc(it.t)}</span>${it.open?`<button class="link" data-g="${gi}" data-k="${k}">Open</button>`:''}</li>`).join('')}${g.items.length>80?`<li class="mut">… ${g.items.length-80} more: narrow the filters to see them.</li>`:''}</ul></details>`).join('')}</div>`:'<div class="empty"><h2>Nothing needs attention</h2><p class="mut">No alerts for this selection.</p></div>'}`;
-  m.querySelectorAll('button[data-g]').forEach(b => b.onclick = () => { const it = al[+b.dataset.g].items[+b.dataset.k]; it.open[0]==='ipc' ? openIpc(it.open[1]) : openLine(it.open[1]); });
+  m.querySelectorAll('button[data-g]').forEach(b => b.onclick = () => { const it = al[+b.dataset.g].items[+b.dataset.k]; it.open[0]==='dup' ? openDup() : it.open[0]==='ipc' ? openIpc(it.open[1]) : openLine(it.open[1]); });
 }
 
 /* ------------------------------------------------------------ settings + data */
@@ -1560,6 +1590,10 @@ function vSetup(m){
     <label>VAT %<input type="number" step="0.1" name="vat" value="${c.vat}" ${ro}></label>
     <label>VO growth: warning from (%)<input type="number" step="0.1" name="voAmber" value="${c.voAmber}" ${ro}></label>
     <label>VO growth: critical from (%)<input type="number" step="0.1" name="voRed" value="${c.voRed}" ${ro}></label>
+    <label>Project matrix: flag “Done” below (%)<input type="number" step="1" min="0" max="100" name="lowDone" value="${num(c.lowDone)}" ${ro}></label>
+    <label>…for projects with revised value above (SAR million)<input type="number" step="1" min="0" name="lowDoneMin" value="${num(c.lowDoneMin)}" ${ro}></label>
+    <label>Project matrix: “To certify” amber from (SAR million)<input type="number" step="1" min="0" name="remAmber" value="${num(c.remAmber)}" ${ro}></label>
+    <label>Project matrix: “To certify” red from (SAR million)<input type="number" step="1" min="0" name="remRed" value="${num(c.remRed)}" ${ro}></label>
     <label>Potential VOs in estimate at completion<select name="potInEac" ${ro}><option value="1" ${c.potInEac?'selected':''}>Yes</option><option value="0" ${!c.potInEac?'selected':''}>No</option></select></label>
     <label>Forecast: minimum months for dated lines<input type="number" name="fcMin" min="1" value="${c.fcMin}" ${ro}></label>
     <label>Days allowed to submit to the next department<input type="number" name="subDays" min="0" value="${num(c.subDays??2)}" ${ro}></label>
@@ -1607,7 +1641,7 @@ function vSetup(m){
   m.querySelector('#ssave').onclick = async () => { const fd = Object.fromEntries(new FormData(m.querySelector('#rf'))); stages = readStages();
     if (stages.filter(s=>s.t==='pay').length!==1 || stages.filter(s=>s.t==='certify').length>1 || stages.filter(s=>s.t==='approve').length>1){ toast('Set one Payment stage, and at most one Certification and one Final approval stage.'); return; }
     const pI = stages.findIndex(s=>s.t==='pay'); if (stages.some((s,k)=>(s.t==='certify'||s.t==='approve') && k>pI)){ toast('Certification and Final approval must come before Payment.'); return; }
-    const o = {paidBasis:fd.paidBasis, capCert:fd.capCert==='1', payTerm:num(fd.payTerm), reviewDays:Math.max(1,num(fd.reviewDays)||45), reviewEnd:fd.reviewEnd||'pay', vat:num(fd.vat), voAmber:num(fd.voAmber), voRed:num(fd.voRed), potInEac:fd.potInEac==='1', fcMin:Math.max(1,num(fd.fcMin)), fcUnd:Math.max(1,num(fd.fcUnd)), subDays:num(fd.subDays), startStage:Math.min(stages.length-1,Math.max(0,num(fd.startStage)-1)), docTypes:c.docTypes||DEF.docTypes, vendorTypes:c.vendorTypes||DEF.vendorTypes, stages, causes:m.querySelector('#causes').value.split('\n').map(x=>x.trim()).filter(Boolean), upd:new Date().toISOString()};
+    const o = {paidBasis:fd.paidBasis, capCert:fd.capCert==='1', payTerm:num(fd.payTerm), reviewDays:Math.max(1,num(fd.reviewDays)||45), reviewEnd:fd.reviewEnd||'pay', vat:num(fd.vat), voAmber:num(fd.voAmber), voRed:num(fd.voRed), lowDone:Math.min(100,Math.max(0,num(fd.lowDone))), lowDoneMin:Math.max(0,num(fd.lowDoneMin)), remAmber:Math.max(0,num(fd.remAmber)), remRed:Math.max(num(fd.remAmber),num(fd.remRed)), dupDec:c.dupDec||{}, potInEac:fd.potInEac==='1', fcMin:Math.max(1,num(fd.fcMin)), fcUnd:Math.max(1,num(fd.fcUnd)), subDays:num(fd.subDays), startStage:Math.min(stages.length-1,Math.max(0,num(fd.startStage)-1)), docTypes:c.docTypes||DEF.docTypes, vendorTypes:c.vendorTypes||DEF.vendorTypes, stages, causes:m.querySelector('#causes').value.split('\n').map(x=>x.trim()).filter(Boolean), upd:new Date().toISOString()};
     o.verMin = fd.verMin === undefined || fd.verMin === '' ? 10 : Math.min(1440, Math.max(0, num(fd.verMin)));
     o.cxStage = cxUn('st'); o.cxCost = cxUn('ct'); o.cxStat = cxUn('cs');
     { const sf = m.querySelector('[name=srcFolder]'), sp = m.querySelector('[name=srcPrefix]'); o.srcFolder = sf ? ((/\/folders\/([\w-]+)/.exec(sf.value) || [])[1] || sf.value.trim()) : (c.srcFolder || ''); o.srcPrefix = sp ? sp.value.trim() : (c.srcPrefix || ''); } o.chkOff = [...m.querySelectorAll('input[data-chk]')].filter(x => !x.checked).map(x => x.dataset.chk);
@@ -1630,7 +1664,8 @@ function parseContracts(X, buf){
   const wb = X.read(buf, {type:'array', cellDates:true});
   const ws = wb.Sheets['Contracts']; if (!ws) throw new Error('No sheet named “Contracts” in the contracts file.');
   const aoa = X.utils.sheet_to_json(ws, {header:1, raw:true, defval:null});
-  const hr = aoa.findIndex((r,i) => i<15 && r && r.some(c=>String(c||'').trim().toLowerCase()==='contract value') && r.some(c=>String(c||'').trim().toLowerCase()==='vendor'));
+  const nrm = c => String(c||'').replace(/\s+/g,' ').trim().toLowerCase(), diag = parseContracts.diag = [];
+  const hr = aoa.findIndex((r,i) => i<15 && r && r.some(c=>nrm(c)==='contract value') && r.some(c=>nrm(c)==='vendor'));
   if (hr<0) throw new Error('Could not find the header row in the contracts file (needs “Contract Value” and “Vendor”).');
   const idx = {}; aoa[hr].forEach((h,i)=>{ const k = hkey(h); if (k && idx[k]==null) idx[k] = i; });
   const iso = v => v instanceof Date && !isNaN(v) ? new Date(v.getTime()-v.getTimezoneOffset()*6e4).toISOString().slice(0,10) : null;
@@ -1641,32 +1676,38 @@ function parseContracts(X, buf){
     const ci = ph.indexOf('project code'), ni = ph.indexOf('project'), si = ph.indexOf('stage');
     if (si >= 0) pa.slice(1).forEach(r => { const st = r[si] == null ? '' : String(r[si]).trim(); if (!st) return; const c = ci>=0 && r[ci] != null ? String(r[ci]).trim().toLowerCase() : '', n = ni>=0 && r[ni] != null ? String(r[ni]).trim().toLowerCase() : ''; if (c) stByCode[c] = CASE[st.toLowerCase()] || st; if (n) stByName[n] = CASE[st.toLowerCase()] || st; });
   }
-  const rows = [];
+  const rows = [], NUMK = ['val','avo','pvo','rv','bc','eac','cert','sh'], r0 = ws['!ref'] ? X.utils.decode_range(ws['!ref']).s.r : 0; let ri = hr+1;
   for (const r of aoa.slice(hr+1)){
+    const xr = ri++ + r0 + 1;
     if (!r || (r[idx.p]==null && r[idx.v]==null && r[idx.val]==null)) continue;
     const o = {};
     for (const [k,i] of Object.entries(idx)){ let v = r[i]; if (v==null) continue;
       if (['lid','cd','ntp','rc'].includes(k)){ v = iso(v); if (!v) continue; }
       else if (v instanceof Date) v = iso(v);
-      else if (typeof v==='string'){ v = v.trim(); if (!v || v==='—' || v==='-') continue; if (['st','ct','cc','cs'].includes(k) && CASE[v.toLowerCase()]) v = CASE[v.toLowerCase()]; if (k==='cg') v = v.charAt(0).toUpperCase() + v.slice(1); }
+      else if (typeof v==='string'){ v = v.trim(); if (!v || v==='—' || v==='-') continue;
+        if (NUMK.includes(k)){ const t = v.replace(/[,\s]/g,'').replace(/^SAR/i,''); if (/^[-+]?(\d+\.?\d*|\.\d+)$/.test(t)) v = Math.round(parseFloat(t)*100)/100; else { diag.push({row:xr, col:String(aoa[hr][i]||k).replace(/\s+/g,' ').trim(), value:v.slice(0,40)}); continue; } }
+        else if (['st','ct','cc','cs'].includes(k) && CASE[v.toLowerCase()]) v = CASE[v.toLowerCase()]; if (k==='cg') v = v.charAt(0).toUpperCase() + v.slice(1); }
       else if (typeof v==='number') v = Math.round(v*100)/100;
       o[k] = v; }
     /* an empty placeholder line (no value at all) is not a contract */
     if (o.val==null && o.rv==null && o.cert==null) continue;
     /* contracts not yet awarded have no CNT number: the database gives them a key such as TBC-10 */
-    if (!o.c1 && !o.c2 && o.mk!=null) o.c1 = typeof o.mk==='string' ? o.mk : 'CNT-' + String(Math.round(o.mk)).padStart(4,'0');
+    if (!o.c1 && !o.c2 && o.mk!=null) o.c1 = typeof o.mk==='string' && !/^\d+$/.test(o.mk.trim()) ? o.mk.trim() : 'CNT-' + String(Math.round(num(o.mk))).padStart(4,'0');
     if (o.st==null){ const st = stByCode[String(o.pid||'').trim().toLowerCase()] || stByName[String(o.p||'').trim().toLowerCase()]; if (st) o.st = st; }
     if (o.cs==null && o.stat!=null && /^(active|potential|closed)$/i.test(String(o.stat))) o.cs = CASE[String(o.stat).toLowerCase()];
     if (o.rv==null) o.rv = Math.round(num(o.sh==null?1:o.sh) * (num(o.val)+num(o.avo)) * 100)/100;
     if (o.sh==null) o.sh = 1;
     rows.push(o);
   }
+  /* each project's share of its contract (from the full contract), kept with the line so that hiding a project or restricting a user never moves a share */
+  { const g = {}; rows.forEach(o => { const no = o.c2 || o.c1 || ''; if (no) (g[no] = g[no] || []).push(o); });
+    Object.values(g).forEach(a => { const tr = a.reduce((t,o) => t + Math.max(0, num(o.rv)), 0); a.forEach(o => { o.cshare = tr > 0 ? Math.round(Math.max(0, num(o.rv)) / tr * 1e6) / 1e6 : Math.round(1 / a.length * 1e6) / 1e6; }); }); }
   return rows;
 }
 async function importFile(file){
   if (S.mode==='online'){ toast('Online, the contracts are read live from the contracts file on Google Drive.'); return; }
   try{
-    toast('Reading '+file.name+'…'); const X = await loadX(); let rows; try{ rows = parseContracts(X, await file.arrayBuffer()); }catch(err){ toast(err.message); return; }
+    toast('Reading '+file.name+'…'); const X = await loadX(); let rows; try{ rows = parseContracts(X, await file.arrayBuffer()); S.diag = parseContracts.diag || []; }catch(err){ toast(err.message); return; }
     if (!rows.length){ toast('No contract rows found.'); return; }
     if (!(await ask(`Replace the ${S.rows.length} current contract lines with ${rows.length} lines from ${file.name}? IPCs and VOs are kept.`,'Import'))) return;
     await saveRows(rows, {source:file.name, snapshot:today(), at:new Date().toISOString(), rows:rows.length});
@@ -1719,19 +1760,33 @@ async function loadOnlineDb(){
   applyMe(j.me);
   const withId = o => { const r = {}; Object.entries(o || {}).forEach(([k, v]) => r[k] = Object.assign({}, v, {id: k})); return r; };
   S.ipcs = withId(j.ipcs); S.vos = withId(j.vos); S.cnew = j.cnew || {}; S.cfg = (j.config || {}).settings || {};
-  ON.lastDb = Date.now(); ON.workerV = j.v || '';
+  ON.lastDb = Date.now(); ON.workerV = j.v || ''; ON.snapMeta = j.snap || null;
 }
 async function loadOnlineContracts(){
+  if (projLimited()){ /* a restricted user never receives the whole workbook: the server sends only the lines of their projects */
+    const r = await apiFetch('/api/lines'); let j = {}; try{ j = await r.json(); }catch(e){}
+    if (!r.ok || j.error) throw new Error(j.error || 'Could not read the contract lines of your projects.');
+    ON.cName = j.name || ''; ON.cMod = j.mod || ''; S.rows = j.rows || []; S.diag = [];
+    S.meta = {source: ON.cName || 'Contracts on Google Drive', snapshot: ON.cMod ? ON.cMod.slice(0,10) : today(), at: j.at || new Date().toISOString(), rows: S.rows.length, live: true, scoped: true, stale: !!j.stale};
+    ON.cAt = Date.now(); ON.lastC = Date.now(); return;
+  }
   const r = await apiFetch('/api/contracts');
   if (!r.ok){ let m = ''; try{ m = (await r.json()).error; }catch(e){} throw new Error(m || 'Could not read the contracts file on Google Drive.'); }
   ON.cName = decodeURIComponent(r.headers.get('X-File-Name') || ''); ON.cMod = r.headers.get('X-File-Modified') || '';
-  const X = await loadX(); const rows = parseContracts(X, await r.arrayBuffer());
+  const X = await loadX(); const rows = parseContracts(X, await r.arrayBuffer()); S.diag = parseContracts.diag || [];
   S.rows = rows; S.meta = {source: ON.cName || 'Contracts file on Google Drive', snapshot: ON.cMod ? ON.cMod.slice(0,10) : today(), at: new Date().toISOString(), rows: rows.length, live: true};
   ON.cAt = Date.now(); ON.lastC = Date.now();
+  if (S.isAdmin) publishSnap(rows);
+}
+async function publishSnap(rows){ /* the administrator's page prepares the contract lines that restricted users receive */
+  const m = ON.snapMeta; if (m && m.mod === ON.cMod && m.pv === PV && m.n === rows.length) return;
+  try{ const r = await apiFetch('/api/snapshot', {method:'POST', body: JSON.stringify({rows, name: ON.cName, mod: ON.cMod, pv: PV})}); let j = {}; try{ j = await r.json(); }catch(e){}
+    if (!r.ok || j.error) throw new Error(j.error || ('Server error ' + r.status)); ON.snapMeta = {mod: ON.cMod, pv: PV, n: rows.length}; }
+  catch(e){ toast('Could not prepare the contract lines for restricted users: ' + e.message); }
 }
 async function startOnline(){
   S.mode = 'online'; S.loaded = false; S.err = null; document.body.classList.add('online'); schedule();
-  try{ await Promise.all([loadOnlineDb(), loadOnlineContracts()]); }
+  try{ await loadOnlineDb(); await loadOnlineContracts(); }
   catch(e){ S.err = 'online'; S.errMsg = e.message; }
   S.loaded = true; schedule();
   clearInterval(ON.iv); ON.iv = setInterval(() => refreshOnline(false), 60000);
@@ -1888,7 +1943,7 @@ function usersBox(sec){
 
 /* ------------------------------------------------------------ activity logging, sync status and Users page (Vr.13) */
 const ACT = { q: [], busy: false, last: '', iv: null };
-const NEEDS_WORKER = 20; // oldest server version (Vr.NN) this page works with
+const NEEDS_WORKER = 21; // oldest server version (Vr.NN) this page works with
 const vnum = v => parseInt(String(v || '').replace(/\D/g, ''), 10) || 0;
 function devShort(){ const ua = navigator.userAgent || ''; const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : 'Other'; const br = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : /Firefox\//.test(ua) ? 'Firefox' : ''; return os + (br ? ' ' + br : ''); }
 function actLog(k, d){
@@ -2048,7 +2103,7 @@ async function clearSample(){
 async function exportXlsx(lines){
   try{
     const X = await loadX(); const wb = X.utils.book_new(); const c = D.c;
-    const L = (lines || D.lines).map(l => ({'Contract No.':l.no, 'CNT #':l.c1||'', 'Project':l.p, 'Project No':l.pc||'', 'ID':l.pid||'', 'Company':l.f||'', 'Contractor':l.v||'', 'Stage':l.st||'', 'Cost Type':l.ct||'', 'Contract Name':l.nm||'', 'Contract Value':l.val, 'Approved VOs (incl. tool)':num(l.avo)+l.voAppr, 'Project Share':num(l.sh), 'Revised Value (share)':l.revised, 'Certified as received':l.certRaw, 'Certified (dashboard)':l.certified, 'Paid (dashboard)':l.paidV, 'Certified not paid':l.outst, 'Remaining to certify':l.remain, 'Potential VOs':l.pot, 'EAC':l.eac, 'VO growth %':Math.round(l.voGrowth*10)/10, 'Contract Date':l.cd||'', 'NTP':l.ntp||'', 'Revised Completion':l.rc||'', 'Expiry Status':l.exp||'', 'Include in Totals':l.inc?'Yes':'No', 'Source':l.added?'Added in tool':'Imported', 'Data Warning':l.w.join('; ')}));
+    const L = (lines || D.lines).map(l => ({'Contract No.':l.no, 'CNT #':l.c1||'', 'Project':l.p, 'Project No':l.pc||'', 'ID':l.pid||'', 'Company':l.f||'', 'Contractor':l.v||'', 'Stage':l.st||'', 'Cost Type':l.ct||'', 'Contract Name':l.nm||'', 'Contract Value':l.val, 'Approved VOs (incl. tool)':num(l.avo)+l.voAppr, 'Project Share':num(l.sh), 'Revised Value (share)':l.revised, 'Certified as received':l.certRaw, 'Certified (dashboard)':l.certified, 'Paid (dashboard)':l.paidV, 'Certified not paid':l.outst, 'Remaining to certify':l.remain, 'Potential VOs':l.pot, 'Backcharge':num(l.bc), 'EAC':l.eac, 'EAC in the database':l.eacIn==null?'':l.eacIn, 'VO growth %':Math.round(l.voGrowth*10)/10, 'Contract Date':l.cd||'', 'NTP':l.ntp||'', 'Revised Completion':l.rc||'', 'Expiry Status':l.exp||'', 'Include in Totals':l.inc?'Yes':'No', 'Source':l.added?'Added in tool':'Imported', 'Data Warning':l.w.join('; ')}));
     X.utils.book_append_sheet(wb, X.utils.json_to_sheet(L), 'Contracts');
     if (!lines){
       X.utils.book_append_sheet(wb, trackerSheet(X, D.ipcs.slice().sort((a,b)=>String(a.subOn||'').localeCompare(String(b.subOn||'')))), 'Payment Tracker - KEC Internal');

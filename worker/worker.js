@@ -1,12 +1,12 @@
-// FCT Tool API - Cloudflare Worker (Vr.15)
+// FCT Tool API - Cloudflare Worker (Vr.21)
 // Reads the contracts file from Google Drive and keeps the tool's records in the "FCT Database" Google Sheet.
 // Secrets: GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN, TOKEN_SECRET, ADMIN_PASS
 // Vars: GOOGLE_CLIENT_ID, FCT_SHEET_ID, ALLOWED_ORIGINS (comma separated), optional ACT_SHEET_ID.
 // Contracts source (Vr.20): the newest file whose name starts with the prefix, in the Drive folder. Defaults below; an administrator can change both in Settings (saved as srcFolder / srcPrefix). DRIVE_CONTRACTS_FILE is no longer used.
 // The activity log lives in its own Google Sheet "FCT Activity Log" (created next to the FCT Database on first use).
 
-const VER = 'Vr.20';
-const TABS = { cnew: 'Contracts added', ipcs: 'IPCs', vos: 'VOs', config: 'Config', users: 'Users', log: 'Change log' };
+const VER = 'Vr.21';
+const TABS = { cnew: 'Contracts added', ipcs: 'IPCs', vos: 'VOs', config: 'Config', users: 'Users', log: 'Change log', snap: 'Lines cache' };
 const ACT_TAB = 'Activity log', ACT_NAME = 'FCT Activity Log', ACT_HEAD = ['when', 'user', 'action', 'page', 'details', 'device'];
 let actRef = null, actP = null;
 let pruneAt = 0;
@@ -38,7 +38,12 @@ export default {
       if (p === '/api/login' && req.method === 'POST') return json(await login(env, await req.json(), req));
       const me = await auth(env, req);
       if (!me) return json({ error: 'Please sign in again.' }, 401);
-      if (p === '/api/db' && req.method === 'GET') return json({ me, v: VER, ...(await readDb(env)) });
+      if (p === '/api/db' && req.method === 'GET') { const db = await scopeDb(env, me, await readDb(env)); const o = { me, v: VER, ...db }; if (me.admin) { try { const sn = await readSnap(env); o.snap = sn.meta || null; } catch (e) {} } return json(o); }
+      if (p === '/api/lines' && req.method === 'GET') return json(await linesFor(env, me));
+      if (p === '/api/snapshot' && req.method === 'POST') {
+        if (!me.admin) return json({ error: 'Administrators only' }, 403);
+        const b = await req.json(); return json(await saveSnap(env, b, me.user));
+      }
       if (p === '/api/activity' && req.method === 'POST') {
         const b = await req.json(); const ev = (Array.isArray(b.events) ? b.events : []).slice(0, 100);
         if (ev.length) await appendAct(env, ev.map(e => [String(e.t || new Date().toISOString()).slice(0, 30), me.user, String(e.k || '').slice(0, 30), String(e.pg || '').slice(0, 40), String(e.d || '').slice(0, 300), String(b.dev || '').slice(0, 60)]));
@@ -53,6 +58,7 @@ export default {
         return json(await status(env));
       }
       if (p === '/api/contracts' && req.method === 'GET') {
+        if (restricted(me)) return json({ error: 'Your user receives only the contract lines of your projects.' }, 403);
         const f = await contractsFile(env);
         const r = await gfetch(env, 'https://www.googleapis.com/drive/v3/files/' + f.id + '?alt=media&supportsAllDrives=true');
         return new Response(r.body, { headers: { ...cors, 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store', 'X-File-Name': encodeURIComponent(f.name || ''), 'X-File-Modified': f.modifiedTime || '', 'Access-Control-Expose-Headers': 'X-File-Name, X-File-Modified' } });
@@ -61,15 +67,15 @@ export default {
         const b = await req.json();
         if (!['cnew', 'ipcs', 'vos', 'config'].includes(b.coll)) return json({ error: 'Unknown collection' }, 400);
         if (!b.id || typeof b.id !== 'string' || b.id.length > 80) return json({ error: 'Bad id' }, 400);
-        const r = me.rights || {};
         let cur0; const getCur = async () => cur0 === undefined ? (cur0 = await rowHash(env, b.coll, b.id)) : cur0;
-        let okColl = me.admin || (b.coll === 'cnew' ? r.contract : false);
-        if (!me.admin && (b.coll === 'ipcs' || b.coll === 'vos')) {
-          const isNew = b.data !== null && !(await getCur());
-          okColl = b.coll === 'ipcs' ? (isNew ? (r.ipcAdd || r.imp) : (r.ipcEdit || r.flow || r.imp)) : (isNew ? r.voAdd : r.voEdit);
+        if (!me.admin) {
+          const g = await writeGate(env, me, b); if (g.error) return json({ error: g.error }, 403);
         }
-        if (!okColl || (b.data === null && !me.admin && !r.del)) return json({ error: 'Your user is not allowed to make this change. Ask the administrator.' }, 403);
-        if (b.base && !b.force) { const cur = await getCur(); if (cur && cur.h !== b.base) return json({ conflict: { by: cur.by, updated: cur.updated }, error: 'This record was changed by ' + (cur.by || 'someone') + ' after you opened it.' }, 409); }
+        if (b.coll !== 'config') {
+          const cur = await getCur();
+          if (cur && !b.base) return json({ conflict: { by: cur.by, updated: cur.updated }, error: 'This record already exists. Reload the page and open it again before saving.' }, 409);
+          if (cur && b.base && !b.force && cur.h !== b.base) return json({ conflict: { by: cur.by, updated: cur.updated }, error: 'This record was changed by ' + (cur.by || 'someone') + ' after you opened it.' }, 409);
+        } else if (!me.admin) return json({ error: 'Your user is not allowed to make this change. Ask the administrator.' }, 403);
         let nh = null; if (b.data === null) await delRow(env, b.coll, b.id); else nh = await upsert(env, b.coll, b.id, b.data, me.user);
         await logChange(env, me.user, b.data === null ? 'delete' : 'save', b.coll, b.id, b.data);
         return json({ ok: true, h: nh });
@@ -334,8 +340,8 @@ async function srcSettings(env) {
 async function contractsFile(env) {
   const s = await srcSettings(env), esc = x => x.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
   const q = "'" + esc(s.folder) + "' in parents and trashed = false and name contains '" + esc(s.prefix) + "' and (mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' or mimeType = 'application/vnd.ms-excel.sheet.macroEnabled.12')";
-  const r = await (await gfetch(env, 'https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) + '&orderBy=' + encodeURIComponent('modifiedTime desc') + '&pageSize=20&supportsAllDrives=true&includeItemsFromAllDrives=true&fields=' + encodeURIComponent('files(id,name,modifiedTime,size,webViewLink,lastModifyingUser(displayName))'))).json();
-  const f = (r.files || []).find(x => String(x.name || '').toLowerCase().includes(s.prefix.toLowerCase()));
+  const r = await (await gfetch(env, 'https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) + '&orderBy=' + encodeURIComponent('modifiedTime desc') + '&pageSize=100&supportsAllDrives=true&includeItemsFromAllDrives=true&fields=' + encodeURIComponent('files(id,name,modifiedTime,size,webViewLink,lastModifyingUser(displayName))'))).json();
+  const f = (r.files || []).find(x => String(x.name || '').toLowerCase().startsWith(s.prefix.toLowerCase()));
   if (!f) throw new Error('No Excel file with a name starting “' + s.prefix + '” was found in the contracts folder. Check the folder and name in Settings.');
   f.folder = s.folder; f.prefix = s.prefix; return f;
 }
@@ -373,6 +379,7 @@ async function status(env) {
     const r = await (await gfetch(env, S_API(env) + '/values:batchGet?' + names.map(t => 'ranges=' + RG(t, '!A:A')).join('&'))).json();
     o.tabs = names.map((t, i) => ({ tab: t, rows: Math.max(0, (((r.valueRanges[i] || {}).values) || []).length - 1) }));
   } catch (e) { o.tabsError = String(e.message || e); }
+  try { const sn = await readSnap(env, true); o.snapshot = sn.meta ? Object.assign({}, sn.meta, { current: !!(o.contracts && o.contracts.modifiedTime && sn.meta.mod === o.contracts.modifiedTime) }) : null; } catch (e) { o.snapshot = { error: String(e.message || e) }; }
   o.keepDays = await keepDays(env);
   return o;
 }
@@ -381,4 +388,123 @@ async function logChange(env, user, action, coll, id, data) {
     const det = data === null ? '' : JSON.stringify(data, (k, v) => k && k[0] === '_' ? undefined : v).slice(0, 2000);
     await gfetch(env, S_API(env) + '/values/' + RG(TABS.log, '!A1') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values: [[new Date().toISOString(), user, action, coll, id, det]] }) });
   } catch (e) {}
+}
+
+/* ---------------- Vr.21: scope (projects, pages, steps) enforced on the server ---------------- */
+const WF_KEYS = ['stage', 'hist', 'returned', 'certCum', 'certOn', 'apprOn', 'paidAmt', 'paidOn', 'done', 'curStatus'];
+const IGN_KEYS = new Set(['upd', 'created', 'id', 'updated', 'by', '_h', '_by']);
+const PAGES_IPC = ['exec', 'dashboard', 'invoices', 'cashflow', 'alerts'], PAGES_VO = ['exec', 'dashboard', 'variations', 'cashflow', 'alerts'];
+const restricted = me => !me.admin && me.projects !== '*';
+const lkOf = r => ((r.c2 || r.c1 || '') || '?') + '|' + (r.pid || r.p || '');
+const isEmpty = v => v === undefined || v === null || v === '';
+function canon(v) {
+  if (isEmpty(v)) return '';
+  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
+  if (typeof v === 'object') return '{' + Object.keys(v).filter(k => !isEmpty(v[k])).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
+  return typeof v === 'number' ? String(Math.round(v * 1e6) / 1e6) : JSON.stringify(String(v));
+}
+function changedKeys(a, b) {
+  a = a || {}; b = b || {}; const ks = new Set(Object.keys(a).concat(Object.keys(b))), out = [];
+  ks.forEach(k => { if (IGN_KEYS.has(k) || k[0] === '_') return; if (canon(a[k]) !== canon(b[k])) out.push(k); });
+  return out;
+}
+let snapCache = { at: 0, v: null };
+async function readSnap(env, fresh) {
+  if (!fresh && snapCache.v && Date.now() - snapCache.at < 30e3) return snapCache.v;
+  const v = await readRaw(env, 'snap'), h = v[0] || [], vi = h.indexOf('value'); let meta = null; const parts = [];
+  v.slice(1).forEach(r => { const id = String(r[0] || ''), val = vi >= 0 ? r[vi] : ''; if (id === 'meta') { try { meta = JSON.parse(val); } catch (e) {} } else if (/^c\d+$/.test(id)) parts[Number(id.slice(1))] = String(val || ''); });
+  let rows = []; if (meta) { try { rows = JSON.parse(parts.join('')); } catch (e) { rows = []; meta = null; } }
+  snapCache = { at: Date.now(), v: { meta, rows: Array.isArray(rows) ? rows : [] } }; return snapCache.v;
+}
+async function saveSnap(env, b, by) {
+  const rows = b && b.rows; if (!Array.isArray(rows) || !rows.length) return { error: 'No contract lines to save.' };
+  if (rows.length > 20000) return { error: 'Too many contract lines.' };
+  const clean = rows.filter(r => r && typeof r === 'object' && (r.p || r.pid));
+  const txt = JSON.stringify(clean); if (txt.length > 8e6) return { error: 'The contract lines are too large.' };
+  const parts = []; for (let i = 0; i < txt.length; i += 40000) parts.push(txt.slice(i, i + 40000));
+  const at = new Date().toISOString(), meta = { at, by, n: clean.length, name: String(b.name || '').slice(0, 200), mod: String(b.mod || '').slice(0, 40), pv: String(b.pv || '').slice(0, 20) };
+  const values = [['id', 'updated', 'by', 'value'], ['meta', at, by, JSON.stringify(meta)]].concat(parts.map((x, k) => ['c' + k, at, by, x]));
+  await ensureTabs(env);
+  await gfetch(env, S_API(env) + '/values/' + RG(TABS.snap, '!A1') + '?valueInputOption=RAW', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values }) });
+  await gfetch(env, S_API(env) + '/values/' + RG(TABS.snap, '!A' + (values.length + 1) + ':D') + ':clear', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  snapCache = { at: 0, v: null }; return { ok: true, n: clean.length };
+}
+async function linesFor(env, me) {
+  const sn = await readSnap(env, true); if (!sn.meta) return { error: 'The contract lines have not been prepared yet. Ask the administrator to open the tool once.' };
+  let stale = false; try { const f = await contractsFile(env); stale = !!(f && f.modifiedTime && f.modifiedTime !== sn.meta.mod); } catch (e) {}
+  const allow = new Set((me.projects || []).map(String));
+  const rows = restricted(me) ? sn.rows.filter(r => allow.has(String(r.p))) : sn.rows;
+  return { rows, name: sn.meta.name, mod: sn.meta.mod, at: sn.meta.at, stale };
+}
+function cnParts(o) { return o.shared && Array.isArray(o.parts) && o.parts.length ? o.parts : [{ p: o.p, pid: o.pid, pct: 100 }]; }
+async function scopeMaps(env, me, cnewList) {
+  const sn = await readSnap(env), allow = new Set((me.projects || []).map(String)), lkP = {}, cntP = {}, pidOwn = new Set();
+  const add = (no, lk, p, pid) => { (lkP[lk] = lkP[lk] || new Set()).add(p); (cntP[no] = cntP[no] || new Set()).add(p); if (allow.has(p)) pidOwn.add(String(pid || p)); };
+  sn.rows.forEach(r => add(r.c2 || r.c1 || '', lkOf(r), String(r.p), r.pid || r.p));
+  (cnewList || []).forEach(o => { if (o && o.cnt) cnParts(o).forEach(z => add(o.cnt, o.cnt + '|' + (z.pid || z.p || ''), String(z.p), z.pid || z.p)); });
+  return { allow, lkP, cntP, pidOwn };
+}
+function lkAccess(lk, M) {
+  lk = String(lk || '');
+  if (/\|\*$/.test(lk)) { const s = M.cntP[lk.slice(0, -2)]; if (s) for (const p of s) if (M.allow.has(p)) return 'shared'; return 'none'; }
+  const s = M.lkP[lk]; if (s) for (const p of s) if (M.allow.has(p)) return 'own'; return 'none';
+}
+async function scopeDb(env, me, db) {
+  if (me.admin) return db;
+  const pg = me.pages === '*' ? null : new Set(me.pages || []), any = l => !pg || l.some(x => pg.has(x));
+  if (!any(PAGES_IPC)) db.ipcs = {}; if (!any(PAGES_VO)) db.vos = {};
+  if (!restricted(me)) return db;
+  const cl = Object.keys(db.cnew || {}).map(id => Object.assign({ id }, db.cnew[id])), M = await scopeMaps(env, me, cl);
+  const own = id => M.pidOwn.has(String(id));
+  const fl = o => { const r = {}; Object.keys(o || {}).forEach(id => { const d = o[id]; const a = lkAccess(d.lk, M); if (a === 'none') return; if (a === 'shared' && d.alloc && typeof d.alloc === 'object') { const al = {}; Object.keys(d.alloc).forEach(k => { if (own(k)) al[k] = d.alloc[k]; }); r[id] = Object.assign({}, d, { alloc: al }); } else r[id] = d; }); return r; };
+  db.ipcs = fl(db.ipcs); db.vos = fl(db.vos);
+  const cn = {}; Object.keys(db.cnew || {}).forEach(id => { const d = db.cnew[id]; if (d.shared && Array.isArray(d.parts) && d.parts.length) { const ps = d.parts.filter(z => M.allow.has(String(z.p))); if (ps.length) cn[id] = Object.assign({}, d, { parts: ps }); } else if (M.allow.has(String(d.p))) cn[id] = d; });
+  db.cnew = cn; return db;
+}
+async function getDoc(env, coll, id) {
+  const v = await readRaw(env, coll); const h = v[0] || []; const r = v.find((x, i) => i > 0 && String(x[0]) === id); if (!r) return null;
+  const o = {}; h.forEach((k, i) => { const x = fromCell(k, r[i]); if (x !== undefined && k) o[k] = x; }); return o;
+}
+async function writeGate(env, me, b) {
+  const D = m => ({ error: m }), r = me.rights || {}, pg = me.pages === '*' ? null : new Set(me.pages || []), pageOk = k => !pg || pg.has(k);
+  const NOP = 'Your user is not allowed to make this change. Ask the administrator.';
+  if (b.coll === 'config') return D(NOP);
+  const cur = await getDoc(env, b.coll, b.id), nw = b.data, isNew = !cur, del = nw === null;
+  if (del && !r.del) return D(NOP);
+  if (b.coll === 'cnew') {
+    if (!r.contract || !pageOk('contracts')) return D(NOP);
+    if (restricted(me)) {
+      const allow = new Set((me.projects || []).map(String)), ok = o => !o || (!(o.shared && Array.isArray(o.parts) && o.parts.length > 1) && allow.has(String(cnParts(o)[0].p)));
+      if (!ok(cur) || (!del && !ok(nw))) return D('A contract shared between several projects can only be changed by a user who can see all of its projects.');
+    }
+    return {};
+  }
+  const kind = b.coll === 'ipcs' ? 'ipc' : 'vo';
+  if (!pageOk(kind === 'ipc' ? 'invoices' : 'variations')) return D(NOP);
+  if (restricted(me)) {
+    const cl = await readTab(env, 'cnew'), M = await scopeMaps(env, me, cl);
+    if ((cur && lkAccess(cur.lk, M) === 'none') || (!del && lkAccess(nw && nw.lk, M) === 'none')) return D('This record belongs to a project your user cannot access.');
+    if (!del && nw && /\|\*$/.test(String(nw.lk || ''))) { if (cur && cur.alloc) nw.alloc = cur.alloc; else delete nw.alloc; }
+  }
+  if (del) return {};
+  if (kind === 'vo') return (isNew ? r.voAdd : r.voEdit) ? {} : D(NOP);
+  const stepOk = k => me.steps === '*' || (me.steps || []).map(String).includes(String(k));
+  if (isNew) {
+    if (!(r.ipcAdd || r.imp)) return D(NOP);
+    if (!r.imp) {
+      if (nw.paidOn || nw.apprOn || nw.certOn || nw.done || (nw.hist || []).length > 1) return D('A new payment must start at the first step.');
+      if (me.steps !== '*' && !stepOk(nw.stage || 0)) return D('Your user cannot start a payment at this step.');
+    }
+    return {};
+  }
+  if (r.imp) return {};
+  const ch = changedKeys(cur, nw), wf = ch.filter(k => WF_KEYS.includes(k)), other = ch.filter(k => !WF_KEYS.includes(k));
+  if (other.length && !r.ipcEdit) return D(NOP);
+  if (wf.length) {
+    if (!r.flow || !stepOk(cur.stage || 0)) return D('Your user cannot act on this payment at its current step.');
+    let start = 0; try { const v = await readRaw(env, 'config'), h = v[0] || [], row = v.find((x, i) => i > 0 && String(x[0]) === 'settings'); if (row) start = Number(JSON.parse(row[h.indexOf('value')] || '{}').startStage) || 0; } catch (e) {}
+    const o = Number(cur.stage || 0), n = Number(nw.stage || 0);
+    if (!(n === o || n === o + 1 || n === start)) return D('A payment can only move one approval step at a time.');
+  }
+  return {};
 }
