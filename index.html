@@ -401,7 +401,7 @@ th{background:var(--bg)}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.26';
+const VERSION = 'Vr.27';
 const PV = '21.1'; /* version of the contract-line parser: the administrator's page re-publishes the lines for restricted users when it changes */
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
@@ -550,7 +550,7 @@ function derive(){
   const ib = {}, vb = {};
   const ipcs = Object.entries(S.ipcs).map(([id,i]) => Object.assign({}, i, {id})).filter(i => !hidLk(i.lk)), vos = Object.entries(S.vos).map(([id,v]) => Object.assign({}, v, {id})).filter(v => !hidLk(v.lk));
   ipcs.forEach(i => (ib[i.lk] = ib[i.lk] || []).push(i)); vos.forEach(v => (vb[v.lk] = vb[v.lk] || []).push(v));
-  /* Vr.26: a re-split contract has ONE certified total, shared between its project lines by their current values.
+  /* Vr.27: a re-split contract has ONE certified total, shared between its project lines by their current values.
      That covers contracts paid by one shared IPC and the contracts listed in Settings, so nothing is counted twice. */
   const spl = new Set(String(c.resplit||'').split(',').map(x=>x.trim().toUpperCase()).filter(Boolean));
   Object.values(S.ipcs).forEach(i => { if (/\|\*$/.test(i.lk||'')) spl.add(String(i.lk).slice(0,-2).toUpperCase()); });
@@ -813,7 +813,7 @@ function vExec(m, al){
   const k = (l, v, w, s, cls) => `<div class="exc ${cls}"><span class="l">${esc(l)}</span><span class="v">${esc(v)}</span><span class="exbar"><i style="width:${Math.max(0,Math.min(100,w))}%"></i></span><span class="s">${esc(s)}</span></div>`;
   m.innerHTML = `<div class="ex">
   <nav class="exnav" aria-label="Sections"><a href="#exs1">1 · Portfolio</a><a href="#exs2">2 · IPC tracker</a><a href="#exs3">3 · By project</a><button class="btn" type="button" id="exprint" style="margin-left:auto">Print / save as PDF</button></nav>
-  <div class="exhd" id="exs1"><h1 class="exh">${fP(pct).replace('.0%','%')} of the SAR ${fBn(t.rev)} bn ${F.pr?'project':'portfolio'} is certified. SAR ${fBn(t.rem)} bn is left to certify${pr.length>1?' across '+pr.length+' projects':''}.</h1><span class="mut sm">${esc(scopeText())} · SAR million · ${fD(today())}</span></div>
+  <div class="exhd" id="exs1"><span class="mut sm">${esc(scopeText())} · SAR million · ${fD(today())}</span></div>
   <div class="exk">
     ${k('Portfolio value (revised)', fM0(t.rev), 100, 'awarded '+fM0(t.val)+' + approved VOs', '')}
     ${k('Certified', fM0(t.cert), pct, fP(pct)+' of revised', 'c')}
