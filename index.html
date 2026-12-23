@@ -401,13 +401,13 @@ th{background:var(--bg)}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.27';
+const VERSION = 'Vr.28';
 const PV = '21.1'; /* version of the contract-line parser: the administrator's page re-publishes the lines for restricted users when it changes */
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
 const VO_PEND = new Set(VO_ST.slice(0,5));
 const DEF = {
-  paidBasis:'certified', cxStage:[], cxCost:[], cxStat:[], chkOff:[], verMin:10, srcFolder:'', srcPrefix:'', capCert:true, vat:15, payTerm:30, reviewDays:45, reviewEnd:'pay', voAmber:5, voRed:10, potInEac:true, potAs:'anti', oneMove:true, ipcRet:0, ipcAdv:0, voPlaces:['Engineer','PMC','KEC'], req:['v','nm','val','durM','netVat','voTitle','voAmt'], fcMin:3, fcUnd:24, fcUndMode:'spread', fcClosed:'out', bcRemain:true, resplit:'', alOff:[], alEacTol:1000, alClosedMin:1000, alIpcTol:1000, lowDone:25, lowDoneMin:50, remAmber:150, remRed:250, dupDec:{},
+  paidBasis:'certified', cxStage:[], cxCost:[], cxStat:[], chkOff:[], verMin:10, srcFolder:'', srcPrefix:'', capCert:true, vat:15, payTerm:30, reviewDays:45, reviewEnd:'pay', voAmber:5, voRed:10, potInEac:true, potAs:'anti', oneMove:true, ipcRet:0, ipcAdv:0, voPlaces:['Engineer','PMC','KEC'], req:['v','nm','val','durM','netVat','voTitle','voAmt'], fcMin:3, fcUnd:24, fcUndMode:'spread', fcClosed:'out', bcRemain:true, resplit:'', coMerge:true, coSame:'', alOff:[], alEacTol:1000, alClosedMin:1000, alIpcTol:1000, lowDone:25, lowDoneMin:50, remAmber:150, remRed:250, dupDec:{},
   /* Stages follow the KEC Internal Payments Monitoring tracker (03 Dec 2026), left to right. */
   stages:[
     {n:'Consultant review',g:'Technical review',o:'Supervision consultant',d:3,t:''},{n:'PMC review',g:'Technical review',o:'PMC',d:3,t:'certify'},
@@ -441,6 +441,24 @@ const cfg = () => { const c = Object.assign({}, DEF, S.cfg || {}); if (!Array.is
 /* Vr.25: one spelling per program ("Al ALIYA" and "AlAliya" are the same), and a record without a program takes it from its project */
 let PG_SAMPLE = null, BC_SAMPLE = null;
 const pgKey = v => String(v||'').toLowerCase().replace(/[\s|._-]+/g,'');
+/* Vr.28: one company written two ways (for example with and without a hyphen or a vowel) is shown under one name: the spelling used on most lines. */
+function coKey(v){
+  const t = String(v||'').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g,''), k = t.replace(/[aeiou]/g,'').replace(/(.)\1+/g,'$1');
+  return k.length >= 4 ? k : t;   /* short names such as initials must match exactly */
+}
+function setCompanies(all, c){
+  const keyOf = v => c.coMerge === false ? String(v||'').trim().toLowerCase() : coKey(v);
+  const pair = {};
+  String(c.coSame||'').split(';').forEach(p => { const x = p.split('=').map(t => t.trim()); if (x.length === 2 && x[0] && x[1]) pair[keyOf(x[0])] = x[1]; });
+  const target = v => pair[keyOf(v)] || String(v||'').trim();
+  const spell = {};
+  all.forEach(l => { const t = target(l.f), k = keyOf(t); if (!k) return; const x = spell[k] = spell[k] || {}; x[t] = (x[t]||0)+1; });
+  const name = {}; Object.entries(spell).forEach(([k,x]) => name[k] = Object.entries(x).sort((a,b) => b[1]-a[1])[0][0]);
+  Object.values(pair).forEach(t => { if (name[keyOf(t)]) name[keyOf(t)] = t; });   /* a pair written in Settings decides the name shown */
+  const fix = v => name[keyOf(target(v))] || v;
+  all.forEach(l => { if (l.f) l.f = fix(l.f); });
+  if (typeof F !== 'undefined' && F.f) F.f = fix(F.f);
+}
 function setPrograms(all){
   const spell = {}, byP = {};
   all.forEach(l => { const k = pgKey(l.pg); if (!k) return; const x = spell[k] = spell[k] || {}; const t = String(l.pg).trim(); x[t] = (x[t]||0)+1; });
@@ -537,6 +555,7 @@ function derive(){
   const c = cfg(), td = today();
   const all = rawLines().map(r => { const no = r.c2 || r.c1 || ''; return Object.assign({}, r, {no, lk:(no||'?')+'|'+(r.pid||r.p||'')}); });
   setPrograms(all);
+  setCompanies(all, c);
   /* Vr.21: each project's share of its contract is taken from the FULL contract, so hiding a project never moves its share to another project */
   { const g = {}; all.forEach(l => { if (l.no) (g[l.no] = g[l.no] || []).push(l); }); Object.values(g).forEach(a => { if (a.every(l => l.cshare != null)) return; const tr = a.reduce((t,l) => t + Math.max(0, num(l.rv)), 0); a.forEach(l => { if (l.cshare == null) l.cshare = tr > 0 ? Math.max(0, num(l.rv)) / tr : 1 / a.length; }); }); }
   /* Vr.21: identical rows are flagged for the owner's decision (Alerts): keep all, or count once */
@@ -550,7 +569,7 @@ function derive(){
   const ib = {}, vb = {};
   const ipcs = Object.entries(S.ipcs).map(([id,i]) => Object.assign({}, i, {id})).filter(i => !hidLk(i.lk)), vos = Object.entries(S.vos).map(([id,v]) => Object.assign({}, v, {id})).filter(v => !hidLk(v.lk));
   ipcs.forEach(i => (ib[i.lk] = ib[i.lk] || []).push(i)); vos.forEach(v => (vb[v.lk] = vb[v.lk] || []).push(v));
-  /* Vr.27: a re-split contract has ONE certified total, shared between its project lines by their current values.
+  /* Vr.28: a re-split contract has ONE certified total, shared between its project lines by their current values.
      That covers contracts paid by one shared IPC and the contracts listed in Settings, so nothing is counted twice. */
   const spl = new Set(String(c.resplit||'').split(',').map(x=>x.trim().toUpperCase()).filter(Boolean));
   Object.values(S.ipcs).forEach(i => { if (/\|\*$/.test(i.lk||'')) spl.add(String(i.lk).slice(0,-2).toUpperCase()); });
@@ -2136,6 +2155,8 @@ function vSetup(m){
     <label>Forecast: lines without a future completion date<select name="fcUndMode" ${ro}><option value="spread" ${c.fcUndMode!=='out'?'selected':''}>Spread over the months above</option><option value="out" ${c.fcUndMode==='out'?'selected':''}>Leave out</option></select></label>
     <label>Forecast: closed contracts<select name="fcClosed" ${ro}><option value="out" ${c.fcClosed!=='in'?'selected':''}>Leave out</option><option value="in" ${c.fcClosed==='in'?'selected':''}>Include</option></select></label>
     <label>Back charges reduce the value still to certify<select name="bcRemain" ${ro}><option value="1" ${c.bcRemain!==false?'selected':''}>Yes</option><option value="0" ${c.bcRemain===false?'selected':''}>No</option></select></label>
+    <label>Join company names that are spelled almost the same<select name="coMerge" ${ro}><option value="1" ${c.coMerge!==false?'selected':''}>Yes</option><option value="0" ${c.coMerge===false?'selected':''}>No</option></select></label>
+    <label class="w">Other company names that mean the same company (written Old name = Name to show; separate pairs with ;)<input name="coSame" value="${esc(c.coSame||'')}" ${ro}></label>
     <label class="w">Contracts whose certified total is re-split between projects by current value (comma separated; contracts with a shared payment are always included)<input name="resplit" value="${esc(c.resplit||'')}" ${ro}></label>
     <label>Check for a newer version of the tool every (minutes, 0 = off)<input type="number" name="verMin" min="0" max="1440" value="${num(c.verMin ?? 10)}" ${ro}></label>
     <div class="w box sm" style="margin:0"><b>Finance records</b> uses the contracts database's “Gross Paid” plus payments recorded on IPCs in this tool. <b>Same as Certified</b> shows Paid equal to Certified (current rule).</div>
@@ -2185,7 +2206,7 @@ function vSetup(m){
     { const sf = m.querySelector('[name=srcFolder]'), sp = m.querySelector('[name=srcPrefix]'); o.srcFolder = sf ? ((/\/folders\/([\w-]+)/.exec(sf.value) || [])[1] || sf.value.trim()) : (c.srcFolder || ''); o.srcPrefix = sp ? sp.value.trim() : (c.srcPrefix || ''); } o.chkOff = [...m.querySelectorAll('input[data-chk]')].filter(x => !x.checked).map(x => x.dataset.chk);
     { const L = rawLines(), a = new Set(o.cxStage), b = new Set(o.cxCost), d = new Set(o.cxStat); if (L.length && !L.some(l => !(a.has(l.st||'') || b.has(l.ct||'') || d.has(l.cs||''))) && !(await ask('These choices leave no contracts in the tool. Save anyway?','Save'))) return; }
     if (c.logKeepDays) o.logKeepDays = c.logKeepDays;
-    o.fcUndMode = fd.fcUndMode || 'spread'; o.fcClosed = fd.fcClosed || 'out'; o.bcRemain = fd.bcRemain !== '0'; o.resplit = String(fd.resplit||'').trim();
+    o.fcUndMode = fd.fcUndMode || 'spread'; o.fcClosed = fd.fcClosed || 'out'; o.bcRemain = fd.bcRemain !== '0'; o.resplit = String(fd.resplit||'').trim(); o.coMerge = fd.coMerge !== '0'; o.coSame = String(fd.coSame||'').trim();
     { const bx = [...m.querySelectorAll('input[data-al]')]; o.alOff = bx.length ? bx.filter(x => !x.checked).map(x => x.dataset.al) : (c.alOff || []); ['alEacTol','alClosedMin','alIpcTol'].forEach(k => { const e = m.querySelector(`[data-allim=${k}]`); o[k] = e ? Math.max(0, num(e.value)) : c[k]; }); }
     o.potAs = fd.potAs; o.oneMove = fd.oneMove !== '0'; o.ipcRet = num(fd.ipcRet); o.ipcAdv = num(fd.ipcAdv); o.voPlaces = String(fd.voPlaces||'').split(',').map(x=>x.trim()).filter(Boolean); if (!o.voPlaces.length) o.voPlaces = DEF.voPlaces;
     o.req = [...m.querySelectorAll('input[data-req]')].filter(x=>x.checked).map(x=>x.dataset.req);
