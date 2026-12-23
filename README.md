@@ -12,6 +12,6 @@ Front end of the Delivery Financial Control Tool, served by GitHub Pages.
 
 ## Release note
 
-**Vr.23** (23 Dec 2026): edit any contract line (including lines from the contracts file, without changing the file), Edit buttons on the contracts, payments and variations lists, correction of recorded approval steps, and fixes for saving a record twice. The Worker is unchanged.
+**Vr.24** (23 Dec 2026): Edit menu with search, shorter contract, IPC and VO forms, totals to date, moving several payments at once, potential contracts (estimate at completion only) and new settings. The Worker is unchanged.
 
 `version.json` holds the current published version. Update it together with `index.html` on every release: pages that are open on an older version compare themselves with it and show a "newer version available" banner.
