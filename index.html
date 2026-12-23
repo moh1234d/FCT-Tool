@@ -369,7 +369,7 @@ th{background:var(--bg)}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.22';
+const VERSION = 'Vr.23';
 const PV = '21.1'; /* version of the contract-line parser: the administrator's page re-publishes the lines for restricted users when it changes */
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
@@ -407,7 +407,25 @@ const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString
 const cfg = () => { const c = Object.assign({}, DEF, S.cfg || {}); if (!Array.isArray(c.stages) || !c.stages.length) c.stages = DEF.stages; if (!Array.isArray(c.causes) || !c.causes.length) c.causes = DEF.causes; return c; };
 /* Contract filter (Settings): stages and cost types that are left out of the tool. Stored as the unticked values. */
 const contractEx = c => { const a = new Set(c.cxStage || []), b = new Set(c.cxCost || []), d = new Set(c.cxStat || []); return l => !!((a.size && a.has(l.st || '')) || (b.size && b.has(l.ct || '')) || (d.size && d.has(l.cs || ''))); };
-const rawLines = () => S.rows.concat(expandNew()).filter(r => projOk(r.p));
+const rawLines = () => editedRows().concat(expandNew()).filter(r => projOk(r.p));
+/* Vr.23: edits to lines that come from the contracts file are kept in the tool, apart from the file. Only the fields that were changed override the file.
+   A line is recognised by contract, project, contractor and scope as written in the file (plus its order among identical ones). */
+const ED_NUM = ['val','avo','pvo','bc','cert','paid'];
+const ED_FIELDS = [['v','Contractor / vendor'],['nm','Contract name / scope'],['f','Company'],['st','Stage'],['ct','Cost type'],['cs','Contract status'],['val','Contract value, this project (SAR)'],['avo','Approved VOs already in the file (SAR)'],['pvo','Potential VOs (SAR)'],['bc','Backcharges (SAR)'],['cert','Certified to date (SAR)'],['paid','Paid to date (SAR)'],['cd','Contract date'],['ntp','Notice to proceed'],['rc','Revised completion']];
+const edSame = (k,a,b) => ED_NUM.includes(k) ? Math.abs(num(a)-num(b)) < 0.005 : String(a ?? '').trim() === String(b ?? '').trim();
+function editedRows(){
+  const by = {}; Object.entries(S.cnew||{}).forEach(([id,o]) => { if (o && o.ovr && o.okey && (!by[o.okey] || String(o.upd) > String(by[o.okey].o.upd))) by[o.okey] = {id,o}; });
+  const seen = {};
+  return S.rows.map(r => {
+    const base = [r.c2||r.c1||'', r.pid||r.p||'', r.v||'', r.nm||''].join('¦'), k = base+'¦'+(seen[base] = (seen[base]||0)+1), e = by[k];
+    const x = Object.assign({}, r, {_ok:k, _r0:r}); if (!e) return x;
+    const set = e.o.set || {}, keys = Object.keys(set); if (!keys.length) { x._ovr = e.id; return x; }
+    keys.forEach(f => x[f] = set[f]);
+    if ('val' in set || 'avo' in set) x.rv = num(r.rv) + (num(x.val)-num(r.val)) + (num(x.avo)-num(r.avo));
+    if ('rc' in set && !/^(closed|terminated)$/i.test(r.exp||'')) x.exp = x.stat = expLabel({rc:x.rc}, today());
+    x._ovr = e.id; x._set = keys; return x;
+  });
+}
 function toast(t){ const e=$('#toast'); e.textContent=t; e.style.display='block'; clearTimeout(toast.h); toast.h=setTimeout(()=>e.style.display='none',3200); }
 function ask(q, yes='Confirm'){ return new Promise(r=>{ $('#mq').textContent=q; $('#myes').textContent=yes; $('#mdl').classList.add('on');
   const done=v=>{$('#mdl').classList.remove('on');$('#myes').onclick=$('#mno').onclick=null;r(v)}; $('#myes').onclick=()=>done(true); $('#mno').onclick=()=>done(false); }); }
@@ -908,37 +926,79 @@ function vContracts(m){
   <div class="tools"><input type="search" id="cq" placeholder="Search contract, project, contractor…" value="${esc(CS.q)}" aria-label="Search contracts">
     <label class="chip" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="cx" ${CS.x?'checked':''} style="min-height:auto"> Show lines left out of totals</label>
     <button class="btn" id="cexp" type="button">Export to Excel</button></div>
-  <div class="tbl"><table class="stack"><thead><tr>${cols.map(([k,h])=>`<th data-k="${k}" class="${['revised','certified','cp','paidV','remain'].includes(k)?'num':''}">${h}${CS.k===k?(CS.d>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>
-  ${ls.slice(0,CS.n).map(l=>`<tr data-lk="${esc(l.lk)}" class="${l.inc?'':'x'}"><td><b>${esc(l.no||'–')}</b></td><td>${esc(l.p)}<div class="sm mut">${esc(l.pid&&l.pid!==l.p?l.pid:'')}</div></td><td>${esc(l.v||'')}</td><td>${esc(l.ct||'')}</td>
+  ${S.rows.length && lostEdits().length ? `<p class="note">Saved edits no longer match a line in the contracts file, so they are not applied: ${esc(lostEdits().map(o=>o.ocnt+' ('+o.p+')').join(', '))}. The contractor or scope name was probably changed in the file.</p>` : ''}
+  <div class="tbl"><table class="stack"><thead><tr>${cols.map(([k,h])=>`<th data-k="${k}" class="${['revised','certified','cp','paidV','remain'].includes(k)?'num':''}">${h}${CS.k===k?(CS.d>0?' ▲':' ▼'):''}</th>`).join('')}${S.canWrite && can('contract')?'<th></th>':''}</tr></thead><tbody>
+  ${ls.slice(0,CS.n).map((l,i)=>`<tr data-lk="${esc(l.lk)}" class="${l.inc?'':'x'}"><td><b>${esc(l.no||'–')}</b></td><td>${esc(l.p)}<div class="sm mut">${esc(l.pid&&l.pid!==l.p?l.pid:'')}</div></td><td>${esc(l.v||'')}</td><td>${esc(l.ct||'')}</td>
     <td class="num">${fM(l.revised)}</td><td class="num">${fM(l.certified)}</td><td class="num">${fP(l.cp)}</td><td class="num">${fM(l.paidV)}</td><td class="num">${fM(l.remain)}</td><td>${esc(l.exp||'')}</td>
-    <td>${l.w.length?`<span class="tag ${l.inc?'warn':''}" data-tip="${esc(l.w.join('\n'))}">${l.inc?'Check':'Left out'}</span>`:''}</td></tr>`).join('')}
+    <td>${l.w.length?`<span class="tag ${l.inc?'warn':''}" data-tip="${esc(l.w.join('\n'))}">${l.inc?'Check':'Left out'}</span>`:''}${l._set?' <span class="tag cert">Edited</span>':''}</td>${S.canWrite && can('contract')?`<td><button type="button" class="btn sm" data-ce="${i}" aria-label="Edit ${esc(l.no)}">Edit</button></td>`:''}</tr>`).join('')}
   </tbody></table></div>
   ${ls.length>CS.n?`<p><button class="btn" id="cmore">Show ${Math.min(100,ls.length-CS.n)} more (${ls.length-CS.n} hidden)</button></p>`:''}`;
   const q = m.querySelector('#cq'); q.oninput = () => { CS.q=q.value; CS.n=60; clearTimeout(q.t); q.t=setTimeout(()=>{ pref('cs',CS); schedule(); setTimeout(()=>{const e=$('#cq'); if(e){e.focus(); e.setSelectionRange(e.value.length,e.value.length);}},30); },250); };
   m.querySelector('#cx').onchange = e => { CS.x = e.target.checked; pref('cs',CS); schedule(); };
   m.querySelectorAll('th[data-k]').forEach(th => th.onclick = () => { const k=th.dataset.k; if(k==='w') return; CS.d = CS.k===k ? -CS.d : -1; CS.k=k; pref('cs',CS); schedule(); });
-  m.querySelectorAll('tr[data-lk]').forEach(tr => tr.onclick = () => openLine(tr.dataset.lk));
+  m.querySelectorAll('tr[data-lk]').forEach((tr,i) => tr.onclick = () => openLine(ls[i]));
+  m.querySelectorAll('[data-ce]').forEach(b => b.onclick = e => { e.stopPropagation(); editContract(ls[+b.dataset.ce]); });
   const mo = m.querySelector('#cmore'); if (mo) mo.onclick = () => { CS.n += 100; schedule(); };
   const cx = m.querySelector('#cexp'); cx.hidden = !can('xl'); cx.onclick = () => exportXlsx(ls);
 }
 function openLine(lk){
-  const l = D.lines.find(x => x.lk===lk); if (!l) return;
+  const l = typeof lk==='object' ? lk : D.lines.find(x => x.lk===lk); if (!l) return;
   const dl = (pairs) => '<dl class="dl">'+pairs.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')+'</dl>';
   drawer(`<div class="sm" style="color:#b7cfcc">${esc(l.p)}${l.pid&&l.pid!==l.p?' · '+esc(l.pid):''}</div><h2 style="color:#fff">${esc(l.no||'No contract number')}</h2><div class="sm" style="color:#cfe2df">${esc(l.v||'')}</div>`,
   `<p>${esc(l.nm||'')}</p>
   ${l.w.length?`<div class="box">${l.w.map(w=>`<div>${sevIco(l.inc?'warn':'info')} ${esc(w)}</div>`).join('')}</div>`:''}
+  ${l._set?edBox(l):''}
   <h3>Money</h3>${dl([['Contract value','SAR '+fF(l.val)],['Approved VOs','SAR '+fF(num(l.avo)+l.voAppr)],['Share of the contract',fP(num(l.cshare)*100)],['Revised value (share)','SAR '+fF(l.revised)],['Certified','SAR '+fF(l.certified)+(l.capped?' (capped)':'')],['Certified as received','SAR '+fF(l.certRaw)],['Paid','SAR '+fF(l.paidV)],['Still to certify','SAR '+fF(l.remain)],['Potential VOs','SAR '+fF(l.pot)],['Backcharges','SAR '+fF(l.bc)],['Estimate at completion','SAR '+fF(l.eac)],['VO growth',fP(l.voGrowth)],['Certified %',fP(pc(l.certified,l.revised))]].concat(l.eacIn!=null && Math.abs(l.eacIn-l.eac)>1 ? [['Estimate in the database','SAR '+fF(l.eacIn)],['Difference to the database','SAR '+fF(l.eac-l.eacIn)]] : []).concat(num(l.cshare)<0.9999 && l.no ? (() => { const cl = D.lines.filter(x => x.no===l.no); return [['Contract total certified ('+cl.length+' project'+(cl.length===1?'':'s')+' shown)','SAR '+fF(cl.reduce((a,x)=>a+x.certified,0))],['Contract total revised','SAR '+fF(cl.reduce((a,x)=>a+x.revised,0))]]; })() : []))}
-  <h3>Contract</h3>${dl([['Company',l.f||'–'],['Project code',l.pc||'–'],['Stage',l.st||'–'],['Cost type',l.ct||'–'],['Contract date',fD(l.cd)],['NTP',fD(l.ntp)],['Duration',l.dur||'–'],['Revised completion',fD(l.rc)],['Status',l.exp||l.stat||'–'],['Last invoice',fD(l.lid)],['CNT #',l.c1||'–'],['Finance key',l.fk||'–'],['Source',l.added?'Added in tool':'Imported']].concat(l.pg?[['Program',l.pg]]:[]).concat(l.cs?[['Contract status',l.cs]]:[]).concat(l.cg?[['Cost category',l.cg]]:[]).concat(l.rec?[['Finance reconciliation',l.rec + (l.recd ? ' · ' + fD(l.recd) : '')]]:[]).concat(l.terms?[['Advance',fP(num(l.terms.adv))+' · '+(l.terms.advMethod||'')],['Retention',fP(num(l.terms.ret))+' (cap '+fP(num(l.terms.retCap))+')'],['Payment term',(l.terms.payTerm??'–')+' days'],['IPC review period',(num(l.terms.reviewDays)>0?l.terms.reviewDays:(D.c.reviewDays??45))+' days'],['Delay damages cap',fP(num(l.terms.ld))],['Vendor type',l.vt||'–'],['Reference',l.ref||'–']]:[]))}${l.doc?`<p><a href="${esc(l.doc)}" target="_blank" rel="noopener">Open contract documents</a></p>`:''}
+  <h3>Contract</h3>${dl([['Company',l.f||'–'],['Project code',l.pc||'–'],['Stage',l.st||'–'],['Cost type',l.ct||'–'],['Contract date',fD(l.cd)],['NTP',fD(l.ntp)],['Duration',l.dur||'–'],['Revised completion',fD(l.rc)],['Status',l.exp||l.stat||'–'],['Last invoice',fD(l.lid)],['CNT #',l.c1||'–'],['Finance key',l.fk||'–'],['Source',l.added?'Added in tool':l._set?'Contracts file, edited in tool':'Imported']].concat(l.pg?[['Program',l.pg]]:[]).concat(l.cs?[['Contract status',l.cs]]:[]).concat(l.cg?[['Cost category',l.cg]]:[]).concat(l.rec?[['Finance reconciliation',l.rec + (l.recd ? ' · ' + fD(l.recd) : '')]]:[]).concat(l.terms?[['Advance',fP(num(l.terms.adv))+' · '+(l.terms.advMethod||'')],['Retention',fP(num(l.terms.ret))+' (cap '+fP(num(l.terms.retCap))+')'],['Payment term',(l.terms.payTerm??'–')+' days'],['IPC review period',(num(l.terms.reviewDays)>0?l.terms.reviewDays:(D.c.reviewDays??45))+' days'],['Delay damages cap',fP(num(l.terms.ld))],['Vendor type',l.vt||'–'],['Reference',l.ref||'–']]:[]))}${l.doc?`<p><a href="${esc(l.doc)}" target="_blank" rel="noopener">Open contract documents</a></p>`:''}
   <h3>Payments (${D.ipcs.filter(i=>i.lk===l.lk||(i.split&&i.lk===l.no+'|*')).length})</h3>${(()=>{const li=D.ipcs.filter(i=>i.lk===l.lk||(i.split&&i.lk===l.no+'|*')); return li.length?`<div class="scroll"><table><thead><tr><th>Payment</th><th>Department</th><th class="num">Net with VAT</th><th>Status</th></tr></thead><tbody>${li.map(i=>`<tr data-ipc="${esc(i.id)}"><td>${esc(i.no)} ${esc(i.rev||'')}${i.split?' <span class="sm mut">(shared)</span>':''}</td><td>${esc(i.done||i.paidOn?'–':i.stg.n)}</td><td class="num">${fF(i.split ? i.val*(i.shares.filter(z=>z.lk===l.lk).reduce((b,z)=>b+z.pct,0))/100 : i.val)}${i.split?'<div class="sm mut">share of '+fF(i.val)+'</div>':''}</td><td>${stTag(i)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mut">None logged in the tool.</p>';})()}
   <h3 style="margin-top:14px">Variation orders (${l.voList.length})</h3>${l.voList.length?`<div class="scroll"><table><thead><tr><th>VO</th><th>Status</th><th class="num">Value</th></tr></thead><tbody>${l.voList.map(v=>`<tr data-vo="${esc(v.id)}"><td>${esc(v.no)} ${esc(v.title||'')}</td><td>${esc(v.status)}</td><td class="num">${fF(v.approved||v.assessed||v.claimed)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mut">None logged in the tool.</p>'}
-  ${S.canWrite && l.no?`<div class="acts">${can('ipcAdd')?'<button class="btn pri" id="nipc" type="button">New payment for this contract</button>':''}${can('voAdd')?'<button class="btn" id="nvo" type="button">New VO</button>':''}${l.added&&can('contract')?'<button class="btn" id="edc" type="button">Edit contract</button>':''}</div>`:''}`);
+  ${S.canWrite && (l.no || can('contract'))?`<div class="acts">${l.no && can('ipcAdd')?'<button class="btn pri" id="nipc" type="button">New payment for this contract</button>':''}${l.no && can('voAdd')?'<button class="btn" id="nvo" type="button">New VO</button>':''}${can('contract')?'<button class="btn" id="edc" type="button">Edit contract</button>':''}</div>`:''}`);
   const b = $('#dbody');
   b.querySelectorAll('tr[data-ipc]').forEach(r => r.onclick = () => openIpc(r.dataset.ipc));
   b.querySelectorAll('tr[data-vo]').forEach(r => r.onclick = () => voForm(Object.assign({}, S.vos[r.dataset.vo], {id:r.dataset.vo})));
   const ni = b.querySelector('#nipc'); if (ni) ni.onclick = () => ipcForm({lk:l.lk});
   const nv = b.querySelector('#nvo'); if (nv) nv.onclick = () => voForm({lk:l.lk});
-  const ec = b.querySelector('#edc'); if (ec) ec.onclick = () => contractForm(Object.assign({}, S.cnew[l.added], {id:l.added}));
+  const ec = b.querySelector('#edc'); if (ec) ec.onclick = () => editContract(l);
 }
+const editContract = l => l.added ? contractForm(Object.assign({}, S.cnew[l.added], {id:l.added})) : lineForm(l);
+const edShow = (k,v) => v==null || v==='' ? '–' : ED_NUM.includes(k) ? 'SAR '+fF(num(v)) : ['cd','ntp','rc'].includes(k) ? fD(v) : String(v);
+function edBox(l){
+  const o = S.cnew[l._ovr] || {}, lab = Object.fromEntries(ED_FIELDS);
+  return `<div class="box"><h3>Edited in the tool</h3>${l._set.map(k => `<div class="sm"><b>${esc(lab[k]||k)}</b>: ${esc(edShow(k, l._r0[k]))} in the file → ${esc(edShow(k, (o.set||{})[k]))}${o.was && !edSame(k, o.was[k], l._r0[k]) ? ' <span class="tag warn">file changed since your edit</span>' : ''}</div>`).join('')}${o.note?`<div class="sm mut">Reason: ${esc(o.note)}</div>`:''}<div class="sm mut">${o.upd?'Saved '+esc(new Date(o.upd).toLocaleString('en-GB')):''}</div></div>`;
+}
+function lineForm(l){
+  const r0 = l._r0, o = S.cnew[l._ovr] || {}, c = D.c;
+  const cur = Object.assign({}, r0, o.set || {});
+  const fields = ED_FIELDS.filter(([k]) => k!=='paid' || c.paidBasis!=='certified');
+  const input = ([k,label]) => {
+    const v = cur[k] ?? '';
+    if (['f','st','ct','cs'].includes(k)) return `<label>${label}<select name="${k}"><option value="" ${v===''?'selected':''}>–</option>${selOpts(k==='cs' ? [...new Set(['Active','Potential','Closed', ...uniqOf('cs')])] : uniqOf(k), v)}</select></label>`;
+    const type = ED_NUM.includes(k) ? 'number" step="0.01' : ['cd','ntp','rc'].includes(k) ? 'date' : 'text';
+    return `<label${k==='nm'?' class="w"':''}>${label}<input name="${k}" type="${type}" value="${esc(v)}"></label>`;
+  };
+  drawer(`<h2 style="color:#fff">Edit ${esc(l.no||'contract')}</h2><div class="sm" style="color:#cfe2df">${esc(l.p||'')} · from the contracts file</div>`, `
+  <div><form class="f" id="lnf">${fields.map(input).join('')}
+    <label class="w">Reason for the change<input name="note" value="${esc(o.note||'')}" placeholder="e.g. Approved VO letter received, not yet in the file"></label>
+    <div class="w acts"><button class="btn pri" type="submit">Save changes</button><button class="btn" type="button" id="lncan">Cancel</button>${l._set?'<button class="btn dng" type="button" id="lnres">Restore the file values</button>':''}</div>
+  </form></div>
+  <p class="note">The contracts file on Drive is not changed. The tool shows your values in place of the file's for the fields you change; all other fields keep following the file. Contract number and project cannot be changed, because payments and VOs are linked to them. Certified shows the higher of this figure and the payments certified in the tool.</p>`, true);
+  const f = $('#lnf');
+  const save = async (set, note, msg) => {
+    const was = {}; Object.keys(set).forEach(k => was[k] = r0[k] ?? '');
+    const id = l._ovr || uid(), ob = {ovr:true, okey:l._ok, ocnt:l.no, p:r0.p||'', pid:r0.pid||r0.p||'', shared:false, set, was, note, upd:new Date().toISOString(), by:S.uid||null};
+    try{ await put('cnew', id, ob); if (S.mode!=='online') S.cnew[id] = ob; toast(msg); derive(); const n = D.lines.find(x => x._ok===l._ok); n ? openLine(n) : closeDr(); schedule(); if (!n) toast('Saved. The line is now left out of the tool by the stage / cost type / status filter in Settings.'); }catch(err){}
+  };
+  $('#lncan').onclick = () => openLine(l);
+  const rs = $('#lnres'); if (rs) rs.onclick = async () => { if (await ask('Remove your edits to '+l.no+' and show the file values again?','Restore')) save({}, '', 'File values restored'); };
+  f.onsubmit = e => { e.preventDefault(); const fd = Object.fromEntries(new FormData(f)), set = {};
+    if (!String(fd.v).trim()){ toast('Enter the contractor.'); f.v.focus(); return; }
+    fields.forEach(([k]) => { if (!edSame(k, fd[k], r0[k])) set[k] = ED_NUM.includes(k) ? num(fd[k]) : String(fd[k]).trim(); });
+    if (!Object.keys(set).length && !l._set){ toast('Nothing was changed.'); return; }
+    save(set, fd.note.trim(), 'Saved');
+  };
+}
+/* saved edits whose line is no longer in the file */
+function lostEdits(){ const k = new Set(editedRows().map(r => r._ok)); return Object.values(S.cnew||{}).filter(o => o && o.ovr && Object.keys(o.set||{}).length && projOk(o.p) && !k.has(o.okey)); }
 
 /* ------------------------------------------------------------ drawer */
 function drawer(head, body, wide){ hideTip(); $('#dr').classList.toggle('wide', !!wide); $('#dt').innerHTML = head; $('#dbody').innerHTML = body; $('#dr').classList.add('on'); $('#ov').classList.add('on'); $('#dr').setAttribute('aria-hidden','false'); $('#dr').scrollTop = 0; setTimeout(()=>$('#dx').focus(),50); }
@@ -976,12 +1036,13 @@ function vIpcs(m){
    </tbody></table></div><p class="note">Days from submission to return, as the tracker's “Time Elapsed”. Targets are set in Settings.</p></section>
   <div class="tools"><div class="chips">${[['open','Open'],['over','Overdue'],['appr','Approved, not paid'],['ret','Returned'],['paid','Paid / closed'],['all','All']].map(([k,l])=>`<button class="chip" data-s="${k}" aria-pressed="${IS.s===k}">${l}</button>`).join('')}</div>
    <input type="search" id="iq" placeholder="Search payment, contract, vendor, reference…" value="${esc(IS.q)}" aria-label="Search payments"></div>
-  ${ls.length?`<div class="tbl"><table class="stack"><thead><tr><th>Payment</th><th>Rev</th><th>Vendor</th><th>Asset / project</th><th>CNT</th><th class="num">Net with VAT</th><th>Received</th><th>Current department</th><th class="num">Days</th><th>Status</th><th>Review period</th></tr></thead><tbody>
-   ${ls.map(i=>`<tr data-ipc="${esc(i.id)}"><td><b>${esc(i.no)}</b><div class="sm mut">${esc(i.docType||'Payment')}</div></td><td style="white-space:nowrap">${esc(i.rev||'')}</td><td>${esc(i.vend)}<div class="sm mut">${esc(i.vendorType||'')}</div></td><td>${esc(i.proj)}</td><td>${esc(i.cno)}</td><td class="num">${fF(i.val)}</td><td>${fD(i.subOn)}</td><td>${esc(i.where)}${i.curStatus?`<div class="sm mut">${esc(i.curStatus)}</div>`:''}</td><td class="num">${i.done||i.paidOn?'–':i.days+(i.tgt?' / '+i.tgt:'')}</td><td>${stTag(i)}</td><td>${revTag(i)}</td></tr>`).join('')}
+  ${ls.length?`<div class="tbl"><table class="stack"><thead><tr><th>Payment</th><th>Rev</th><th>Vendor</th><th>Asset / project</th><th>CNT</th><th class="num">Net with VAT</th><th>Received</th><th>Current department</th><th class="num">Days</th><th>Status</th><th>Review period</th>${S.canWrite && can('ipcEdit')?'<th></th>':''}</tr></thead><tbody>
+   ${ls.map(i=>`<tr data-ipc="${esc(i.id)}"><td><b>${esc(i.no)}</b><div class="sm mut">${esc(i.docType||'Payment')}</div></td><td style="white-space:nowrap">${esc(i.rev||'')}</td><td>${esc(i.vend)}<div class="sm mut">${esc(i.vendorType||'')}</div></td><td>${esc(i.proj)}</td><td>${esc(i.cno)}</td><td class="num">${fF(i.val)}</td><td>${fD(i.subOn)}</td><td>${esc(i.where)}${i.curStatus?`<div class="sm mut">${esc(i.curStatus)}</div>`:''}</td><td class="num">${i.done||i.paidOn?'–':i.days+(i.tgt?' / '+i.tgt:'')}</td><td>${stTag(i)}</td><td>${revTag(i)}</td>${S.canWrite && can('ipcEdit')?`<td><button type="button" class="btn sm" data-ie="${esc(i.id)}" aria-label="Edit ${esc(i.no)}">Edit</button></td>`:''}</tr>`).join('')}
    </tbody></table></div>`:`<div class="empty"><p class="mut">No payments in this list.${S.canWrite&&!all.length?' Import your payments tracker or log a new payment.':''}</p></div>`}`;
   m.querySelectorAll('.chip[data-s]').forEach(b => b.onclick = () => { IS.s=b.dataset.s; pref('is',IS); schedule(); });
   const q = m.querySelector('#iq'); q.oninput = () => { IS.q=q.value; clearTimeout(q.t); q.t=setTimeout(()=>{ pref('is',IS); schedule(); setTimeout(()=>{const e=$('#iq'); if(e){e.focus(); e.setSelectionRange(e.value.length,e.value.length);}},30); },250); };
   m.querySelectorAll('tr[data-ipc],.bcard[data-ipc]').forEach(r => r.onclick = () => openIpc(r.dataset.ipc));
+  m.querySelectorAll('[data-ie]').forEach(b => b.onclick = e => { e.stopPropagation(); const id = b.dataset.ie; ipcForm(Object.assign({}, S.ipcs[id], {id})); });
   const n = m.querySelector('#nipc'); if (n) n.onclick = () => ipcForm({});
   const it = m.querySelector('#impT'); if (it) it.onchange = async () => { const f = it.files[0]; it.value=''; if (f) await importTracker(f); };
   const ex = m.querySelector('#expT'); if (ex) ex.onclick = () => exportTracker();
@@ -1089,7 +1150,7 @@ async function stepIpc(id, kind, fd){
   const o = JSON.parse(JSON.stringify(base)); delete o.id; const h = o.hist = o.hist || []; const date = fd.d || today();
   const cur = num(o.stage), last = h[h.length-1];
   if (kind!=='return' && last && last.pend && !o.returned){ last.in = date; delete last.pend; delete last.since; last.by = S.uid; if (fd.note) last.note = fd.note;
-    o.upd = new Date().toISOString(); try{ await put('ipcs', id, o); S.ipcs[id] = Object.assign({}, o, {id}); toast('Submitted to '+st[cur].n); openIpc(id); }catch(e){} return; }
+    o.upd = new Date().toISOString(); try{ await put('ipcs', id, o); if (S.mode!=='online') S.ipcs[id] = Object.assign({}, o, {id}); toast('Submitted to '+st[cur].n); openIpc(id); }catch(e){} return; }
   if (last && last.pend){ h.pop(); }
   else if (last && !last.out){ last.out = date; last.by = S.uid; if (fd.note) last.note = fd.note; if (kind==='return') last.act='returned'; }
   const start = Math.min(num(D.c.startStage), st.length-1);
@@ -1104,7 +1165,7 @@ async function stepIpc(id, kind, fd){
     else { o.stage = cur+1; h.push(st[o.stage].sub ? {s:o.stage, pend:true, since:date} : {s:o.stage, in:date}); }
   }
   o.upd = new Date().toISOString();
-  try{ await put('ipcs', id, o); S.ipcs[id] = Object.assign({}, o, {id}); toast(kind==='return'?'Returned for correction':o.done?(o.paidOn?'Payment recorded':'Closed'):(st[o.stage].sub?'Returned; next: submit to ':'Now with ')+st[o.stage].n); openIpc(id); }catch(e){}
+  try{ await put('ipcs', id, o); if (S.mode!=='online') S.ipcs[id] = Object.assign({}, o, {id}); toast(kind==='return'?'Returned for correction':o.done?(o.paidOn?'Payment recorded':'Closed'):(st[o.stage].sub?'Returned; next: submit to ':'Now with ')+st[o.stage].n); openIpc(id); }catch(e){}
 }
 
 /* ---- import / export in the KEC tracker layout */
@@ -1157,7 +1218,7 @@ async function importTracker(file){
     }
     if (!out.length){ toast('No payment rows found.'); return; }
     if (!(await ask(`Import ${out.length} payments from “${ws}”: ${nNew} new, ${nUpd} updating payments already in the tool${nUnl?`, ${nUnl} with a CNT not found in the contracts database`:''}?`, 'Import'))) return;
-    let k=0; for (const [id,o] of out){ k++; if (k%5===0) toast(`Saving ${k} of ${out.length}…`); await put('ipcs', id, o); S.ipcs[id] = Object.assign({}, o, {id}); }
+    let k=0; for (const [id,o] of out){ k++; if (k%5===0) toast(`Saving ${k} of ${out.length}…`); await put('ipcs', id, o); if (S.mode!=='online') S.ipcs[id] = Object.assign({}, o, {id}); }
     toast(out.length+' payments imported'); schedule();
   }catch(e){ handleWriteErr(e); }
 }
@@ -1222,8 +1283,8 @@ function vVos(m){
    <p class="note">Approved value for approved VOs; assessed (or claimed) value for the rest. Rejected and withdrawn excluded.</p></section></div>
   <div class="tools"><div class="chips"><button class="chip" data-s="" aria-pressed="${!VS.s}">All</button>${VO_ST.map(s=>`<button class="chip" data-s="${esc(s)}" aria-pressed="${VS.s===s}">${esc(s)}</button>`).join('')}</div>
    <input type="search" id="vq" placeholder="Search VO, title, contract…" value="${esc(VS.q)}" aria-label="Search variations"></div>
-  ${ls.length?`<div class="tbl"><table class="stack"><thead><tr><th>VO</th><th>Contract</th><th>Project</th><th>Title</th><th>Cause</th><th>Status</th><th class="num">Claimed</th><th class="num">Assessed</th><th class="num">Approved</th><th class="num">Days</th></tr></thead><tbody>
-   ${ls.map(v=>{const l=D.byLk[v.lk];return `<tr data-vo="${esc(v.id)}"><td><b>${esc(v.no)}</b></td><td>${esc(l?l.no:v.lk)}</td><td>${esc(l?l.p:'')}</td><td>${esc(v.title||'')}</td><td>${esc(v.cause||'')}</td><td><span class="tag ${v.status==='Approved'?'paid':VO_PEND.has(v.status)?'cert':''}">${esc(v.status)}</span></td><td class="num">${fF(v.claimed)}</td><td class="num">${fF(v.assessed)}</td><td class="num">${fF(v.approved)}</td><td class="num">${esc(v.days||'')}</td></tr>`}).join('')}
+  ${ls.length?`<div class="tbl"><table class="stack"><thead><tr><th>VO</th><th>Contract</th><th>Project</th><th>Title</th><th>Cause</th><th>Status</th><th class="num">Claimed</th><th class="num">Assessed</th><th class="num">Approved</th><th class="num">Days</th>${S.canWrite && can('voEdit')?'<th></th>':''}</tr></thead><tbody>
+   ${ls.map(v=>{const l=D.byLk[v.lk];return `<tr data-vo="${esc(v.id)}"><td><b>${esc(v.no)}</b></td><td>${esc(l?l.no:v.lk)}</td><td>${esc(l?l.p:'')}</td><td>${esc(v.title||'')}</td><td>${esc(v.cause||'')}</td><td><span class="tag ${v.status==='Approved'?'paid':VO_PEND.has(v.status)?'cert':''}">${esc(v.status)}</span></td><td class="num">${fF(v.claimed)}</td><td class="num">${fF(v.assessed)}</td><td class="num">${fF(v.approved)}</td><td class="num">${esc(v.days||'')}</td>${S.canWrite && can('voEdit')?`<td><button type="button" class="btn sm" aria-label="Edit ${esc(v.no)}">Edit</button></td>`:''}</tr>`}).join('')}
   </tbody></table></div>`:'<div class="empty"><p class="mut">No variation orders in this list.</p></div>'}`;
   m.querySelectorAll('.chip[data-s]').forEach(b => b.onclick = () => { VS.s=b.dataset.s; pref('vs',VS); schedule(); });
   const q = m.querySelector('#vq'); q.oninput = () => { VS.q=q.value; clearTimeout(q.t); q.t=setTimeout(()=>{ pref('vs',VS); schedule(); setTimeout(()=>{const e=$('#vq'); if(e){e.focus(); e.setSelectionRange(e.value.length,e.value.length);}},30); },250); };
@@ -1356,7 +1417,7 @@ function contractForm(o){
       ob.parts = ps; ob.p = ''; ob.pid = ''; ob.pc = ''; }
     else { if (!fd.p.trim()){ toast('Pick the project.'); f.p.focus(); return; } ob.p = fd.p.trim(); ob.pid = fd.pid.trim() || ob.p; ob.pc = fd.pc.trim(); ob.parts = null; }
     const id = o.id || uid();
-    try{ await put('cnew', id, ob); S.cnew[id] = ob; toast((isNew ? ob.cnt+' added to the register' : 'Saved') + (contractEx(cfg())(ob) ? '. It is left out of the tool by the stage / cost type / status filter in Settings.' : '')); derive(); const l = D.lines.find(x => x.added===id); l ? openLine(l.lk) : closeDr(); schedule(); }catch(err){} };
+    try{ await put('cnew', id, ob); if (S.mode!=='online') S.cnew[id] = ob; toast((isNew ? ob.cnt+' added to the register' : 'Saved') + (contractEx(cfg())(ob) ? '. It is left out of the tool by the stage / cost type / status filter in Settings.' : '')); derive(); const l = D.lines.find(x => x.added===id); l ? openLine(l.lk) : closeDr(); schedule(); }catch(err){} };
 }
 
 /* ---- New / edit payment (IPC) */
@@ -1395,6 +1456,7 @@ function ipcForm(i){
     ${!isNew && i.paidOn?`<label>Paid amount (SAR)<input name="paidAmt" type="number" step="0.01" value="${esc(i.paidAmt??'')}"></label><label>Paid on<input name="paidOn" type="date" value="${esc(i.paidOn||'')}"></label>`:''}
     ${!isNew && /\|\*$/.test(i.lk||'') ? splitEditor(i) : ''}
     <label class="w">Current status note<input name="curStatus" value="${esc(i.curStatus||'')}" placeholder="As in the tracker's “Current Status” column"></label>
+    ${!isNew && can('imp') && (i.hist||[]).length ? stepFix(i) : ''}
     ${fsec('5 · Documents')}
     <label class="w">Document link (Aconex, Google Drive…)<input name="docLink" type="url" value="${esc(i.docLink||'')}" placeholder="https://"></label>
     <label class="w">Notes<textarea name="notes">${esc(i.notes||'')}</textarea></label>
@@ -1458,8 +1520,31 @@ function ipcForm(i){
     if (!/\|\*$/.test(lk)) delete o.alloc; ['paidOn','apprOn'].forEach(k => { if (k in fd) o[k] = fd[k] || null; });
     const l = D.byLk[lk] || D.lines.find(q => q.no===lk.slice(0,-2)); if (l){ o.cnt = l.no; o.vendor = l.v || o.vendor; o.pid = lk.endsWith('|*') ? '' : l.pid; }
     delete o.id;
+    if (!isNew && !applyStepFix(o, i, f)) return;
     if (isNew){ const k = num(fd.startAt); o.stage=k; o.hist=[{s:k,in:fd.subOn,by:S.uid}]; o.created=new Date().toISOString(); }
-    const id = i.id || uid(); try{ await put('ipcs', id, o); toast(isNew?'Payment logged':'Saved'); S.ipcs[id] = Object.assign({}, o, {id}); derive(); openIpc(id); }catch(err){} };
+    const id = i.id || uid(); try{ await put('ipcs', id, o); toast(isNew?'Payment logged':'Saved'); if (S.mode!=='online') S.ipcs[id] = Object.assign({}, o, {id}); derive(); openIpc(id); }catch(err){} };
+}
+
+function stepFix(i){
+  const st = D.c.stages, open = !i.done && !i.paidOn;
+  return `<details class="w box" style="margin:0"><summary><b>Correct the recorded approval steps and dates</b></summary>
+    <p class="note">For wrong entries only. Normal progress is recorded with the action buttons on the payment.</p>
+    ${open?`<label>Current step<select name="fixStage">${st.map((x,k)=>`<option value="${k}" ${k===num(i.stage)?'selected':''}>${k+1}. ${esc(x.n)}</option>`).join('')}</select></label>`:''}
+    ${i.certOn?`<label>Certified on<input name="fixCert" type="date" value="${esc(i.certOn)}"></label>`:''}
+    <div class="scroll"><table><thead><tr><th>Step</th><th>In</th><th>Out</th></tr></thead><tbody>${i.hist.map((h,n)=>`<tr><td>${esc((st[h.s]||{}).n||'Step '+(num(h.s)+1))}</td><td><input type="date" data-hin="${n}" value="${esc(h.in||'')}" aria-label="In date, step ${n+1}"></td><td>${h.out?`<input type="date" data-hout="${n}" value="${esc(h.out)}" aria-label="Out date, step ${n+1}">`:'<span class="mut">open</span>'}</td></tr>`).join('')}</tbody></table></div></details>`;
+}
+function applyStepFix(o, i, f){
+  if (!f.querySelector('[data-hin]')) return true;
+  const hist = (o.hist||[]).map(h => Object.assign({}, h)); let changed = false;
+  f.querySelectorAll('[data-hin]').forEach(e => { const h = hist[+e.dataset.hin]; if (h && e.value !== (h.in||'')){ h.in = e.value || null; changed = true; } });
+  f.querySelectorAll('[data-hout]').forEach(e => { const h = hist[+e.dataset.hout]; if (h && e.value && e.value !== h.out){ h.out = e.value; changed = true; } });
+  if (hist.some(h => h.in && h.out && h.out < h.in)){ toast('A step cannot leave before it arrives. Check the step dates.'); return false; }
+  const fs = f.elements.fixStage;
+  if (fs && num(fs.value) !== num(i.stage)){ const k = num(fs.value), last = hist[hist.length-1]; o.stage = k;
+    if (last && !last.out) last.s = k; else hist.push({s:k, in:o.subOn, by:S.uid}); changed = true; }
+  const fc = f.elements.fixCert; if (fc && fc.value && fc.value !== i.certOn) o.certOn = fc.value;
+  if (changed) o.hist = hist;
+  return true;
 }
 
 /* ---- New / edit variation order */
@@ -1725,7 +1810,7 @@ function vSetup(m){
   ${ro?'':'<div class="acts"><button class="btn pri" id="ssave" type="button">Save settings</button><button class="btn" id="sdef" type="button">Restore defaults</button></div>'}
   </div><div>
   <section class="card"><h2>Contracts data</h2>
-    <dl class="dl">${[['Source',S.meta&&S.meta.source||'–'],['Snapshot',fD(S.meta&&S.meta.snapshot)],['Imported',S.meta&&S.meta.at?new Date(S.meta.at).toLocaleString('en-GB'):'–'],['Contract lines (imported)',String(S.rows.length)],['Contracts added in tool',String(Object.keys(S.cnew||{}).length)],['IPCs logged',String(Object.keys(S.ipcs).length)+' ('+Object.entries(S.ipcs).filter(([k,o])=>isSample(k,o)).length+' sample)'],['VOs logged',String(Object.keys(S.vos).length)],['Storage',S.mode==='online'?'Online database (Google Sheets)':S.mode==='shared'?'Shared database':'This browser']].map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+    <dl class="dl">${[['Source',S.meta&&S.meta.source||'–'],['Snapshot',fD(S.meta&&S.meta.snapshot)],['Imported',S.meta&&S.meta.at?new Date(S.meta.at).toLocaleString('en-GB'):'–'],['Contract lines (imported)',String(S.rows.length)],['Contracts added in tool',String(Object.values(S.cnew||{}).filter(o=>o.cnt).length)],['Imported lines edited in tool',String(Object.values(S.cnew||{}).filter(o=>o.ovr && Object.keys(o.set||{}).length).length)],['IPCs logged',String(Object.keys(S.ipcs).length)+' ('+Object.entries(S.ipcs).filter(([k,o])=>isSample(k,o)).length+' sample)'],['VOs logged',String(Object.keys(S.vos).length)],['Storage',S.mode==='online'?'Online database (Google Sheets)':S.mode==='shared'?'Shared database':'This browser']].map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
     ${S.canWrite?`<p><label class="btn pri" style="display:inline-flex;align-items:center">Import contracts from Excel<input type="file" accept=".xlsx,.xlsm,.xls" data-imp hidden></label></p>
     <p class="acts"><button class="btn" type="button" data-sample>Load sample data</button><button class="btn" type="button" id="clrs">Remove sample payments and VOs</button></p>
     <p class="note">Sample data: the ${(sampleData()||{rows:[]}).rows.length} contract lines from FCT_Database Vr.03, the payments from the KEC tracker (03 Dec 2026), plus test payments at every workflow step and test VOs (their notes say “Sample”). Dates move forward so the delays stay realistic.</p>
@@ -1981,7 +2066,7 @@ function usersBox(sec){
   }
   function userForm(u){
     const isNew = !u; u = u || {user: '', name: '', level: 'custom', projects: '*', pages: '*', steps: '*', rights: {xl: true}, until: '', note: '', active: true};
-    const allRows = S.rows.concat(expandNew()), byCo = {};
+    const allRows = editedRows().concat(expandNew()), byCo = {};
     allRows.forEach(r => { if (!r.p) return; const co = r.f || 'Other'; (byCo[co] = byCo[co] || new Set()).add(r.p); });
     const cos = Object.keys(byCo).sort(), allP = u.projects === '*', allG = u.pages === '*', allS = u.steps === '*', R = u.rights || {};
     const chk = (cls, v, on, lab) => `<label class="chk"><input type="checkbox" class="${cls}" value="${esc(v)}" ${on ? 'checked' : ''}> ${esc(lab)}</label>`;
@@ -2198,8 +2283,8 @@ async function loadSample(auto){
   try{
     await saveRows(d.rows, {source:'Built-in sample data', snapshot:d.base, at:new Date().toISOString(), rows:d.rows.length, sample:true});
     const now = new Date().toISOString(); let k = 0;
-    for (const o of ipcs){ k++; const id = 'sample-ipc-'+String(k).padStart(2,'0'); const x = Object.assign({}, o, {created:now, upd:now}); if (S.mode==='shared' && k%5===0) toast(`Saving payment ${k} of ${ipcs.length}…`); await put('ipcs', id, x); S.ipcs[id] = Object.assign({}, x, {id}); }
-    k = 0; for (const o of vos){ k++; const id = 'sample-vo-'+String(k).padStart(2,'0'); const x = Object.assign({}, o, {created:now, upd:now}); await put('vos', id, x); S.vos[id] = Object.assign({}, x, {id}); }
+    for (const o of ipcs){ k++; const id = 'sample-ipc-'+String(k).padStart(2,'0'); const x = Object.assign({}, o, {created:now, upd:now}); if (S.mode==='shared' && k%5===0) toast(`Saving payment ${k} of ${ipcs.length}…`); await put('ipcs', id, x); if (S.mode!=='online') S.ipcs[id] = Object.assign({}, x, {id}); }
+    k = 0; for (const o of vos){ k++; const id = 'sample-vo-'+String(k).padStart(2,'0'); const x = Object.assign({}, o, {created:now, upd:now}); await put('vos', id, x); if (S.mode!=='online') S.vos[id] = Object.assign({}, x, {id}); }
     if (!auto) toast('Sample data loaded'); schedule();
   }catch(e){ handleWriteErr(e); }
 }
