@@ -347,6 +347,29 @@ th{background:var(--bg)}
 @media(max-width:700px){.sum{grid-template-columns:1fr 1fr;gap:14px 10px}.mchart svg text{font-size:21px}.tabs3>div{padding:0 12px 10px}.brand b{font-size:14px}.bar{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bar select{width:100%}header .hr{margin-inline-start:auto}}
 @media(max-width:480px){.brand b{font-size:0;gap:0}.brand b svg{width:24px;height:24px}.brand b:after{content:'FCT';font-size:15px;margin-inline-start:8px}}
 @media print{:root,:root[data-theme]{color-scheme:light}body{background:#fff;padding:0}#shell{background:#fff;border:0;overflow:visible}.crumb{display:none}}
+/* Vr.25 contracts: summary cards, list and side panel */
+.cks{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.csm{display:flex;flex-direction:column;gap:3px;align-items:flex-start;text-align:start;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font:inherit;min-width:0}
+.csm .ckl{font-size:12.5px;font-weight:600;color:var(--mut)}.csm .ckv{font-size:clamp(17px,1.6vw,22px);font-weight:750;font-variant-numeric:tabular-nums;line-height:1.15}
+.csm.g{background:light-dark(#e6f5ec,#12301f)}.csm.a{background:light-dark(#fff3d6,#382c0c)}.csm.v{background:light-dark(#f1e8fb,#2b1d40)}.csm.n{background:light-dark(#fde8e6,#3b1c19);cursor:pointer}.csm.n.on{outline:2px solid var(--crit)}
+.csm.r{background:light-dark(#1d3f91,#2a4d9f);border-color:transparent;color:#fff}.csm.r .ckl{color:#ffffffd0}.csm.w{grid-column:span 2}
+.ctw{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,360px);gap:14px;align-items:start}
+.ctl{display:flex;flex-direction:column;gap:8px;min-width:0}
+.ctr{display:grid;grid-template-columns:minmax(0,1fr) 110px 150px 132px;gap:12px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px 14px;cursor:pointer}
+.ctr:hover{border-color:var(--mut)}.ctr.on{border:2px solid light-dark(#1d3f91,#7da2f5);padding:10px 13px}.ctr.x{opacity:.65}
+.ctr .who{min-width:0;display:flex;flex-direction:column}.ctr .who b,.ctr .who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctr .who span,.ctr .amt span{font-size:12.5px;color:var(--mut)}.ctr .who em{font-style:normal;color:light-dark(#5b3190,#c6a6f2)}
+.ctr .amt{display:flex;flex-direction:column;align-items:flex-end;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ctr .prg{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600}.ctr .trk{flex:1;height:6px;background:var(--track);border-radius:3px;overflow:hidden}.ctr .trk i{display:block;height:100%;background:light-dark(#1d3f91,#7da2f5)}
+.ctr .st{text-align:end}
+.ctp{position:sticky;top:10px;max-height:calc(100vh - 20px);overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.ctp h2{margin:0;font-size:18px}.ctp .nm{margin:2px 0;font-weight:600}.ctp .mut{margin:0}.ctp h3{font-size:12px;color:var(--mut);text-transform:uppercase;margin:14px 0 4px}
+.ctp .pr{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}.ctp .pr b{text-align:end}
+.ctp .pr.g{color:light-dark(#14683a,#7fd3a2)}.ctp .pr.a{color:light-dark(#855c00,#e8c46a)}.ctp .pr.v{color:light-dark(#5b3190,#c6a6f2)}.ctp .pr.tot{font-weight:700}
+.ctp .acts{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:1200px){.cks{grid-template-columns:repeat(4,minmax(0,1fr))}.ctr{grid-template-columns:minmax(0,1fr) 100px 110px 110px;gap:8px}}
+@media(max-width:999px){.ctw{grid-template-columns:minmax(0,1fr)}.ctp{display:none}.ctr.on{border:1px solid var(--line);padding:11px 14px}}
+@media(max-width:700px){.cks{grid-template-columns:1fr 1fr;gap:8px}.csm.w{grid-column:span 2}.ctr{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px}.ctr .prg{grid-column:1}.ctr .st{grid-column:2}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -363,6 +386,7 @@ th{background:var(--bg)}
 <div class="crumb"><span>Delivery finance › <b id="crumb">Dashboard</b></span><span class="src" id="src">Connecting to the database…</span></div>
 <div class="bar" id="fb">
   <label>Company<select id="fco"></select></label>
+  <label>Program<select id="fpg"></select></label>
   <label>Project<select id="fpr"></select></label>
   <label>Cost type<select id="fct"></select></label>
   <label>Stage<select id="fst"></select></label>
@@ -377,7 +401,7 @@ th{background:var(--bg)}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.24';
+const VERSION = 'Vr.25';
 const PV = '21.1'; /* version of the contract-line parser: the administrator's page re-publishes the lines for restricted users when it changes */
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
@@ -414,6 +438,19 @@ const mLab = m => { const [y,mo] = m.split('-'); return ['Jan','Feb','Mar','Apr'
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2));
 const cfg = () => { const c = Object.assign({}, DEF, S.cfg || {}); if (!Array.isArray(c.stages) || !c.stages.length) c.stages = DEF.stages; if (!Array.isArray(c.causes) || !c.causes.length) c.causes = DEF.causes; return c; };
 /* Contract filter (Settings): stages and cost types that are left out of the tool. Stored as the unticked values. */
+/* Vr.25: one spelling per program ("Al ALIYA" and "AlAliya" are the same), and a record without a program takes it from its project */
+let PG_SAMPLE = null, BC_SAMPLE = null;
+const pgKey = v => String(v||'').toLowerCase().replace(/[\s|._-]+/g,'');
+function setPrograms(all){
+  const spell = {}, byP = {};
+  all.forEach(l => { const k = pgKey(l.pg); if (!k) return; const x = spell[k] = spell[k] || {}; const t = String(l.pg).trim(); x[t] = (x[t]||0)+1; });
+  const name = {}; Object.entries(spell).forEach(([k,x]) => name[k] = Object.entries(x).sort((a,b)=>b[1]-a[1])[0][0]);
+  all.forEach(l => { const k = pgKey(l.pg); if (k){ l.pg = name[k]; if (l.p && !byP[l.p]) byP[l.p] = l.pg; } });
+  if (!PG_SAMPLE){ PG_SAMPLE = {}; BC_SAMPLE = {}; try{ (JSON.parse(document.getElementById('fct-sample').textContent).rows||[]).forEach(r => { if (r.pg) PG_SAMPLE[r.p] = r.pg; if (r.bc) BC_SAMPLE[[r.c2||r.c1, r.p, r.v].join('|')] = r.bc; }); }catch(e){} }
+  /* sample data stored by an earlier version has no back charges */
+  if (S.meta && S.meta.sample) all.forEach(l => { if (l.bc === undefined){ const x = BC_SAMPLE[[l.no, l.p, l.v].join('|')]; if (x) l.bc = x; } });
+  all.forEach(l => { if (!pgKey(l.pg)){ const g = byP[l.p] || PG_SAMPLE[l.p] || ''; l.pg = g ? (name[pgKey(g)] || g) : ''; } });
+}
 const contractEx = c => { const a = new Set(c.cxStage || []), b = new Set(c.cxCost || []), d = new Set(c.cxStat || []); return l => !!((a.size && a.has(l.st || '')) || (b.size && b.has(l.ct || '')) || (d.size && d.has(l.cs || ''))); };
 const rawLines = () => editedRows().concat(expandNew()).filter(r => projOk(r.p));
 /* Vr.23: edits to lines that come from the contracts file are kept in the tool, apart from the file. Only the fields that were changed override the file.
@@ -499,6 +536,7 @@ function netChain(list){
 function derive(){
   const c = cfg(), td = today();
   const all = rawLines().map(r => { const no = r.c2 || r.c1 || ''; return Object.assign({}, r, {no, lk:(no||'?')+'|'+(r.pid||r.p||'')}); });
+  setPrograms(all);
   /* Vr.21: each project's share of its contract is taken from the FULL contract, so hiding a project never moves its share to another project */
   { const g = {}; all.forEach(l => { if (l.no) (g[l.no] = g[l.no] || []).push(l); }); Object.values(g).forEach(a => { if (a.every(l => l.cshare != null)) return; const tr = a.reduce((t,l) => t + Math.max(0, num(l.rv)), 0); a.forEach(l => { if (l.cshare == null) l.cshare = tr > 0 ? Math.max(0, num(l.rv)) / tr : 1 / a.length; }); }); }
   /* Vr.21: identical rows are flagged for the owner's decision (Alerts): keep all, or count once */
@@ -583,23 +621,24 @@ function derive(){
 }
 
 /* ------------------------------------------------------------ filters */
-const F = Object.assign({co:'',pr:'',ct:'',st:''}, pref('f') || {});
-const pass = l => l && (!F.co || l.f===F.co) && (!F.pr || l.p===F.pr) && (!F.ct || (l.ct||'')===F.ct) && (!F.st || (l.st||'')===F.st);
+const F = Object.assign({co:'',pg:'',pr:'',ct:'',st:''}, pref('f') || {});
+const pass = l => l && (!F.co || l.f===F.co) && (!F.pg || l.pg===F.pg) && (!F.pr || l.p===F.pr) && (!F.ct || (l.ct||'')===F.ct) && (!F.st || (l.st||'')===F.st);
 const uniq = a => [...new Set(a.filter(Boolean))].sort((x,y)=>x.localeCompare(y));
 function fillSel(el, vals, cur, all){ el.innerHTML = '<option value="">'+all+'</option>' + vals.map(v=>'<option'+(v===cur?' selected':'')+'>'+esc(v)+'</option>').join(''); if(cur && !vals.includes(cur)){ el.value=''; } }
 function renderFilters(){
   const L = D.lines;
   fillSel($('#fco'), uniq(L.map(l=>l.f)), F.co, 'All companies');
-  fillSel($('#fpr'), uniq(L.filter(l=>!F.co||l.f===F.co).map(l=>l.p)), F.pr, 'All projects');
+  fillSel($('#fpg'), uniq(L.filter(l=>!F.co||l.f===F.co).map(l=>l.pg)), F.pg, 'All programs');
+  fillSel($('#fpr'), uniq(L.filter(l=>(!F.co||l.f===F.co)&&(!F.pg||l.pg===F.pg)).map(l=>l.p)), F.pr, 'All projects');
   fillSel($('#fct'), uniq(L.map(l=>l.ct)), F.ct, 'All cost types');
   fillSel($('#fst'), uniq(L.map(l=>l.st)), F.st, 'All stages');
   $('#fb').hidden = view()==='setup';
   { const h = D.hid, c = D.c, ch = $('#fcx'); if (h && h.on){ ch.hidden = false; ch.textContent = 'Contract filter on · ' + h.lines + ' line' + (h.lines===1?'':'s') + ' left out';
       ch.title = ['Stages left out: ' + ((c.cxStage||[]).map(x=>x||'(blank)').join(', ') || 'none'), 'Cost types left out: ' + ((c.cxCost||[]).map(x=>x||'(blank)').join(', ') || 'none'), 'Contract status left out: ' + ((c.cxStat||[]).map(x=>x||'(blank)').join(', ') || 'none'), 'Change this in Settings.'].join('\n'); } else ch.hidden = true; }
 }
-['co','pr','ct','st'].forEach(k => $('#f'+k).addEventListener('change', e => { F[k]=e.target.value; if(k==='co') F.pr=''; pref('f',F); schedule(); }));
-$('#fclr').onclick = () => { F.co=F.pr=F.ct=F.st=''; pref('f',F); schedule(); };
-function scopeText(){ const p=[F.pr||F.co||'All projects']; if(F.ct) p.push(F.ct+' cost'); if(F.st) p.push(F.st); return p.join(' · '); }
+['co','pg','pr','ct','st'].forEach(k => $('#f'+k).addEventListener('change', e => { F[k]=e.target.value; if(k==='co') F.pg=F.pr=''; if(k==='pg') F.pr=''; pref('f',F); schedule(); }));
+$('#fclr').onclick = () => { F.co=F.pg=F.pr=F.ct=F.st=''; pref('f',F); schedule(); };
+function scopeText(){ const p=[F.pr||F.pg||F.co||'All projects']; if(F.ct) p.push(F.ct+' cost'); if(F.st) p.push(F.st); return p.join(' · '); }
 
 /* ------------------------------------------------------------ render core */
 const VIEWS = ['exec','dashboard','contracts','invoices','variations','cashflow','alerts','users','setup'];
@@ -660,7 +699,7 @@ function fcNext12(ls){
 const PH_DEF = {'Consultant review':'Technical review','PMC review':'Technical review','Commercial & Contracts received':'Commercial & DC','Received for approval':'Commercial & DC','DC Department':'Commercial & DC','CC&P Department':'Commercial & DC','COO Department':'Management approval','Finance & CFO':'Management approval','CEO':'Management approval','Payment execution':'Payment'};
 const phaseOf = s => (s.g || PH_DEF[s.n] || 'Approval route');
 const fBn = n => (num(n)/1e9).toFixed(2);
-const passNP = l => l && (!F.co || l.f===F.co) && (!F.ct || (l.ct||'')===F.ct) && (!F.st || (l.st||'')===F.st);
+const passNP = l => l && (!F.co || l.f===F.co) && (!F.pg || l.pg===F.pg) && (!F.ct || (l.ct||'')===F.ct) && (!F.st || (l.st||'')===F.st);
 const voG = ls => { const v = sum(ls,'val'); return v > 0 ? sum(ls, l => num(l.val)*num(l.voGrowth)/100)/v*100 : 0; };
 const voTag = (g, c) => `<span class="tag ${g>=c.voRed?'crit':g>=c.voAmber?'warn':'ok'}">${g>0?'+':''}${g.toFixed(1)}%</span>`;
 const dM = (a,b) => Math.max(0, dd(a, b));
@@ -933,37 +972,100 @@ const eacWhy0 = t => [Math.abs(t.pot) > 0 ? 'potential VOs ' + (t.pot < 0 ? '−
 const eacWhy = t => [num(t.anti) > 0 ? 'potential contracts' : '', (()=>{ const w = eacWhy0(t); return num(t.anti) > 0 && /^on budget$/i.test(w) ? '' : w; })()].filter(Boolean).join(', ');
 const fM1 = n => (num(n)/1e6).toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1});
 const fM0 = n => (num(n)/1e6).toLocaleString('en-US',{maximumFractionDigits:0});
-function ipcPortion(i){ if (!i.split) return 1; if (!F.co && !F.pr && !F.ct && !F.st) return 1; return i.shares.reduce((a,x)=>a+(pass(D.byLk[x.lk]||D.lines.find(l=>l.lk===x.lk))?x.pct:0),0)/100; }
+function ipcPortion(i){ if (!i.split) return 1; if (!F.co && !F.pg && !F.pr && !F.ct && !F.st) return 1; return i.shares.reduce((a,x)=>a+(pass(D.byLk[x.lk]||D.lines.find(l=>l.lk===x.lk))?x.pct:0),0)/100; }
 function ipcPass(i){ if (i.split){ const no = i.lk.slice(0,-2); return D.lines.some(l => l.no===no && pass(l)); } return !i.line || pass(i.line); }
 const kpi = (cls,l,v,s) => { v = String(v); const sar = v.startsWith('SAR '); return `<div class="kpi ${cls}"><div class="l">${esc(l)}${sar?' (SAR)':''}</div><div class="v">${esc(sar?v.slice(4):v)}</div><div class="s">${esc(s)}</div></div>`; };
 const sevIco = s => `<span class="ico ${s}" aria-hidden="true">${s==='crit'?'!':s==='warn'?'!':'i'}</span><span class="tag ${s==='info'?'':s}" style="font-size:11px">${s==='crit'?'Critical':s==='warn'?'Warning':'Info'}</span>`;
 
 /* ------------------------------------------------------------ contracts */
 const CS = Object.assign({k:'revised',d:-1,q:'',x:false,n:60}, pref('cs')||{});
+const fS = n => { const a = Math.abs(num(n)); return (num(n)<0?'−':'') + 'SAR ' + (a>=1e9 ? (a/1e9).toFixed(2)+' bn' : (a/1e6).toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1})+' M'); };
+const expSoon = l => /three months/i.test(l.exp||'');
+const expGone = l => /^expired/i.test(l.exp||'');
+const needsLook = l => l.w.length > 0 || (expGone(l) && l.remain > 1) || (expSoon(l) && l.remain > 1);
+function cPill(l){
+  if (!l.inc) return ['', 'Left out'];
+  if (l.potLine) return ['warn','Potential'];
+  if (expGone(l) && l.remain > 1) return ['crit','Expired'];
+  if (expSoon(l)) return ['warn','Expires ≤ 3 months'];
+  if (l.w.length) return ['warn','Check'];
+  if (/closed/i.test(l.cs||'')) return ['','Closed'];
+  return ['ok','Active'];
+}
+const SORTS = [['revised','Revised value'],['cp','Certified %'],['remain','Remaining'],['pot','Potential VOs'],['bc','Back charge'],['no','Contract number'],['p','Project'],['v','Contractor']];
 function vContracts(m){
-  let ls = D.lines.filter(l => pass(l) && (CS.x || l.inc));
-  if (CS.q){ const q = CS.q.toLowerCase(); ls = ls.filter(l => [l.no,l.p,l.pid,l.v,l.nm,l.pc].some(x => String(x||'').toLowerCase().includes(q))); }
-  ls.forEach(l => l.cp = pc(l.certified,l.revised));
-  const key = CS.k; ls.sort((a,b) => { const x=a[key], y=b[key]; return (typeof x==='number'||typeof y==='number' ? num(x)-num(y) : String(x||'').localeCompare(String(y||''))) * CS.d; });
-  const t = totals(ls.filter(l=>l.inc)), cols = [['no','Contract'],['p','Project'],['v','Contractor'],['ct','Cost type'],['revised','Revised (SAR M)'],['certified','Certified (SAR M)'],['cp','%'],['paidV','Paid (SAR M)'],['remain','Remaining (SAR M)'],['exp','Expiry'],['w','']];
-  m.innerHTML = `<div class="head"><div><h1>Contracts register</h1><p class="mut">${esc(scopeText())} · ${ls.length} lines · revised SAR ${fmt(t.rev)} · certified SAR ${fmt(t.cert)} · paid SAR ${fmt(t.paid)}</p>${D.hid && D.hid.on ? `<p class="note">Settings leave out ${D.hid.lines} contract line${D.hid.lines===1?'':'s'}${D.hid.ipcs||D.hid.vos ? `, ${D.hid.ipcs} IPC${D.hid.ipcs===1?'':'s'} and ${D.hid.vos} VO${D.hid.vos===1?'':'s'}` : ''} by stage, cost type or contract status.</p>` : ''}</div></div>
-  <div class="tools"><input type="search" id="cq" placeholder="Search contract, project, contractor…" value="${esc(CS.q)}" aria-label="Search contracts">
+  let base = D.lines.filter(l => pass(l) && (CS.x || l.inc));
+  if (CS.q){ const q = CS.q.toLowerCase(); base = base.filter(l => [l.no,l.p,l.pg,l.pid,l.v,l.nm,l.pc].some(x => String(x||'').toLowerCase().includes(q))); }
+  base.forEach(l => l.cp = pc(l.certified,l.revised));
+  const inc = base.filter(l=>l.inc), t = totals(inc), real = inc.filter(l=>!l.potLine), look = base.filter(needsLook);
+  const ls = (CS.att ? look : base).slice();
+  if (!SORTS.some(x=>x[0]===CS.k)) CS.k = 'revised';
+  const key = CS.k, num1 = ['revised','cp','remain','pot','bc'].includes(key);
+  ls.sort((a,b) => (num1 ? num(a[key])-num(b[key]) : String(a[key]||'').localeCompare(String(b[key]||''))) * CS.d);
+  const card = (cls,l,v,extra) => `<${extra?'button type="button" id="'+extra+'"':'div'} class="csm ${cls}"><span class="ckl">${l}</span><span class="ckv">${esc(v)}</span></${extra?'button':'div'}>`;
+  const sign = n => (num(n)>0?'+':'') + fS(n);
+  m.innerHTML = `<div class="head"><div><h1>Contracts register</h1><p class="mut">${esc(scopeText())} · ${ls.length} line${ls.length===1?'':'s'}</p>${D.hid && D.hid.on ? `<p class="note">Settings leave out ${D.hid.lines} contract line${D.hid.lines===1?'':'s'}${D.hid.ipcs||D.hid.vos ? `, ${D.hid.ipcs} IPC${D.hid.ipcs===1?'':'s'} and ${D.hid.vos} VO${D.hid.vos===1?'':'s'}` : ''} by stage, cost type or contract status.</p>` : ''}</div></div>
+  <div class="cks">
+    ${card('','Contracts', String(new Set(real.map(l=>l.no)).size))}
+    ${card('','Original value', fS(t.val))}
+    ${card('g','Approved VOs', sign(t.avo))}
+    ${card('a','Potential VOs', sign(t.pot))}
+    ${card('v','Back charges', fS(t.bc))}
+    ${card('r','Revised value', fS(t.rev))}
+    ${card('','Certified', fS(t.cert)+' · '+Math.round(pc(t.cert,t.rev))+'%')}
+    ${card('','Remaining', fS(t.rem))}
+    ${card('w','Estimate at completion', fS(t.eac))}
+    ${card('','Potential contracts', fS(t.anti))}
+    ${card('n'+(CS.att?' on':''),'Need attention'+(CS.att?' · showing':''), String(look.length), 'catt')}
+  </div>
+  <div class="tools"><input type="search" id="cq" placeholder="Search contract, program, project, contractor…" value="${esc(CS.q)}" aria-label="Search contracts">
+    <label class="sm" style="display:inline-flex;gap:6px;align-items:center">Sort by <select id="csort">${SORTS.map(([k,l])=>`<option value="${k}" ${k===CS.k?'selected':''}>${l}</option>`).join('')}</select></label>
+    <button class="chip" type="button" id="cdir" aria-label="Reverse the order">${CS.d>0?'▲ Low to high':'▼ High to low'}</button>
     <label class="chip" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="cx" ${CS.x?'checked':''} style="min-height:auto"> Show lines left out of totals</label>
     <button class="btn" id="cexp" type="button">Export to Excel</button></div>
   ${S.rows.length && lostEdits().length ? `<p class="note">Saved edits no longer match a line in the contracts file, so they are not applied: ${esc(lostEdits().map(o=>o.ocnt+' ('+o.p+')').join(', '))}. The contractor or scope name was probably changed in the file.</p>` : ''}
-  <div class="tbl"><table class="stack"><thead><tr>${cols.map(([k,h])=>`<th data-k="${k}" class="${['revised','certified','cp','paidV','remain'].includes(k)?'num':''}">${h}${CS.k===k?(CS.d>0?' ▲':' ▼'):''}</th>`).join('')}${S.canWrite && can('contract')?'<th></th>':''}</tr></thead><tbody>
-  ${ls.slice(0,CS.n).map((l,i)=>`<tr data-lk="${esc(l.lk)}" class="${l.inc?'':'x'}"><td><b>${esc(l.no||'–')}</b></td><td>${esc(l.p)}<div class="sm mut">${esc(l.pid&&l.pid!==l.p?l.pid:'')}</div></td><td>${esc(l.v||'')}</td><td>${esc(l.ct||'')}</td>
-    <td class="num">${fM(l.revised)}</td><td class="num">${fM(l.certified)}</td><td class="num">${fP(l.cp)}</td><td class="num">${fM(l.paidV)}</td><td class="num">${fM(l.remain)}</td><td>${esc(l.exp||'')}</td>
-    <td>${l.w.length?`<span class="tag ${l.inc?'warn':''}" data-tip="${esc(l.w.join('\n'))}">${l.inc?'Check':'Left out'}</span>`:''}${l._set?' <span class="tag cert">Edited</span>':''}${l.potLine?' <span class="tag warn">Potential '+fM(l.anti)+' M</span>':''}</td>${S.canWrite && can('contract')?`<td><button type="button" class="btn sm" data-ce="${i}" aria-label="Edit ${esc(l.no)}">Edit</button></td>`:''}</tr>`).join('')}
-  </tbody></table></div>
-  ${ls.length>CS.n?`<p><button class="btn" id="cmore">Show ${Math.min(100,ls.length-CS.n)} more (${ls.length-CS.n} hidden)</button></p>`:''}`;
+  <div class="ctw"><div class="ctl" role="list">
+  ${ls.slice(0,CS.n).map((l,i)=>{ const [cls,txt] = cPill(l); return `<div class="ctr ${l.inc?'':'x'}" data-i="${i}" data-lk="${esc(l.lk)}" tabindex="0" role="listitem">
+      <div class="who"><b>${esc(l.no||(l.potLine?'Potential contract':'No number'))}${l.nm?' · '+esc(l.nm):''}</b><span>${esc([l.v,l.p].filter(Boolean).join(' · '))}${l.bc?' · <BC>':''}${l._set?' · Edited':''}</span></div>
+      <div class="amt"><b>${fM1(l.potLine?l.anti:l.revised)} M</b><span>${l.potLine?'potential':'revised'}</span></div>
+      <div class="prg"><span class="trk"><i style="width:${Math.min(100,Math.max(0,l.cp))}%"></i></span><span>${Math.round(l.cp)}%</span></div>
+      <div class="st"><span class="tag ${cls}">${txt}</span></div></div>`.replace('<BC>', '<em>Back charge '+fM1(l.bc)+' M</em>'); }).join('') || '<p class="mut">No contracts match these filters.</p>'}
+  ${ls.length>CS.n?`<p><button class="btn" id="cmore">Show ${Math.min(100,ls.length-CS.n)} more (${ls.length-CS.n} hidden)</button></p>`:''}
+  </div><aside class="ctp" id="ctp" aria-live="polite"></aside></div>`;
   const q = m.querySelector('#cq'); q.oninput = () => { CS.q=q.value; CS.n=60; clearTimeout(q.t); q.t=setTimeout(()=>{ pref('cs',CS); schedule(); setTimeout(()=>{const e=$('#cq'); if(e){e.focus(); e.setSelectionRange(e.value.length,e.value.length);}},30); },250); };
   m.querySelector('#cx').onchange = e => { CS.x = e.target.checked; pref('cs',CS); schedule(); };
-  m.querySelectorAll('th[data-k]').forEach(th => th.onclick = () => { const k=th.dataset.k; if(k==='w') return; CS.d = CS.k===k ? -CS.d : -1; CS.k=k; pref('cs',CS); schedule(); });
-  m.querySelectorAll('tr[data-lk]').forEach((tr,i) => tr.onclick = () => openLine(ls[i]));
-  m.querySelectorAll('[data-ce]').forEach(b => b.onclick = e => { e.stopPropagation(); editContract(ls[+b.dataset.ce]); });
+  m.querySelector('#csort').onchange = e => { CS.k = e.target.value; CS.d = ['no','p','v'].includes(CS.k) ? 1 : CS.k==='bc' ? 1 : -1; pref('cs',CS); schedule(); };
+  m.querySelector('#cdir').onclick = () => { CS.d = -CS.d; pref('cs',CS); schedule(); };
+  m.querySelector('#catt').onclick = () => { CS.att = !CS.att; CS.n = 60; pref('cs',CS); schedule(); };
+  const wide = () => window.matchMedia('(min-width:1000px)').matches;
+  const show = l => {
+    CS.sel = l.lk; const pane = m.querySelector('#ctp');
+    m.querySelectorAll('.ctr').forEach(r => r.classList.toggle('on', r.dataset.lk===l.lk));
+    pane.innerHTML = panelHtml(l);
+    const on = (id,fn) => { const e = pane.querySelector(id); if (e) e.onclick = fn; };
+    on('#pedit', () => editContract(l)); on('#pipc', () => ipcForm({lk:l.lk})); on('#pvo', () => voForm({lk:l.lk})); on('#pall', () => openLine(l));
+  };
+  m.querySelectorAll('.ctr').forEach(r => { const l = ls[+r.dataset.i];
+    r.onclick = () => wide() ? show(l) : openLine(l);
+    r.onkeydown = e => { if (e.key==='Enter' || e.key===' '){ e.preventDefault(); r.click(); } }; });
+  const first = ls.slice(0,CS.n).find(l => l.lk===CS.sel) || ls[0];
+  if (first) show(first); else m.querySelector('#ctp').hidden = true;
   const mo = m.querySelector('#cmore'); if (mo) mo.onclick = () => { CS.n += 100; schedule(); };
   const cx = m.querySelector('#cexp'); cx.hidden = !can('xl'); cx.onclick = () => exportXlsx(ls);
+}
+function panelHtml(l){
+  const row = (k,v,cls) => `<div class="pr ${cls||''}"><span>${esc(k)}</span><b>${esc(v)}</b></div>`;
+  const ipcs = D.ipcs.filter(i=>i.lk===l.lk||(i.split&&i.lk===l.no+'|*'));
+  const last = ipcs.slice().sort((a,b)=>(parseFloat(String(a.no).replace(/\D+/g,''))||0)-(parseFloat(String(b.no).replace(/\D+/g,''))||0)).pop();
+  const m1 = n => fM1(n), avo = num(l.avo)+l.voAppr;
+  const value = l.potLine ? row('Potential value', m1(l.anti), 'a') : row('Original', m1(l.val)) + row('Approved VOs', (avo>0?'+':'')+m1(avo), 'g') + row('Revised', m1(l.revised), 'tot') + row('Potential VOs', (l.pot>0?'+':'')+m1(l.pot), 'a') + row('Back charge', m1(l.bc), 'v') + row('At completion', m1(l.eac), 'tot');
+  const pay = l.potLine ? '' : `<h3>Payments · SAR M</h3>${D.c.paidBasis==='certified' ? row('Certified and paid', m1(l.certified)) : row('Certified', m1(l.certified)) + row('Paid', m1(l.paidV))}${row('Remaining', m1(l.remain))}${row('Latest IPC', last ? String(last.no)+' · '+(last.paidOn?'Paid':last.done?'Completed':last.stg.n) : 'None logged')}${row('Variation orders logged', String(l.voList.length))}${l.exp?row('Expiry', l.exp):''}`;
+  const btn = S.canWrite ? `${can('contract')?'<button class="btn pri" type="button" id="pedit">Edit</button>':''}${l.no && !l.potLine && can('ipcAdd')?'<button class="btn" type="button" id="pipc">+ IPC</button>':''}${l.no && !l.potLine && can('voAdd')?'<button class="btn" type="button" id="pvo">+ VO</button>':''}` : '';
+  return `<h2>${esc(l.no||(l.potLine?'Potential contract':'No contract number'))}</h2><p class="nm">${esc(l.nm||'')}</p>
+    <p class="mut sm">${esc([l.pg,l.p].filter(Boolean).join(' › '))}${l.v?' · '+esc(l.v):''}</p>
+    ${l.w.length?`<div class="box sm">${l.w.map(w=>`<div>${esc(w)}</div>`).join('')}</div>`:''}
+    <h3>Value · SAR M</h3>${value}${pay}
+    <div class="acts">${btn}<button class="btn" type="button" id="pall">All details</button></div>`;
 }
 function openLine(lk){
   const l = typeof lk==='object' ? lk : D.lines.find(x => x.lk===lk); if (!l) return;
@@ -2364,9 +2466,9 @@ Object.assign(window, {startOnline, refreshOnline, signOut, put, actFlush, __fct
 window.addEventListener('error', e => { try{ actLog('error', (e.message || 'Error') + (e.lineno ? ' (line ' + e.lineno + ')' : '')); }catch(_){} });
 window.addEventListener('unhandledrejection', e => { try{ actLog('error', 'Unhandled: ' + String(e.reason && e.reason.message || e.reason).slice(0, 200)); }catch(_){} });
 function actView(v){
-  const sig = v + '|' + [F.co, F.pr, F.ct, F.st].join('|'); if (sig === ACT.last) return; ACT.last = sig;
+  const sig = v + '|' + [F.co, F.pg, F.pr, F.ct, F.st].join('|'); if (sig === ACT.last) return; ACT.last = sig;
   const lab = {exec:'Executive', dashboard:'Dashboard', contracts:'Contracts', invoices:'Payments (IPCs)', variations:'Variations', cashflow:'Cash flow', alerts:'Alerts', users:'Users', setup:'Settings'}[v] || v;
-  const f = [F.co && 'company: ' + F.co, F.pr && 'project: ' + F.pr, F.ct && 'cost type: ' + F.ct, F.st && 'stage: ' + F.st].filter(Boolean).join(' · ');
+  const f = [F.co && 'company: ' + F.co, F.pg && 'program: ' + F.pg, F.pr && 'project: ' + F.pr, F.ct && 'cost type: ' + F.ct, F.st && 'stage: ' + F.st].filter(Boolean).join(' · ');
   actLog('view', lab + (f ? ' · ' + f : ''));
 }
 /* Newer-version warning (Vr.19), same idea as the KEC dashboard: the page reads a small version file next to the published page
@@ -2502,7 +2604,7 @@ async function clearSample(){
 async function exportXlsx(lines){
   try{
     const X = await loadX(); const wb = X.utils.book_new(); const c = D.c;
-    const L = (lines || D.lines).map(l => ({'Contract No.':l.no, 'CNT #':l.c1||'', 'Project':l.p, 'Project No':l.pc||'', 'ID':l.pid||'', 'Company':l.f||'', 'Contractor':l.v||'', 'Stage':l.st||'', 'Cost Type':l.ct||'', 'Contract Name':l.nm||'', 'Contract Value':l.val, 'Potential Contract (EAC only)':num(l.anti), 'Approved VOs (incl. tool)':num(l.avo)+l.voAppr, 'Project Share':num(l.sh), 'Revised Value (share)':l.revised, 'Certified as received':l.certRaw, 'Certified (dashboard)':l.certified, 'Paid (dashboard)':l.paidV, 'Certified not paid':l.outst, 'Remaining to certify':l.remain, 'Potential VOs':l.pot, 'Backcharge':num(l.bc), 'EAC':l.eac, 'EAC in the database':l.eacIn==null?'':l.eacIn, 'VO growth %':Math.round(l.voGrowth*10)/10, 'Contract Date':l.cd||'', 'NTP':l.ntp||'', 'Revised Completion':l.rc||'', 'Expiry Status':l.exp||'', 'Include in Totals':l.inc?'Yes':'No', 'Source':l.added?'Added in tool':'Imported', 'Data Warning':l.w.join('; ')}));
+    const L = (lines || D.lines).map(l => ({'Contract No.':l.no, 'CNT #':l.c1||'', 'Project':l.p, 'Project No':l.pc||'', 'ID':l.pid||'', 'Company':l.f||'', 'Program':l.pg||'', 'Contractor':l.v||'', 'Stage':l.st||'', 'Cost Type':l.ct||'', 'Contract Name':l.nm||'', 'Contract Value':l.val, 'Potential Contract (EAC only)':num(l.anti), 'Approved VOs (incl. tool)':num(l.avo)+l.voAppr, 'Project Share':num(l.sh), 'Revised Value (share)':l.revised, 'Certified as received':l.certRaw, 'Certified (dashboard)':l.certified, 'Paid (dashboard)':l.paidV, 'Certified not paid':l.outst, 'Remaining to certify':l.remain, 'Potential VOs':l.pot, 'Backcharge':num(l.bc), 'EAC':l.eac, 'EAC in the database':l.eacIn==null?'':l.eacIn, 'VO growth %':Math.round(l.voGrowth*10)/10, 'Contract Date':l.cd||'', 'NTP':l.ntp||'', 'Revised Completion':l.rc||'', 'Expiry Status':l.exp||'', 'Include in Totals':l.inc?'Yes':'No', 'Source':l.added?'Added in tool':'Imported', 'Data Warning':l.w.join('; ')}));
     X.utils.book_append_sheet(wb, X.utils.json_to_sheet(L), 'Contracts');
     if (!lines){
       X.utils.book_append_sheet(wb, trackerSheet(X, D.ipcs.slice().sort((a,b)=>String(a.subOn||'').localeCompare(String(b.subOn||'')))), 'Payment Tracker - KEC Internal');
