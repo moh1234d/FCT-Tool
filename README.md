@@ -12,4 +12,6 @@ Front end of the Delivery Financial Control Tool, served by GitHub Pages.
 
 ## Release note
 
+**Vr.22** (23 Dec 2026): new top-menu design with light and dark themes (switch in the top bar and in Settings); new dashboard summary, certification report, IPC status ring and longest-waiting IPC list. Calculations, permissions and the Worker are unchanged.
+
 `version.json` holds the current published version. Update it together with `index.html` on every release: pages that are open on an older version compare themselves with it and show a "newer version available" banner.

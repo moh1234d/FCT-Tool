@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex,nofollow">
 <title>Delivery Financial Control</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Source+Serif+4:opsz,wght@8..60,600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&display=swap">
 <style>
 /* VOICE: a cost engineer's control desk — precise, calm, numbers first.
    IDEA: the monthly payment certificate register, with the money chain Revised → Certified → Paid as its spine.
@@ -22,7 +22,7 @@
 --track:light-dark(#e1e8e6,#233130);--ring:light-dark(#0f3d3e,#7fd6cc)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 button,input,select,textarea{font:inherit;color:inherit}
 h1,h2,h3{margin:0;line-height:1.1;text-wrap:balance}
 h1{font-size:clamp(26px,3.2vw,38px);font-weight:750;font-stretch:92%}
@@ -111,19 +111,18 @@ tr.x td{color:var(--mut)}
 #ov{position:fixed;inset:0;background:#0007;z-index:40;display:none}
 #dr{position:fixed;top:0;right:0;bottom:0;width:min(640px,100vw);background:var(--bg);z-index:50;transform:translateX(105%);transition:transform .22s ease;overflow-y:auto;box-shadow:-8px 0 30px #0003}
 #dr.on{transform:none}
-body.cr{--bg:#0b1514;--sf:#13211f;--sf2:#182a27;--ink:#e6eeed;--mut:#97a8a6;--line:#22332f;--cert:#2bb3a5;--paid:#d6a531;--crit:#ef7a62;--warn:#e0ac45;--track:#2a3e3a;--ring:#5fd0c3;color-scheme:dark}
 body.cr main{max-width:1440px}
 
 /* online mode (Vr.11) */
 body.signin header,body.signin #fb,body.signin main,body.signin nav{display:none!important}
-#login{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:#0f3d3e;z-index:200;overflow:auto}
+#login{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(170deg,light-dark(#1d3f8f,#17181a),light-dark(#123a78,#17181a));z-index:200;overflow:auto}
 #login .lg{background:var(--bg);color:var(--ink);border-radius:16px;padding:28px;width:min(400px,100%);display:grid;gap:12px;box-shadow:0 20px 60px #0006}
 #login .lgb{display:flex;align-items:center;gap:10px;font-size:15px}#login h1{font-size:24px;margin:4px 0 0}
 #login label{display:grid;gap:4px;font-weight:600;font-size:14px}#login input:not([type=checkbox]){min-height:44px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;font-size:16px;background:var(--bg);color:var(--ink)}
 #login label.chk{display:flex;align-items:center;gap:8px;font-weight:500}#login .lgerr{color:var(--crit);min-height:1em;margin:0;font-size:14px}#login .btn{min-height:44px}
 body.online [data-sample],body.online #clrs,body.online label:has(> input[data-imp]){display:none!important}
 /* Executive view (Vr.09) */
-.ex{--serif:'Source Serif 4',Georgia,'Times New Roman',serif}
+.ex{--serif:Inter,system-ui,sans-serif}
 .exnav{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:16px}.exnav a{padding:8px 12px;border-radius:8px;background:var(--sf);text-decoration:none;font-weight:600;font-size:13.5px;color:var(--ink)}
 .exhd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px 24px;margin-bottom:18px;scroll-margin-top:12px}
 .exh{font-family:var(--serif);font-weight:600;font-size:clamp(24px,2.6vw,34px);line-height:1.18;max-width:960px;font-stretch:normal}
@@ -170,7 +169,7 @@ body.cr .exf .v,body.cr .exk .v,body.cr .exfl .v{font-family:inherit}
 @media(max-width:1000px){.exk,.exfs{grid-template-columns:repeat(2,minmax(0,1fr))}.exg{grid-template-columns:minmax(0,1fr)}.exfl{grid-template-columns:repeat(2,minmax(0,1fr))}.exns{grid-template-columns:minmax(0,1fr)}}
 @media print{header,#fb,.exnav,.newm,#dr{display:none!important}.exc{break-inside:avoid}body{background:#fff}}
 
-body.cr a{color:#5fd0c3}
+.crc a{color:var(--cert)}
 .crh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:8px 16px;margin-bottom:18px}
 .crh h1{font-size:clamp(24px,2.6vw,34px)}
 .crc{background:var(--sf);border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin-bottom:18px}
@@ -183,22 +182,22 @@ body.cr a{color:#5fd0c3}
 .crg2{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:18px}.crg2 .crc{margin-bottom:18px}
 .crcol{display:flex;align-items:end;gap:8px;height:230px;border-bottom:1px solid var(--line)}
 .crcol>div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:end;gap:5px;height:100%;position:relative;padding-bottom:20px}
-.crcol span{font-size:11px;color:var(--ink);font-variant-numeric:tabular-nums}.crcol i{display:block;width:100%;max-width:44px;background:var(--cert);border-radius:4px 4px 0 0}.crcol i.dim{background:#1d5e58}
+.crcol span{font-size:11px;color:var(--ink);font-variant-numeric:tabular-nums}.crcol i{display:block;width:100%;max-width:44px;background:var(--cert);border-radius:4px 4px 0 0}.crcol i.dim{background:color-mix(in srgb,var(--cert) 38%,var(--bg))}
 .crcol em{position:absolute;bottom:0;font-style:normal;font-size:11px;color:var(--mut)}
 .crrings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.crrings>div{display:flex;gap:10px;align-items:center}
 .ring{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;flex:none}.ring b{width:42px;height:42px;border-radius:50%;background:var(--sf);display:grid;place-items:center;font-size:12.5px}
 .crs{height:10px;border-radius:5px;background:var(--track);margin-top:6px;overflow:hidden}.crs i{display:block;height:100%;background:var(--cert)}
-.crk4{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px}.crc.in{background:var(--sf2);margin:0;border:0}.crc.in.hot{background:#2a1a16}.crc.in.hot .v,.crc.in.hot .l{color:var(--crit)}
+.crk4{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px}.crc.in{background:var(--sf2);margin:0;border:0}.crc.in.hot{background:color-mix(in srgb,var(--crit) 11%,var(--bg))}.crc.in.hot .v,.crc.in.hot .l{color:var(--crit)}
 .crg3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:22px}
 .crb{display:grid;grid-template-columns:minmax(110px,1fr) minmax(0,1.2fr) auto;gap:10px;align-items:center;font-size:13.5px;padding:4px 0}
-.crb .crt{margin:0;height:12px}.crb .crt i{background:var(--cert)}.crb .crt i.blue{background:#6f9bd6}.crb .crt i.red{background:var(--crit)}.crb .crt i.gold{background:var(--paid)}
+.crb .crt{margin:0;height:12px}.crb .crt i{background:var(--cert)}.crb .crt i.blue{background:var(--cert)}.crb .crt i.red{background:var(--crit)}.crb .crt i.gold{background:var(--paid)}
 .crb b{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .crm{min-width:900px}.crm .mh,.crm .mr{display:grid;grid-template-columns:minmax(200px,2fr) repeat(6,minmax(0,1fr));gap:4px}
 .crm .mh{font-size:11.5px;font-weight:700;color:var(--mut);padding-bottom:6px}.crm .mh span:not(:first-child){text-align:right}
 .crm .mr{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax(200px,2fr) repeat(6,minmax(0,1fr));gap:4px;width:100%;margin-bottom:4px;cursor:pointer;font-size:13.5px}
 .crm .mr span{padding:8px 10px;background:var(--sf2);border-radius:6px;text-align:right;font-variant-numeric:tabular-nums}.crm .mr span:first-child{text-align:left;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .crm .mr:hover span{filter:brightness(1.2)}.crm .mr:focus-visible{outline:2px solid var(--ring)}
-.crm .mr span.ha{background:#4a3a16;font-weight:700}.crm .mr span.hc{background:#5a2a22;font-weight:700}
+.crm .mr span.ha{background:color-mix(in srgb,var(--warn) 24%,var(--bg));font-weight:700}.crm .mr span.hc{background:color-mix(in srgb,var(--crit) 24%,var(--bg));font-weight:700}
 .crg3b{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px}
 .crrow{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px}.crrow:first-of-type{border-top:0}
 .crrow b.hc{color:var(--crit)}.crrow b.ha{color:var(--warn)}
@@ -284,17 +283,76 @@ form.f .w{grid-column:1/-1}
 .modal{position:fixed;inset:0;display:none;place-items:center;z-index:80;background:#0007}
 .modal.on{display:grid}.modal>div{background:var(--bg);border-radius:14px;padding:20px;max-width:420px;width:92vw}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8em;margin-inline-start:-8.5em;white-space:normal;color:var(--mut);font-size:12px}.stack td:empty{display:none}.tbl{max-height:none}}
+
+/* Vr.22: top-menu design with light and dark themes */
+:root{
+--chrome1:light-dark(#1d3f8f,#17181a);--chrome2:light-dark(#123a78,#17181a);--page:light-dark(#eef1f6,#1e1f22);--frame:light-dark(#e6eaf0,#222327);
+--bg:light-dark(#ffffff,#27282c);--sf:light-dark(#f3f5f9,#2e3035);--sf2:light-dark(#e8ecf3,#35373e);
+--ink:light-dark(#182338,#eceef2);--mut:light-dark(#57627a,#a5abb7);--line:light-dark(#dbe0ea,#3b3d45);
+--deep:light-dark(#1d3f8f,#2c5cb8);--cert:light-dark(#1d4a9e,#5b93f0);--paid:light-dark(#2b7561,#3fa587);
+--crit:light-dark(#b03a2e,#f07c6c);--warn:light-dark(#8f520c,#e5a85c);--ok:light-dark(#1d7452,#4cc095);--track:light-dark(#e2e7f0,#3a3d45);--ring:light-dark(#1d4a9e,#8fb6fa)}
+body{background:linear-gradient(170deg,var(--chrome1),var(--chrome2)) fixed var(--chrome2);min-height:100vh;padding:10px}
+header{background:none;padding:0 6px;display:flex;flex-wrap:wrap;align-items:flex-end;gap:0 10px}
+.brand{display:contents}
+.brand b{font-size:15px;align-self:center;padding:6px 6px 8px;order:1;display:flex;gap:9px;align-items:center}
+.brand .ver{order:2;align-self:center;background:#ffffff1f;color:#fff;margin-bottom:2px}
+header nav{order:3;flex:1 1 auto;margin:0;padding:0 16px;gap:2px;align-items:flex-end;scrollbar-width:none}
+header .hr{order:4;display:flex;gap:8px;align-items:center;padding-bottom:6px;margin-inline-start:auto}
+header nav a{color:#dbe4f7;border-radius:16px 16px 0 0;padding:10px 13px;position:relative;font-weight:500}
+header nav a[aria-current=page]{background:var(--page);color:var(--ink);font-weight:700}
+header nav a[aria-current=page]:before,header nav a[aria-current=page]:after{content:'';position:absolute;bottom:0;width:16px;height:16px}
+header nav a[aria-current=page]:before{left:-16px;background:radial-gradient(circle at 0 0,transparent 15.5px,var(--page) 16px)}
+header nav a[aria-current=page]:after{right:-16px;background:radial-gradient(circle at 100% 0,transparent 15.5px,var(--page) 16px)}
+.hbtn{background:#ffffff1a;color:#fff;border:1px solid #ffffff30;border-radius:19px;min-height:38px;min-width:38px;padding:4px 12px;cursor:pointer;font-weight:600}
+.hbtn:hover{background:#ffffff30}
+.newm{margin:0}
+#shell{background:var(--page);border-radius:22px;border:1px solid light-dark(transparent,#34363c);min-height:calc(100vh - 80px);overflow:clip}
+.crumb{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;margin:0 20px;padding:13px 0 11px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--mut)}
+.crumb b{color:var(--ink)}.crumb .src{margin:0;color:var(--mut);font-size:12px}
+.bar{background:none;border:0;padding:12px 20px 0}
+main{padding:18px 20px 40px;max-width:1500px}
+h1{font-size:clamp(21px,2.2vw,28px);font-weight:700;font-stretch:normal}
+.card,.crc,.exc,.kpi,.tbl,.ag{background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:0 0 0 4px var(--frame)}
+.kpi.c{background:var(--cert);color:light-dark(#fff,#0b1530)}.kpi.p{background:var(--paid);color:light-dark(#fff,#06221a)}
+.kpi.c .l,.kpi.c .s,.kpi.p .l,.kpi.p .s{color:inherit}
+.kpi .v{font-weight:700;font-stretch:normal;font-size:clamp(20px,2vw,26px)}
+.kpis{gap:14px}
+.crc{margin-bottom:20px}.crg2 .crc{margin-bottom:20px}
+.crc.in{box-shadow:none;background:var(--sf)}
+th{background:var(--bg)}
+.btn{border-radius:10px}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));row-gap:16px}
+.sum>div{padding:2px 16px;border-inline-start:1px solid var(--line)}.sum>div:first-child{border:0;padding-inline-start:0}
+.sum .l{color:var(--mut)}.sum .v{font-size:clamp(20px,2vw,25px);font-weight:700;margin:8px 0 6px;font-variant-numeric:tabular-nums;white-space:nowrap}.sum .s{font-size:12px;color:var(--mut)}
+.sum .o .v{color:var(--crit)}
+.chd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}.chd h2{margin:0}
+.tabs3{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:12px}
+.tabs3>div{padding:0 22px 10px;border-inline-start:1px solid var(--line)}.tabs3>div:first-child{border:0;padding-inline-start:0;border-bottom:2px solid var(--cert);margin-bottom:-1px}
+.tabs3 small{display:block;color:var(--mut)}.tabs3 b{font-size:18px}
+.mchart svg{width:100%;height:auto;display:block}
+.donut{display:block;margin:4px auto 12px}
+.drow{display:flex;gap:8px;align-items:center;padding:4px 0}.drow i{width:9px;height:9px;border-radius:5px}.drow span{flex:1;color:var(--mut)}
+.call{display:flex;justify-content:space-between;gap:10px;background:color-mix(in srgb,var(--warn) 13%,var(--bg));border-radius:10px;padding:10px 12px;margin-top:12px}.call a{font-weight:700;color:var(--warn)}
+@media(max-width:700px){body{padding:6px}#shell{border-radius:16px}main{padding:14px 12px 40px}.bar{padding:10px 12px 0}.crumb{margin:0 12px}header nav{order:5;flex-basis:100%}.sum>div{border:0;padding:0}.crc{padding:14px}}
+[hidden]{display:none!important}
+
+@media(max-width:700px){.sum{grid-template-columns:1fr 1fr;gap:14px 10px}.mchart svg text{font-size:21px}.tabs3>div{padding:0 12px 10px}.brand b{font-size:14px}.bar{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bar select{width:100%}header .hr{margin-inline-start:auto}}
+@media(max-width:480px){.brand b{font-size:0;gap:0}.brand b svg{width:24px;height:24px}.brand b:after{content:'FCT';font-size:15px;margin-inline-start:8px}}
+@media print{:root,:root[data-theme]{color-scheme:light}body{background:#fff;padding:0}#shell{background:#fff;border:0;overflow:visible}.crumb{display:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 
 <header>
-  <div class="brand"><b>Delivery Financial Control</b><span class="ver" id="ver">Vr.01</span><span class="src" id="src">Connecting to the database…</span><button class="btn sm" type="button" id="sout" hidden onclick="signOut(false)" style="background:transparent;color:#cfe2df;border-color:#ffffff40">Sign out</button><div class="newm" id="newm" hidden><button type="button" id="newb" aria-haspopup="true" aria-expanded="false">+ New ▾</button><menu><li><button type="button" data-new="c">New contract</button></li><li><button type="button" data-new="i">New payment (IPC)</button></li><li><button type="button" data-new="v">New variation order</button></li></menu></div></div>
+  <div class="brand"><b><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>Delivery Financial Control</b><span class="ver" id="ver">Vr.01</span></div>
   <nav id="nav">
     <a href="#exec">Executive</a><a href="#dashboard">Dashboard</a><a href="#contracts">Contracts</a><a href="#invoices">Payments (IPCs)</a><a href="#variations">Variations</a><a href="#cashflow">Cash flow</a><a href="#alerts">Alerts <span class="badge" id="nb" hidden></span></a><a href="#users">Users</a><a href="#setup">Settings</a>
   </nav>
+  <div class="hr"><button class="hbtn" type="button" id="thb" aria-label="Appearance">◐</button><button class="hbtn" type="button" id="sout" hidden onclick="signOut(false)">Sign out</button><div class="newm" id="newm" hidden><button type="button" id="newb" aria-haspopup="true" aria-expanded="false">+ New ▾</button><menu><li><button type="button" data-new="c">New contract</button></li><li><button type="button" data-new="i">New payment (IPC)</button></li><li><button type="button" data-new="v">New variation order</button></li></menu></div></div>
 </header>
+<div id="shell">
+<div class="crumb"><span>Delivery finance › <b id="crumb">Dashboard</b></span><span class="src" id="src">Connecting to the database…</span></div>
 <div class="bar" id="fb">
   <label>Company<select id="fco"></select></label>
   <label>Project<select id="fpr"></select></label>
@@ -304,13 +362,14 @@ form.f .w{grid-column:1/-1}
   <span class="tag warn" id="fcx" hidden></span>
 </div>
 <main id="main"><p class="mut">Loading the financial control tool…</p></main>
+</div>
 <aside id="dr" aria-hidden="true"><div class="dh"><div id="dt"></div><button class="x" id="dx" type="button" aria-label="Close">×</button></div><div class="db" id="dbody"></div></aside>
 <div id="ov"></div>
 <div class="modal" id="mdl"><div><p id="mq" style="margin-top:0"></p><div class="acts"><button class="btn pri" id="myes" type="button">Confirm</button><button class="btn" id="mno" type="button">Cancel</button></div></div></div>
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.21';
+const VERSION = 'Vr.22';
 const PV = '21.1'; /* version of the contract-line parser: the administrator's page re-publishes the lines for restricted users when it changes */
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
@@ -505,6 +564,14 @@ function scopeText(){ const p=[F.pr||F.co||'All projects']; if(F.ct) p.push(F.ct
 /* ------------------------------------------------------------ render core */
 const VIEWS = ['exec','dashboard','contracts','invoices','variations','cashflow','alerts','users','setup'];
 const view = () => { const h = location.hash.slice(1); const v = VIEWS.includes(h) ? h : 'dashboard'; return pageOk(v) ? v : (VIEWS.find(pageOk) || 'setup'); };
+const THEMES = {auto:'Match the device', light:'Light', dark:'Dark'};
+const hostTheme = document.documentElement.dataset.theme || '';
+const theme = () => pref('theme') || 'auto';
+function applyTheme(){ const t = theme(), r = document.documentElement; if (t === 'auto'){ if (hostTheme) r.dataset.theme = hostTheme; else delete r.dataset.theme; } else r.dataset.theme = t;
+  const b = $('#thb'); if (b){ b.textContent = t==='auto' ? '◐' : t==='light' ? '☀' : '☾'; b.title = 'Appearance: ' + THEMES[t] + ' (click to change)'; b.setAttribute('aria-label', b.title); } }
+function setTheme(t){ pref('theme', t); applyTheme(); toast('Appearance: ' + THEMES[t]); }
+$('#thb').onclick = () => { const k = Object.keys(THEMES); setTheme(k[(k.indexOf(theme())+1) % k.length]); if (view()==='setup') schedule(); };
+applyTheme();
 window.addEventListener('hashchange', () => { closeDr(); schedule(); window.scrollTo(0,0); });
 function schedule(){ if(renderQ) return; renderQ=true; requestAnimationFrame(()=>{ renderQ=false; try{ render(); }catch(e){ $('#main').innerHTML='<div class="empty"><h2>Something went wrong</h2><p class="mut">'+esc(e.message)+'</p></div>'; console.error(e); } }); }
 function render(){
@@ -531,6 +598,8 @@ function render(){
   ({exec:vExec, dashboard:vDash, contracts:vContracts, invoices:vIpcs, variations:vVos, cashflow:vCash, alerts:vAlerts, users:vUsers, setup:vSetup})[v](m, al);
   const sb = syncBanner(); if (sb) m.insertAdjacentHTML('afterbegin', sb);
   actView(v);
+  { const a = document.querySelector('#nav a[href="#'+v+'"]'); $('#crumb').textContent = a ? a.firstChild.textContent.trim() : v; if (a && a.scrollIntoView && innerWidth < 1100){ const n = $('#nav'); n.scrollLeft = a.offsetLeft - n.offsetLeft - 40; } }
+  if (v==='setup' && !m.querySelector('#thsel')){ m.insertAdjacentHTML('afterbegin', `<section class="card" style="margin-bottom:20px"><h2>Appearance</h2><label>Light or dark, for you on this device <select id="thsel">${Object.entries(THEMES).map(([k,l])=>`<option value="${k}" ${k===theme()?'selected':''}>${l}</option>`).join('')}</select></label></section>`); m.querySelector('#thsel').onchange = e => setTheme(e.target.value); }
   if (S.slow) m.insertAdjacentHTML('afterbegin','<p class="note">The shared database has not answered yet; figures may be out of date.</p>');
 }
 function emptyState(){ return '<div class="empty"><h2>No contracts loaded yet</h2><p class="mut">Import the contracts database (FCT_Database or the Contracts Database .xlsm). The tool reads the sheet named “Contracts”.</p>'+(S.canWrite?'<p class="acts" style="justify-content:center"><label class="btn pri" style="display:inline-flex;align-items:center">Import Excel file<input type="file" accept=".xlsx,.xlsm,.xls" data-imp hidden></label><button class="btn" type="button" data-sample>Load sample data for testing</button></p>':'<p class="mut">Ask the owner to import the contracts.</p>')+'</div>'; }
@@ -683,8 +752,41 @@ function vExec(m, al){
   const ea = m.querySelector('#exall'); if (ea) ea.onclick = () => { pref('exAll', !pref('exAll')); schedule(); };
   m.querySelectorAll('.exp tr[data-p]').forEach(r => r.onclick = () => { pref('exProj', r.dataset.p); if (F.pr && F.pr!==r.dataset.p){ F.pr=''; pref('f',F); } schedule(); setTimeout(() => { const el = $('#exs3'); if (el) el.scrollIntoView({behavior:'smooth'}); }, 80); });
   bindProjCard(m);
+  m.querySelectorAll('[data-ong]').forEach(b => b.onclick = () => { pref('ongF', b.dataset.ong); schedule(); });
+  m.querySelectorAll('tr[data-ipc]').forEach(r => { r.onclick = () => openIpc(r.dataset.ipc); r.onkeydown = e => { if (e.key==='Enter') openIpc(r.dataset.ipc); }; });
 }
 
+const portion = i => i.sv != null && i.val ? i.sv / i.val : 1; /* share of the payment inside the current filters */
+function certReport(ipcs){
+  const y = +today().slice(0,4), M = [Array(12).fill(0), Array(12).fill(0)]; let n = 0, days = 0, nd = 0;
+  ipcs.forEach(i => { if (!i.certOn) return; const yy = +String(i.certOn).slice(0,4), k = yy===y ? 0 : yy===y-1 ? 1 : -1; if (k < 0) return; M[k][+String(i.certOn).slice(5,7)-1] += i.certThis * portion(i); if (!k){ n++; if (i.subOn){ days += Math.max(0, dd(i.subOn, i.certOn)); nd++; } } });
+  const tot = M[0].reduce((a,b)=>a+b,0), prev = M[1].reduce((a,b)=>a+b,0), mx = Math.max(1, ...M[0], ...M[1]), X = k => 44 + k*(694/11), Yv = v => 190 - v/mx*170, upto = +today().slice(5,7);
+  const path = a => a.map((v,k)=>(k?'L':'M')+X(k).toFixed(1)+' '+Yv(v).toFixed(1)).join(''), cur = M[0].slice(0,upto);
+  const svg = `<svg viewBox="0 0 760 214" role="img" aria-label="Certified per month, ${y} against ${y-1}">${[0,.5,1].map(f=>`<path d="M44 ${Yv(mx*f)}H748" stroke="var(--line)" stroke-dasharray="4 4" fill="none"/><text x="36" y="${Yv(mx*f)+4}" text-anchor="end" font-size="11" fill="var(--mut)">${fM0(mx*f)}</text>`).join('')}
+    <path d="${path(cur)}L${X(cur.length-1)} 190L44 190Z" fill="var(--cert)" opacity=".12"/>${prev?`<path d="${path(M[1])}" fill="none" stroke="var(--mut)" stroke-width="1.5" stroke-dasharray="3 3"/>`:''}<path d="${path(cur)}" fill="none" stroke="var(--cert)" stroke-width="2"/>
+    ${cur.map((v,k)=>`<circle cx="${X(k)}" cy="${Yv(v)}" r="3.5" fill="var(--cert)" data-tip="${esc(mLab(y+'-'+String(k+1).padStart(2,'0'))+': SAR '+fF(v))}"/>`).join('')}
+    ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].map((t,k)=>`<text x="${X(k)}" y="209" text-anchor="middle" font-size="11" fill="var(--mut)">${t}</text>`).join('')}</svg>`;
+  return `<section class="crc"><div class="chd"><h2>Certification report</h2><span class="mut sm">SAR million per month · ${y}${prev?' solid, '+(y-1)+' dashed':''}</span></div>
+    <div class="tabs3"><div><small>Certified in ${y}</small><b>SAR ${fM1(tot)} m</b></div><div><small>IPCs certified</small><b>${n}</b></div><div><small>Average days to certify</small><b>${nd?(days/nd).toFixed(1):'–'}</b></div></div>
+    <div class="mchart">${svg}</div><p class="mut sm" style="margin:6px 0 0">From the payments logged in the tool. Amounts certified only in the contracts file have no monthly date and are not drawn.</p></section>`;
+}
+function statusCard(open){
+  const late = open.filter(i=>i.status==='Overdue'), due = open.filter(i=>i.status!=='Overdue' && i.stg && i.stg.d>0 && i.days>=i.stg.d), ok = open.length - late.length - due.length;
+  const parts = [['On time', ok, 'var(--ok)'], ['At the target today', due.length, 'var(--warn)'], ['Delayed', late.length, 'var(--crit)']]; let off = 0;
+  const C = 439.8, arcs = parts.filter(p=>p[1]>0).map(p => { const len = p[1]/open.length*C, a = `<circle cx="84" cy="84" r="70" stroke="${p[2]}" stroke-dasharray="${Math.max(1,len-4).toFixed(1)} ${C}" stroke-dashoffset="${(-off).toFixed(1)}"/>`; off += len; return a; }).join('');
+  return `<section class="crc"><div class="chd"><h2>IPCs by status</h2><span class="mut sm">Open now</span></div>
+    <svg class="donut" width="168" height="168" viewBox="0 0 168 168" role="img" aria-label="${open.length} open IPCs: ${ok} on time, ${due.length} at target, ${late.length} delayed"><g transform="rotate(-90 84 84)" fill="none" stroke-width="13"><circle cx="84" cy="84" r="70" stroke="var(--track)"/>${arcs}</g><text x="84" y="78" text-anchor="middle" font-size="11" fill="var(--mut)">Open IPCs</text><text x="84" y="103" text-anchor="middle" font-size="23" font-weight="700" fill="var(--ink)">${open.length}</text></svg>
+    ${parts.map(p=>`<div class="drow"><i style="background:${p[2]}"></i><span>${p[0]}</span><b>${p[1]}</b><span style="flex:none;width:44px;text-align:right">${open.length?Math.round(p[1]/open.length*100):0}%</span></div>`).join('')}
+    ${late.length?`<div class="call"><span>${late.length} past the step target</span><a href="#invoices">Review</a></div>`:''}</section>`;
+}
+function ongoingList(open){
+  if (!open.length) return '';
+  const f = pref('ongF') || 'all', isDue = i => i.status!=='Overdue' && i.stg && i.stg.d>0 && i.days>=i.stg.d;
+  const L = open.filter(i => f==='late' ? i.status==='Overdue' : f==='due' ? isDue(i) : true).sort((a,b)=>b.days-a.days);
+  return `<section class="crc"><div class="chd"><h2>Longest-waiting IPCs</h2><div class="chips">${[['all','All'],['late','Delayed'],['due','At target']].map(([k,l])=>`<button type="button" class="chip" data-ong="${k}" aria-pressed="${f===k}">${l}</button>`).join('')}<a href="#invoices" class="sm" style="align-self:center">View all</a></div></div>
+    <div class="scroll"><table class="stack"><thead><tr><th>IPC</th><th>Project</th><th>Current step</th><th>Days at step</th><th class="num">Net with VAT (SAR)</th></tr></thead><tbody>
+    ${L.slice(0,8).map(i=>`<tr data-ipc="${esc(i.id)}" tabindex="0"><td><b>${esc(i.no)}</b></td><td>${esc(i.proj||'Not linked')}</td><td>${esc(i.stg?i.stg.n:'')}</td><td><span class="tag ${i.status==='Overdue'?'crit':isDue(i)?'warn':''}">${i.days} d</span></td><td class="num">${fF(i.sv)}</td></tr>`).join('') || '<tr><td colspan="5" class="mut">Nothing in this group.</td></tr>'}</tbody></table></div></section>`;
+}
 function vDash(m, al){
   const c = D.c, ls = D.lines.filter(l=>l.inc && pass(l)), t = totals(ls);
   const ipcs = D.ipcs.filter(ipcPass), open = ipcs.filter(i=>!i.done&&!i.paidOn), late = open.filter(i=>i.status==='Overdue');
@@ -694,6 +796,7 @@ function vDash(m, al){
   const bar = (l, n, amt, w, cls='') => `<div class="crb"><span>${esc(l)}</span><span class="crt"><i class="${cls}" style="width:${Math.max(0,Math.min(100,w))}%"></i></span><b>${esc(n)}${amt!=null?' · '+esc(amt):''}</b></div>`;
   // KPIs
   const routeVal = sum(open,'sv');
+  const merged = c.paidBasis==='certified';
   const kp = [['Revised value', fM1(t.rev), 100, 'awarded '+fM1(t.val)+' + VOs '+fM1(t.avo), ''],
     ['Certified', fM1(t.cert), pct, fP(pct)+' of revised', 'c'], ['Paid', fM1(t.paid), pc(t.paid,t.rev), c.paidBasis==='certified'?'= certified for now':fP(pc(t.paid,t.cert))+' of certified', 'p'],
     ['To certify', fM1(t.rem), pc(t.rem,t.rev), fP(pc(t.rem,t.rev))+' of revised', ''], ['Estimate at completion', fM1(t.eac), 100, eacWhy(t), ''],
@@ -735,8 +838,12 @@ function vDash(m, al){
   const gaps = []; ipcs.forEach(i => { const h = i.hist||[]; h.forEach((e,n) => { const nx = h[n+1]; if (e.out && nx && nx.in && !nx.pend) gaps.push(dd(e.out,nx.in)); if (e.pend) gaps.push(dd(e.since,today())); }); });
   const paidIp = ipcs.filter(i=>i.paidOn&&i.subOn), cyc = paidIp.length ? sum(paidIp, i=>dd(i.subOn,i.paidOn))/paidIp.length : null;
   const undated = ls.filter(l=>!lineDates(l)).length;
+  if (merged){ kp.splice(2,1); kp[1][0] = 'Certified and paid'; kp[1][3] = fP(pct)+' of revised'; }
+  const rep12 = certReport(ipcs), stat = statusCard(open);
   m.innerHTML = `<div class="crh"><h1>${fP(pct)} certified · SAR ${fmt(t.rem)} to go · ${nAct} critical items</h1><span class="mut sm">${esc(scopeText())} · SAR million · ${fD(today())}</span></div>
-  <div class="crk">${kp.map(k=>`<div class="crc kk ${k[4]}"><div class="l">${esc(k[0])}</div><div class="v">${esc(k[1])}</div><span class="crt"><i style="width:${Math.min(100,k[2])}%"></i></span><div class="s">${esc(k[3])}</div></div>`).join('')}</div>
+  ${card('Portfolio summary', `<div class="sum">${kp.map(k=>`<div class="kk ${k[4]}"><div class="l">${esc(k[0])}</div><div class="v">${esc(k[1])}</div><div class="s">${esc(k[3])}</div></div>`).join('')}</div>`)}
+  <div class="crg2">${rep12}${stat}</div>
+  ${ongoingList(open)}
   <div class="crg2">
     ${card('Certification forecast, next 12 months', `<p class="mut sm" style="margin:-6px 0 10px">${fM1(f12)} total · ${fM1(f3)} in the next 3 months · cash out about ${c.payTerm} days after approval</p>
       <div class="crcol">${fc.map((x,i)=>`<div data-tip="${esc(mLab(x.m)+': SAR '+fF(x.v))}"><span>${fM0(x.v)}</span><i style="height:${x.v/fmx*170}px" class="${i<3?'':'dim'}"></i><em>${mLab(x.m).slice(0,3)}</em></div>`).join('')}</div>`)}
@@ -778,6 +885,8 @@ function vDash(m, al){
   m.querySelectorAll('.mr[data-proj]').forEach(e => e.onclick = () => { F.pr = e.dataset.proj; pref('f',F); schedule(); window.scrollTo(0,0); });
   const da = m.querySelector('#dall'); if (da) da.onclick = () => { pref('dashAll', !pref('dashAll')); schedule(); };
   bindProjCard(m);
+  m.querySelectorAll('[data-ong]').forEach(b => b.onclick = () => { pref('ongF', b.dataset.ong); schedule(); });
+  m.querySelectorAll('tr[data-ipc]').forEach(r => { r.onclick = () => openIpc(r.dataset.ipc); r.onkeydown = e => { if (e.key==='Enter') openIpc(r.dataset.ipc); }; });
 }
 const eacWhy = t => [Math.abs(t.pot) > 0 ? 'potential VOs ' + (t.pot < 0 ? '−' : '+') + fM1(Math.abs(t.pot)) : '', Math.abs(t.bc) > 0 ? 'backcharges ' + (t.bc < 0 ? '−' : '+') + fM1(Math.abs(t.bc)) : ''].filter(Boolean).join(' · ') || 'no potential VOs or backcharges';
 const fM1 = n => (num(n)/1e6).toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1});
