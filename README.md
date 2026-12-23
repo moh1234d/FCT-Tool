@@ -12,6 +12,6 @@ Front end of the Delivery Financial Control Tool, served by GitHub Pages.
 
 ## Release note
 
-**Vr.25** (23 Dec 2026): new Contracts page with summary cards, a list with a side panel, a Program filter and back charges.
+**Vr.26** (23 Dec 2026): shared-contract re-split, back charges reduce Remaining, a more careful cash flow forecast and four new alerts.
 
 `version.json` holds the current published version. Update it together with `index.html` on every release: pages that are open on an older version compare themselves with it and show a "newer version available" banner.
