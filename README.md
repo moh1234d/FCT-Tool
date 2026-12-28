@@ -12,6 +12,8 @@ Front end of the Delivery Financial Control Tool, served by GitHub Pages.
 
 ## Release note
 
+**Vr.39** The paid-on date is optional for old payments.
+
 **Vr.38** Record payments that were paid long ago without approval tracking.
 
 **Vr.37** (28 Dec 2026): optional certified-to-date amount on the new contract form.
