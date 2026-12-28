@@ -403,7 +403,7 @@ th{background:var(--bg)}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.32';
+const VERSION = 'Vr.33';
 const PV = '21.1'; /* version of the contract-line parser: the administrator's page re-publishes the lines for restricted users when it changes */
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
@@ -1465,11 +1465,11 @@ function expLabel(o, td){ const s = (o.status||'').toLowerCase(); if (s==='close
   return d < 0 ? 'Expired' : d <= 90 ? 'Expire Within Three Months' : d <= 180 ? 'Expire Within Six Months' : 'Valid More Than Six Months'; }
 function cnParts(o){ return o.shared && Array.isArray(o.parts) && o.parts.length ? o.parts : [{p:o.p, pid:o.pid, pc:o.pc, pct:100}]; }
 function expandNew(){
-  const td = today(), out = [];
+  const td = today(), out = [], have = fileKeys();
   Object.entries(S.cnew||{}).forEach(([id,o]) => { if (!o || !o.pot || o.awardedNo) return;
     out.push({p:o.p, pid:o.pid||o.p, pc:o.pc||'', f:o.f||'', c1:'', c2:'', n:'pot'+id, v:'Not awarded yet', st:o.st||'', ct:o.ct||'Hard', nm:o.nm||'', val:num(o.val), avo:0, pvo:0, rv:num(o.val), cert:0, paid:0, cs:'Potential', cd:o.award||null, stat:'Potential', exp:'', potId:id, cshare:1}); });
   Object.entries(S.cnew||{}).forEach(([id,o]) => { if (!o || !o.cnt) return; const exp = expLabel(o, td);
-    cnParts(o).forEach(z => { const k = num(z.pct)/100;
+    cnParts(o).forEach(z => { if (S.mode === 'online' && have.has(inFileKey(o.cnt, z))) return; const k = num(z.pct)/100;
       out.push({p:z.p, pid:z.pid||z.p, pc:z.pc||'', f:o.f||'', c1:o.cnt, c2:o.cnt, v:o.v||'', st:o.st||'', nm:o.nm||'', val:num(o.val)*k, avo:num(o.avo)*k, pvo:num(o.pvo)*k, sh:1,
         rv:(num(o.val)+num(o.avo))*k, cert:0, paid:0, cshare:k, cs:/^(active|potential|closed)$/i.test(o.cs||'')?o.cs:'Active', cd:o.cd||null, ntp:o.ntp||null, dur:num(o.durM)?num(o.durM)+' Months':null, rc:o.rc||planEnd(o)||null, stat:exp, exp,
         ct:o.ct||'', cc:o.cc||'', vt:o.vtype||'', ref:o.ref||'', added:id, doc:o.docLink||'', terms:{adv:o.adv, advMethod:o.advMethod, ret:o.ret, retCap:o.retCap, payTerm:o.payTerm, reviewDays:o.reviewDays, ld:o.ld}}); }); });
@@ -1587,7 +1587,7 @@ function contractForm(o){
       ob.parts = ps; ob.p = ''; ob.pid = ''; ob.pc = ''; }
     else { if (!fd.p.trim()){ toast('Pick the project.'); f.p.focus(); return; } ob.p = fd.p.trim(); ob.pid = fd.pid.trim() || ob.p; ob.pc = fd.pc.trim(); ob.parts = null; }
     const id = o.id || uid();
-    try{ await put('cnew', id, ob); if (S.mode!=='online') S.cnew[id] = ob; if (o.potId && S.cnew[o.potId]) await markAwarded(o.potId, ob.cnt); toast((isNew ? ob.cnt+' added to the register' : 'Saved') + (contractEx(cfg())(ob) ? '. It is left out of the tool by the stage / cost type / status filter in Settings.' : '')); derive(); const l = D.lines.find(x => x.added===id); if (l) remember('c', l.lk); l ? openLine(l) : closeDr(); schedule(); }catch(err){} };
+    try{ await put('cnew', id, ob); if (S.mode!=='online') S.cnew[id] = ob; if (o.potId && S.cnew[o.potId]) await markAwarded(o.potId, ob.cnt); toast((isNew ? ob.cnt+' added to the register' : 'Saved') + (contractEx(cfg())(ob) ? '. It is left out of the tool by the stage / cost type / status filter in Settings.' : '')); derive(); const l = D.lines.find(x => x.added===id); if (l) remember('c', l.lk); l ? openLine(l) : closeDr(); schedule(); if (S.mode === 'online' && S.isAdmin && cfg().writeBack !== false && wbPending().some(x => x.id === id)) writeBack(); }catch(err){} };
 }
 
 /* ---- New / edit payment (IPC) */
@@ -2124,7 +2124,7 @@ function alCard(c, ro){
   const off = new Set(c.alOff || []);
   return `<section class="card"><h2>Extra alerts</h2><p class="mut sm">Untick an alert to switch it off, or change its limit. Press Save settings to apply.</p>
     ${ALX.map(a => `<div style="margin:10px 0"><label style="display:flex;gap:10px;align-items:flex-start;justify-content:flex-start;text-align:start"><input type="checkbox" style="flex:none;width:18px;min-height:18px;margin-top:2px" data-al="${a.id}" ${off.has(a.id)?'':'checked'} ${ro}><span><b>${esc(a.t)}</b><br><span class="mut sm">${esc(a.d)}</span></span></label>${a.k?`<label class="sm" style="display:flex;gap:8px;align-items:center;margin:4px 0 0 28px">${esc(a.l)} <input type="number" min="0" name="${a.k}" data-allim="${a.k}" value="${num(c[a.k])}" ${ro} style="width:120px"></label>`:''}</div>`).join('')}</section>`; }
-/* ------------------------------------------------------------ Source data (Vr.32): where the figures come from, sync check, change the file */
+/* ------------------------------------------------------------ Source data (Vr.33): where the figures come from, sync check, change the file */
 const SD = {st:null, stBusy:false, stErr:'', open:false, dir:null, busy:'', err:'', chk:null, link:'', prefix:'', man:null};
 const SD_WORKER = 22;
 const whenT = x => x ? new Date(x).toLocaleString('en-GB', {day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'}) : '–';
@@ -2242,10 +2242,11 @@ function vSource(m){
   const tracker = can('imp') && S.canWrite ? `<section class="card exsec"><h2>Payments tracker</h2><p class="mut sm">Browse to a newer copy of the tracker on this device to add or update the payments (IPCs) kept in the tool.</p><p><label class="btn" style="display:inline-flex;align-items:center">Browse for the tracker file<input type="file" accept=".xlsx,.xlsm,.xls" id="sdT" hidden></label></p></section>` : '';
   const local = online ? '' : `<section class="card exsec"><h2>Contracts file</h2>${sdDl([['File in use', (S.meta && S.meta.source) || 'None'], ['Data date', S.meta && S.meta.snapshot ? fD(S.meta.snapshot) : '–'], ['Contract lines', S.rows.length]])}
     ${S.canWrite ? '<p class="mut sm">Browse to the new file on this device. You are asked before the contract lines are replaced; payments and variation orders are kept.</p><p><label class="btn pri" style="display:inline-flex;align-items:center">Browse for the new file<input type="file" accept=".xlsx,.xlsm,.xls" data-imp hidden></label></p>' : ''}</section>`;
-  m.innerHTML = `<div class="head"><div><h1>Source data</h1><p class="mut">Which files the figures come from, whether they are in step, and where to change them.</p></div></div>${online ? sdOnline() : local}${tracker}`;
+  m.innerHTML = `<div class="head"><div><h1>Source data</h1><p class="mut">Which files the figures come from, whether they are in step, and where to change them.</p></div></div>${online ? sdOnline() + wbCard() : local}${tracker}`;
   const on = (id, fn) => { const e = m.querySelector(id); if (e) e.onclick = fn; };
   const t = m.querySelector('#sdT'); if (t) t.onchange = async () => { const f = t.files[0]; t.value = ''; if (f) await importTracker(f); };
   if (!online){ bindImport(m); return; }
+  wbBind(m);
   if (!SD.st && !SD.stBusy) sdStatus();
   on('#sdsync', sdSync); on('#sdst', sdStatus);
   on('#sdbrowse', () => { if (SD.open){ SD.open = false; SD.chk = null; schedule(); } else sdBrowse(SD.dir ? SD.dir.folder.id : ''); });
@@ -2258,6 +2259,182 @@ function vSource(m){
   on('#sdfol', async () => { const p = (m.querySelector('#sdpre').value || '').trim(), n = sdNewest(p); if (!p || !n){ SD.prefix = p; schedule(); return; } if (await ask('Read the newest file starting “' + p + '” in “' + SD.dir.folder.name + '” for all users? Now that is “' + n.name + '”.', 'Use it')) await sdApply({srcFolder: SD.dir.folder.id, srcPrefix: p, srcFileId: ''}, 'Newest “' + p + '” in ' + SD.dir.folder.name); });
   const mf = m.querySelector('#sdmf'), mp = m.querySelector('#sdmp'); if (mf){ mf.oninput = () => SD.man.folder = mf.value; mp.oninput = () => SD.man.prefix = mp.value; }
   on('#sdms', async () => { const fo = (/\/folders\/([\w-]+)/.exec(SD.man.folder) || [])[1] || SD.man.folder.trim(), p = SD.man.prefix.trim(); if (await ask('Change where the contracts are read from, for all users?', 'Change')) await sdApply({srcFolder: fo, srcPrefix: p, srcFileId: ''}, 'Newest “' + (p || 'Delivery Contracts Database') + '”'); });
+}
+
+/* ------------------------------------------------------------ write contracts added in the tool into the contracts database file (Vr.33) */
+const WB_WORKER = 23;
+const WB_HEAD = 'Added by';
+const WB = {busy:false, err:'', done:''};
+function fileKeys(){ return new Set(S.rows.map(r => normCnt(r.c2 || r.c1) + '|' + String(r.pid || r.p || '').trim().toLowerCase())); }
+const inFileKey = (cnt, z) => normCnt(cnt) + '|' + String(z.pid || z.p || '').trim().toLowerCase();
+function wbPending(){
+  const have = fileKeys(), out = [];
+  Object.entries(S.cnew || {}).forEach(([id,o]) => { if (!o || !o.cnt || o.ovr || o.pot) return;
+    cnParts(o).forEach(z => { if (!have.has(inFileKey(o.cnt, z))) out.push({id, o, z}); }); });
+  return out.sort((a,b) => String(a.o.cnt).localeCompare(String(b.o.cnt)));
+}
+/* minimal zip reading and writing: only the parts that change are re-packed, everything else is copied byte for byte */
+const CRCT = (() => { const t = new Uint32Array(256); for (let n=0;n<256;n++){ let c=n; for (let k=0;k<8;k++) c = c&1 ? 0xEDB88320 ^ (c>>>1) : c>>>1; t[n]=c>>>0; } return t; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i=0;i<b.length;i++) c = CRCT[(c ^ b[i]) & 255] ^ (c>>>8); return (c ^ 0xFFFFFFFF) >>> 0; };
+const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+function zipRead(u8){
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength); let e = u8.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('The contracts file is not a readable Excel file.');
+  const n = dv.getUint16(e+10, true); let p = dv.getUint32(e+16, true); const list = [];
+  for (let i=0;i<n;i++){
+    const nl = dv.getUint16(p+28,true), xl = dv.getUint16(p+30,true), cl = dv.getUint16(p+32,true), lo = dv.getUint32(p+42,true);
+    const at = lo + 30 + dv.getUint16(lo+26,true) + dv.getUint16(lo+28,true), size = dv.getUint32(p+20,true);
+    list.push({nameB: u8.subarray(p+46, p+46+nl), name: new TextDecoder().decode(u8.subarray(p+46, p+46+nl)), flags: dv.getUint16(p+8,true), method: dv.getUint16(p+10,true), time: dv.getUint32(p+12,true), crc: dv.getUint32(p+16,true), size, usize: dv.getUint32(p+24,true), data: u8.subarray(at, at+size)});
+    p += 46 + nl + xl + cl;
+  }
+  return list;
+}
+const zipText = async f => new TextDecoder().decode(f.method === 0 ? f.data : await pipe(f.data, new DecompressionStream('deflate-raw')));
+async function zipSet(f, text){ const raw = new TextEncoder().encode(text); f.crc = crc32(raw); f.usize = raw.length; f.data = await pipe(raw, new CompressionStream('deflate-raw')); f.size = f.data.length; f.method = 8; }
+function zipWrite(list){
+  const out = [], cen = []; let off = 0;
+  const head = (len, fn) => { const b = new Uint8Array(len), d = new DataView(b.buffer); fn(d); return b; };
+  for (const f of list){
+    const fl = f.flags & 0x0800, fill = (d, p) => { d.setUint16(p,fl,true); d.setUint16(p+2,f.method,true); d.setUint32(p+4,f.time,true); d.setUint32(p+8,f.crc,true); d.setUint32(p+12,f.size,true); d.setUint32(p+16,f.usize,true); d.setUint16(p+20,f.nameB.length,true); };
+    const lh = head(30, d => { d.setUint32(0,0x04034b50,true); d.setUint16(4,20,true); fill(d,6); });
+    const ch = head(46, d => { d.setUint32(0,0x02014b50,true); d.setUint16(4,20,true); d.setUint16(6,20,true); fill(d,8); d.setUint32(42,off,true); });
+    out.push(lh, f.nameB, f.data); cen.push(ch, f.nameB); off += 30 + f.nameB.length + f.data.length;
+  }
+  const cs = cen.reduce((a,b) => a + b.length, 0);
+  const end = head(22, d => { d.setUint32(0,0x06054b50,true); d.setUint16(8,list.length,true); d.setUint16(10,list.length,true); d.setUint32(12,cs,true); d.setUint32(16,off,true); });
+  return new Blob(out.concat(cen, [end]));
+}
+/* sheet XML */
+const colN = s => [...s].reduce((n,c) => n*26 + c.charCodeAt(0) - 64, 0);
+const colS = n => { let s = ''; while (n > 0){ const m = (n-1) % 26; s = String.fromCharCode(65+m) + s; n = (n-1-m)/26; } return s; };
+const xesc = s => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const rowRe = r => new RegExp('<row r="' + r + '"(?: [^>]*?)?(?:/>|>[\\s\\S]*?</row>)');
+function rowParse(xml, r){
+  const m = rowRe(r).exec(xml); if (!m) return null;
+  const open = /^<row[^>]*?\/?>/.exec(m[0])[0], cells = {};
+  (m[0].match(/<c r="[A-Z]+\d+"(?: [^>]*?)?(?:\/>|>[\s\S]*?<\/c>)/g) || []).forEach(c => cells[/r="([A-Z]+)/.exec(c)[1]] = c);
+  return {all: m[0], at: m.index, open: open.replace(/\/>$/, '>'), cells};
+}
+const styleOf = c => (/ s="(\d+)"/.exec(c || '') || [])[1];
+const hasValue = c => !!c && /<v>[^<]|<is>/.test(c);
+function cellXml(ref, s, v, f){
+  const st = s != null ? ' s="' + s + '"' : '';
+  if (f) return typeof v === 'number' ? `<c r="${ref}"${st}>${f}<v>${v}</v></c>` : `<c r="${ref}"${st} t="str">${f}<v>${xesc(v == null ? '' : v)}</v></c>`;
+  if (v == null || v === '') return `<c r="${ref}"${st}/>`;
+  return typeof v === 'number' ? `<c r="${ref}"${st}><v>${v}</v></c>` : `<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${xesc(v)}</t></is></c>`;
+}
+async function wbBuild(X, buf, items, by){
+  const u8 = new Uint8Array(buf), zip = zipRead(u8), part = n => zip.find(f => f.name === n);
+  const wbf = part('xl/workbook.xml'), rels = await zipText(part('xl/_rels/workbook.xml.rels')); let wbx = await zipText(wbf);
+  const sheetTag = (wbx.match(/<sheet [^>]*>/g) || []).find(t => / name="Contracts"/.test(t)); if (!sheetTag) throw new Error('No sheet named “Contracts” in the contracts file.');
+  const rid = / r:id="([^"]+)"/.exec(sheetTag)[1];
+  const target = /Target="([^"]+)"/.exec((rels.match(/<Relationship [^>]*>/g) || []).find(t => t.includes('Id="' + rid + '"')))[1];
+  const sf = part(target.startsWith('/') ? target.slice(1) : 'xl/' + target); let xml = await zipText(sf);
+  const wb = X.read(buf, {type:'array', cellDates:true}), ws = wb.Sheets.Contracts, aoa = X.utils.sheet_to_json(ws, {header:1, raw:true, defval:null});
+  const r0 = X.utils.decode_range(ws['!ref']).s, nrm = c => String(c||'').replace(/\s+/g,' ').trim().toLowerCase();
+  const hr = aoa.findIndex((r,i) => i<15 && r && r.some(c => nrm(c)==='contract value') && r.some(c => nrm(c)==='vendor'));
+  if (hr < 0) throw new Error('Could not find the header row in the contracts file.');
+  const H = aoa[hr].map(nrm), col = (...names) => { const i = H.findIndex(h => names.some(n => h === n || (n.endsWith('*') && h.startsWith(n.slice(0,-1))))); return i < 0 ? null : colS(i + r0.c + 1); };
+  const C = {num:col('#'), mk:col('match key*'), cnt:col('cnt #','cnt#','cnt no.','cnt no'), pid:col('id','project id'), pc:col('project no','project number'), f:col('company'), pg:col('program'), p:col('project name'), v:col('vendor'), nm:col('description'), scope:col('scope of work'), cs:col('contract status'),
+    val:col('contract value'), avo:col('approved vos'), pvo:col('potential vos'), rv:col('revised contract value*'), bc:col('backcharge','back charge'), eac:col('estimate at completion'), ct:col('cost type'), cc:col('contract / cost','contract/cost'), note:col(WB_HEAD.toLowerCase())};
+  if (!C.cnt || !C.v || !C.val || !C.p) throw new Error('The contracts file does not have the expected columns (CNT #, Project name, Vendor, Contract Value).');
+  const headRow = hr + r0.r + 1;
+  if (!C.note) C.note = colS(Math.max(...aoa[hr].map((h,i) => h == null || h === '' ? 0 : i + r0.c + 1)) + 1);
+  const used = c => c ? colN(c) - 1 - r0.c : -1;
+  let last = hr; aoa.forEach((r,i) => { if (i > hr && r && [C.cnt, C.v, C.val, C.p].some(c => r[used(c)] != null && r[used(c)] !== '')) last = i; });
+  const lastRow = last + r0.r + 1, tpl = rowParse(xml, lastRow) || {open:'<row r="0">', cells:{}};
+  const z = colS(colN(C.note));
+  /* header of the note column */
+  const hrw = rowParse(xml, headRow);
+  if (!hrw) throw new Error('Could not read the header row of the contracts file.');
+  if (!hasValue(hrw.cells[z])) xml = putRow(xml, headRow, hrw, {[z]: cellXml(z + headRow, styleOf(hrw.cells[colS(colN(z)-1)]), WB_HEAD)});
+  /* put the column wide enough to read */
+  xml = xml.replace(/<col [^>]*\/>/g, t => { const a = +/min="(\d+)"/.exec(t)[1], b = +/max="(\d+)"/.exec(t)[1], n = colN(z); if (n < a || n > b) return t;
+    const mk = (x,y,w) => x > y ? '' : t.replace(/min="\d+"/, 'min="'+x+'"').replace(/max="\d+"/, 'max="'+y+'"').replace(/width="[^"]*"/, m => w ? 'width="'+w+'"' : m); return mk(a, n-1) + mk(n, n, 44) + mk(n+1, b); });
+  const day = new Date().toLocaleDateString('en-GB', {day:'2-digit', month:'short', year:'numeric'});
+  const progOf = pid => { const r = S.rows.find(x => String(x.pid||'') === String(pid||'') && x.pg); return r ? r.pg : ''; };
+  let count = aoa.slice(hr+1, last+1).filter(r => r && r[used(C.p)] != null && r[used(C.nm)] != null).length;
+  items.forEach((it, i) => {
+    const r = lastRow + 1 + i, o = it.o, p = it.z, k = num(p.pct == null ? 100 : p.pct) / 100, m = /(\d+)\s*$/.exec(o.cnt);
+    const cur = rowParse(xml, r);
+    if (cur && [C.cnt, C.v, C.val, C.p, C.nm].some(c => c && hasValue(cur.cells[c]))) throw new Error('Row ' + r + ' of the contracts file is not empty, so nothing was written.');
+    const val = Math.round(num(o.val) * k * 100) / 100, avo = Math.round(num(o.avo) * k * 100) / 100, pvo = Math.round(num(o.pvo) * k * 100) / 100;
+    const cs = /^(active|potential|closed)$/i.test(o.cs || '') ? o.cs : /^closed$/i.test(o.status || '') ? 'Closed' : 'Active';
+    const V = {mk: m && /^CNT/i.test(o.cnt) ? +m[1] : o.cnt, cnt: o.cnt, pid: p.pid || p.p || '', pc: p.pc || '', f: o.f || '', pg: progOf(p.pid) || '', p: p.p || '', v: o.v || '', nm: o.nm || '', cs, val, avo: avo || null, pvo: pvo || null, ct: o.ct || '', cc: o.cc || '',
+      note: 'Added by the FCT tool on ' + day + (by ? ' (' + by + ')' : '')};
+    const cells = {};
+    const set = (key, v, f) => { const c = key === 'note' ? z : C[key]; if (!c) return; const s = key === 'note' ? styleOf(tpl.cells[C.p]) : styleOf(tpl.cells[c]) || styleOf(cur && cur.cells[c]); cells[c] = cellXml(c + r, s, v, f); };
+    ['mk','cnt','pid','pg','p','v','nm','cs','val','avo','pvo','ct','cc','note'].forEach(key => set(key, V[key]));
+    /* keep the look-up formulas of the file for project number and company, when it has them */
+    ['pc','f'].forEach(key => { const c = C[key], t = c && tpl.cells[c], fm = t && /<f[^>]*>[\s\S]*?<\/f>/.exec(t);
+      set(key, V[key], fm && !/t="shared"/.test(fm[0]) ? fm[0].replace(new RegExp('(\\$?[A-Z]{1,2}\\$?)' + lastRow + '(?!\\d)', 'g'), '$1' + r) : null); });
+    if (C.rv) set('rv', val + avo, `<f>${C.avo}${r}+${C.val}${r}</f>`);
+    if (C.eac) set('eac', val + avo + pvo, `<f>${C.rv}${r}+${C.pvo}${r}+${C.bc}${r}</f>`);
+    if (C.num && !(cur && /<f/.test(cur.cells[C.num] || ''))) set('num', ++count, `<f>IF($${C.nm}${r}="","",SUBTOTAL(103,$${C.nm}$${headRow+1}:$${C.nm}${r}))</f>`);
+    /* cells the file prepares in advance (numbering, reconcile date) stay; blank formatted cells take the row style */
+    Object.keys(tpl.cells).forEach(c => { if (!cells[c] && !(cur && /<f/.test(cur.cells[c] || ''))) cells[c] = cellXml(c + r, styleOf(tpl.cells[c]), null); });
+    const open = tpl.open.replace(/ r="\d+"/, ' r="' + r + '"').replace(/ hidden="[^"]*"/, '').replace(/ spans="[^"]*"/, '');
+    xml = putRow(xml, r, {open, cells: cur ? cur.cells : {}, at: cur && cur.at, all: cur && cur.all}, cells);
+  });
+  const endRow = lastRow + items.length;
+  const grow = ref => ref.replace(/^(\$?[A-Z]+\$?\d+:\$?)([A-Z]+)(\$?)(\d+)$/, (m,a,c,d,n) => a + (colN(z) > colN(c) ? z : c) + d + Math.max(+n, endRow));
+  xml = xml.replace(/(<(?:autoFilter|dimension) ref=")([^"]+)/g, (m,a,ref) => a + grow(ref));
+  wbx = wbx.replace(/(<definedName [^>]*name="_xlnm\._FilterDatabase"[^>]*>)([^<]*?!)([^<]+)(<\/definedName>)/, (m,a,s,ref,b) => (wbx.includes('name="Contracts"') && /Contracts/.test(s)) ? a + s + grow(ref) + b : m);
+  wbx = /<calcPr [^>]*fullCalcOnLoad=/.test(wbx) ? wbx : wbx.replace(/<calcPr /, '<calcPr fullCalcOnLoad="1" ');
+  await zipSet(sf, xml); await zipSet(wbf, wbx);
+  return zipWrite(zip);
+}
+function putRow(xml, r, row, cells){
+  const all = Object.assign({}, row.cells, cells), body = Object.keys(all).sort((a,b) => colN(a) - colN(b)).map(k => all[k]).join('');
+  const out = row.open.replace(/ spans="[^"]*"/, '') + body + '</row>';
+  if (row.all) return xml.slice(0, row.at) + out + xml.slice(row.at + row.all.length);
+  const re = /<row r="(\d+)"/g; let m; while ((m = re.exec(xml))) if (+m[1] > r) return xml.slice(0, m.index) + out + xml.slice(m.index);
+  return xml.replace('</sheetData>', () => out + '</sheetData>').replace('<sheetData/>', () => '<sheetData>' + out + '</sheetData>');
+}
+async function writeBack(){
+  if (S.mode !== 'online' || !S.isAdmin || WB.busy) return;
+  if (vnum(ON.workerV) < WB_WORKER){ toast('Saved in the tool. It will go into the contracts database after the server is updated to Vr.' + WB_WORKER + '.'); return; }
+  WB.busy = true; WB.err = ''; WB.done = ''; schedule();
+  try{
+    const r = await apiFetch('/api/contracts');
+    if (!r.ok){ let m = ''; try{ m = (await r.json()).error; }catch(e){} throw new Error(m || 'Could not read the contracts file.'); }
+    const id = r.headers.get('X-File-Id'), mod = r.headers.get('X-File-Modified'), name = decodeURIComponent(r.headers.get('X-File-Name') || '');
+    const buf = await r.arrayBuffer(), X = await loadX(), keep = parseContracts.diag;
+    const before = parseContracts(X, buf.slice(0)); S.rows = before;
+    const items = wbPending();
+    if (!items.length){ WB.done = 'Every contract added in the tool is already in the file.'; parseContracts.diag = keep; }
+    else {
+      const blob = await wbBuild(X, buf, items, (ON.me && ON.me.name) || ON.user);
+      const after = parseContracts(X, await blob.arrayBuffer()); parseContracts.diag = keep;
+      const sum = (a,k) => Math.round(a.reduce((t,o) => t + num(o[k]), 0));
+      const added = items.reduce((t,it) => t + num(it.o.val) * num(it.z.pct == null ? 100 : it.z.pct) / 100, 0);
+      const keys = new Set(after.map(o => normCnt(o.c2 || o.c1) + '|' + String(o.pid || o.p || '').trim().toLowerCase()));
+      /* nothing is sent unless the new file reads back exactly as the old one plus the new lines */
+      if (after.length !== before.length + items.length || Math.abs(sum(after,'val') - sum(before,'val') - added) > 2 || sum(after,'cert') !== sum(before,'cert') || !items.every(it => keys.has(inFileKey(it.o.cnt, it.z))))
+        throw new Error('The safety check failed, so the file was not changed.');
+      const up = await apiFetch('/api/contracts?id=' + encodeURIComponent(id) + '&mod=' + encodeURIComponent(mod), {method:'POST', headers:{'Content-Type':'application/octet-stream'}, body: blob});
+      let j = {}; try{ j = await up.json(); }catch(e){}
+      if (!up.ok || j.error) throw new Error(j.error || ('Server error ' + up.status));
+      const list = [...new Set(items.map(it => it.o.cnt))].join(', ');
+      WB.done = list + ' added to ' + name + '.'; actLog('writeback', WB.done); toast(WB.done);
+    }
+    ON.snapMeta = null; await loadOnlineContracts(); SD.st = null;
+  }catch(e){ WB.err = e.message; toast('Not added to the contracts database: ' + e.message); try{ await loadOnlineContracts(); }catch(_){} }
+  WB.busy = false; schedule();
+}
+function wbCard(){
+  const list = wbPending(), auto = cfg().writeBack !== false, old = vnum(ON.workerV) < WB_WORKER;
+  return `<section class="card exsec"><h2>Contracts added in the tool</h2>
+    <p class="mut sm">New contracts are written into the contracts file, on the next empty row, with the note “Added by the FCT tool” and the date. Payments (IPCs) and variation orders stay in the FCT Database.</p>
+    <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="wbauto" ${auto ? 'checked' : ''}> Add each new contract to the file when an administrator saves it</label>
+    ${old ? `<p class="note">Writing to the file needs the server (Cloudflare Worker) at Vr.${WB_WORKER}; it is ${esc(ON.workerV)}.</p>` : ''}
+    ${WB.err ? `<p class="tc">${esc(WB.err)}</p>` : ''}${WB.done ? `<p>${esc(WB.done)}</p>` : ''}
+    ${list.length ? `<p><b>${list.length} line${list.length === 1 ? '' : 's'} not in the file yet</b></p><div class="sdlist">${list.map(it => `<div class="sdrow"><div><b>${esc(it.o.cnt)}</b> ${esc(it.o.nm || '')}<div class="mut sm">${esc(it.o.v || '')} · ${esc(it.z.p || '')} · SAR ${fF(num(it.o.val) * num(it.z.pct == null ? 100 : it.z.pct) / 100)}</div></div></div>`).join('')}</div>
+      <div class="acts" style="margin-top:12px"><button class="btn pri" type="button" id="wbgo" ${old || WB.busy ? 'disabled' : ''}>${WB.busy ? 'Writing…' : 'Add to the contracts database'}</button></div>` : '<p>Nothing is waiting: every contract added in the tool is in the file.</p>'}</section>`;
+}
+function wbBind(m){
+  const a = m.querySelector('#wbauto'); if (a) a.onchange = async () => { const o = Object.assign({}, S.cfg || {}, {writeBack: a.checked}); try{ await put('config','settings',o); S.cfg = o; toast('Saved'); }catch(e){} };
+  const g = m.querySelector('#wbgo'); if (g) g.onclick = async () => { const n = wbPending(); if (await ask('Write ' + [...new Set(n.map(it => it.o.cnt))].join(', ') + ' into the contracts database file on Google Drive?', 'Write to the file')) await writeBack(); };
 }
 
 function srcCard(c, ro){
@@ -2340,7 +2517,7 @@ function vSetup(m){
     const o = {paidBasis:fd.paidBasis, capCert:fd.capCert==='1', payTerm:num(fd.payTerm), reviewDays:Math.max(1,num(fd.reviewDays)||45), reviewEnd:fd.reviewEnd||'pay', vat:num(fd.vat), voAmber:num(fd.voAmber), voRed:num(fd.voRed), lowDone:Math.min(100,Math.max(0,num(fd.lowDone))), lowDoneMin:Math.max(0,num(fd.lowDoneMin)), dupDec:c.dupDec||{}, potInEac:fd.potInEac==='1', fcMin:Math.max(1,num(fd.fcMin)), fcUnd:Math.max(1,num(fd.fcUnd)), subDays:num(fd.subDays), startStage:Math.min(stages.length-1,Math.max(0,num(fd.startStage)-1)), docTypes:c.docTypes||DEF.docTypes, vendorTypes:c.vendorTypes||DEF.vendorTypes, stages, causes:m.querySelector('#causes').value.split('\n').map(x=>x.trim()).filter(Boolean), upd:new Date().toISOString()};
     o.verMin = fd.verMin === undefined || fd.verMin === '' ? 10 : Math.min(1440, Math.max(0, num(fd.verMin)));
     o.cxStage = cxUn('st'); o.cxCost = cxUn('ct'); o.cxStat = cxUn('cs');
-    { const sf = m.querySelector('[name=srcFolder]'), sp = m.querySelector('[name=srcPrefix]'); o.srcFolder = sf ? ((/\/folders\/([\w-]+)/.exec(sf.value) || [])[1] || sf.value.trim()) : (c.srcFolder || ''); o.srcPrefix = sp ? sp.value.trim() : (c.srcPrefix || ''); } o.srcFileId = c.srcFileId || ''; o.srcHist = c.srcHist || []; o.chkOff = [...m.querySelectorAll('input[data-chk]')].filter(x => !x.checked).map(x => x.dataset.chk);
+    { const sf = m.querySelector('[name=srcFolder]'), sp = m.querySelector('[name=srcPrefix]'); o.srcFolder = sf ? ((/\/folders\/([\w-]+)/.exec(sf.value) || [])[1] || sf.value.trim()) : (c.srcFolder || ''); o.srcPrefix = sp ? sp.value.trim() : (c.srcPrefix || ''); } o.writeBack = c.writeBack !== false; o.srcFileId = c.srcFileId || ''; o.srcHist = c.srcHist || []; o.chkOff = [...m.querySelectorAll('input[data-chk]')].filter(x => !x.checked).map(x => x.dataset.chk);
     { const L = rawLines(), a = new Set(o.cxStage), b = new Set(o.cxCost), d = new Set(o.cxStat); if (L.length && !L.some(l => !(a.has(l.st||'') || b.has(l.ct||'') || d.has(l.cs||''))) && !(await ask('These choices leave no contracts in the tool. Save anyway?','Save'))) return; }
     if (c.logKeepDays) o.logKeepDays = c.logKeepDays;
     o.fcUndMode = fd.fcUndMode || 'spread'; o.fcClosed = fd.fcClosed || 'out'; o.bcRemain = fd.bcRemain !== '0'; o.resplit = String(fd.resplit||'').trim(); o.coMerge = fd.coMerge !== '0'; o.coSame = String(fd.coSame||'').trim();
@@ -2349,7 +2526,7 @@ function vSetup(m){
     o.req = [...m.querySelectorAll('input[data-req]')].filter(x=>x.checked).map(x=>x.dataset.req);
     const srcChg = S.mode === 'online' && (o.srcFolder !== (c.srcFolder||'') || o.srcPrefix !== (c.srcPrefix||''));
     try{ await put('config','settings',o); if (srcChg) setTimeout(() => refreshOnline(true), 400); S.cfg=o; toast('Settings saved'); schedule(); }catch(e){} };
-  m.querySelector('#sdef').onclick = async () => { if (await ask('Restore the default rules and stages?','Restore')){ const o = JSON.parse(JSON.stringify(DEF)), k = cfg(); ['srcFolder','srcPrefix','srcFileId','srcHist'].forEach(x => { if (k[x]) o[x] = k[x]; }); try{ await put('config','settings',o); S.cfg=o; toast('Defaults restored'); schedule(); }catch(e){} } };
+  m.querySelector('#sdef').onclick = async () => { if (await ask('Restore the default rules and stages?','Restore')){ const o = JSON.parse(JSON.stringify(DEF)), k = cfg(); ['srcFolder','srcPrefix','srcFileId','srcHist'].forEach(x => { if (k[x]) o[x] = k[x]; }); if (k.writeBack === false) o.writeBack = false; try{ await put('config','settings',o); S.cfg=o; toast('Defaults restored'); schedule(); }catch(e){} } };
 }
 
 /* ------------------------------------------------------------ Excel import / export */
@@ -2668,7 +2845,7 @@ function usersBox(sec){
 
 /* ------------------------------------------------------------ activity logging, sync status and Users page (Vr.13) */
 const ACT = { q: [], busy: false, last: '', iv: null };
-const NEEDS_WORKER = 22; // oldest server version (Vr.NN) this page works with
+const NEEDS_WORKER = 23; // oldest server version (Vr.NN) this page works with
 const vnum = v => parseInt(String(v || '').replace(/\D/g, ''), 10) || 0;
 function devShort(){ const ua = navigator.userAgent || ''; const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : 'Other'; const br = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : /Firefox\//.test(ua) ? 'Firefox' : ''; return os + (br ? ' ' + br : ''); }
 function actLog(k, d){

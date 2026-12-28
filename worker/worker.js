@@ -1,12 +1,13 @@
-// FCT Tool API - Cloudflare Worker (Vr.22)
+// FCT Tool API - Cloudflare Worker (Vr.23)
 // Reads the contracts file from Google Drive and keeps the tool's records in the "FCT Database" Google Sheet.
 // Secrets: GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN, TOKEN_SECRET, ADMIN_PASS
 // Vars: GOOGLE_CLIENT_ID, FCT_SHEET_ID, ALLOWED_ORIGINS (comma separated), optional ACT_SHEET_ID.
 // Contracts source (Vr.20): the newest file whose name starts with the prefix, in the Drive folder. Defaults below; an administrator can change both in Settings (saved as srcFolder / srcPrefix). DRIVE_CONTRACTS_FILE is no longer used.
 // Vr.22: the administrator can browse Drive for the contracts file (/api/files), check a file before using it (/api/contracts?id=) and fix the tool to one file (saved as srcFileId).
+// Vr.23: the administrator's page can write contracts added in the tool back into the contracts file (POST /api/contracts). Needs a refresh token with the full Drive scope.
 // The activity log lives in its own Google Sheet "FCT Activity Log" (created next to the FCT Database on first use).
 
-const VER = 'Vr.22';
+const VER = 'Vr.23';
 const TABS = { cnew: 'Contracts added', ipcs: 'IPCs', vos: 'VOs', config: 'Config', users: 'Users', log: 'Change log', snap: 'Lines cache' };
 const ACT_TAB = 'Activity log', ACT_NAME = 'FCT Activity Log', ACT_HEAD = ['when', 'user', 'action', 'page', 'details', 'device'];
 let actRef = null, actP = null;
@@ -64,7 +65,20 @@ export default {
         if (pick && !me.admin) return json({ error: 'Administrators only' }, 403);
         const f = pick ? await fileById(env, pick) : await contractsFile(env);
         const r = await gfetch(env, 'https://www.googleapis.com/drive/v3/files/' + f.id + '?alt=media&supportsAllDrives=true');
-        return new Response(r.body, { headers: { ...cors, 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store', 'X-File-Name': encodeURIComponent(f.name || ''), 'X-File-Modified': f.modifiedTime || '', 'Access-Control-Expose-Headers': 'X-File-Name, X-File-Modified' } });
+        return new Response(r.body, { headers: { ...cors, 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store', 'X-File-Name': encodeURIComponent(f.name || ''), 'X-File-Modified': f.modifiedTime || '', 'X-File-Id': f.id, 'Access-Control-Expose-Headers': 'X-File-Name, X-File-Modified, X-File-Id' } });
+      }
+      if (p === '/api/contracts' && req.method === 'POST') {
+        if (!me.admin) return json({ error: 'Administrators only' }, 403);
+        const cur = await contractsFile(env);
+        if (cur.id !== url.searchParams.get('id') || cur.modifiedTime !== url.searchParams.get('mod')) return json({ error: 'The contracts file changed while it was being prepared. Nothing was written; try again.' }, 409);
+        const body = new Uint8Array(await req.arrayBuffer());
+        if (body.length < 1000 || body.length > 25e6 || body[0] !== 0x50 || body[1] !== 0x4B) return json({ error: 'That is not an Excel file.' }, 400);
+        const type = /\.xlsm$/i.test(cur.name) ? XL_TYPES[1] : XL_TYPES[0];
+        let w;
+        try { w = await (await gfetch(env, 'https://www.googleapis.com/upload/drive/v3/files/' + cur.id + '?uploadType=media&supportsAllDrives=true&fields=modifiedTime', { method: 'PATCH', headers: { 'Content-Type': type }, body })).json(); }
+        catch (e) { const m = String(e.message || e); if (/403|insufficient/i.test(m)) return json({ error: 'Google did not allow the change. The refresh token needs the full Drive permission (https://www.googleapis.com/auth/drive) and the account needs edit access to the file.' }, 403); throw e; }
+        await logChange(env, me.user, 'save', 'contracts file', cur.name, { bytes: body.length });
+        return json({ ok: true, modifiedTime: w.modifiedTime });
       }
       if (p === '/api/files' && req.method === 'GET') {
         if (!me.admin) return json({ error: 'Administrators only' }, 403);
