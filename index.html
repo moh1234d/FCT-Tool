@@ -403,7 +403,7 @@ th{background:var(--bg)}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.34';
+const VERSION = 'Vr.35';
 const PV = '21.1'; /* version of the contract-line parser: the administrator's page re-publishes the lines for restricted users when it changes */
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
@@ -1475,7 +1475,7 @@ function expandNew(){
     cnParts(o).forEach(z => { if (S.mode === 'online' && have.has(inFileKey(o.cnt, z))) return; const k = num(z.pct)/100;
       out.push({p:z.p, pid:z.pid||z.p, pc:z.pc||'', f:o.f||'', c1:o.cnt, c2:o.cnt, v:o.v||'', st:o.st||'', nm:o.nm||'', val:num(o.val)*k, avo:num(o.avo)*k, pvo:num(o.pvo)*k, sh:1,
         rv:(num(o.val)+num(o.avo))*k, cert:0, paid:0, cshare:k, cs:/^(active|potential|closed)$/i.test(o.cs||'')?o.cs:'Active', cd:o.cd||null, ntp:o.ntp||null, dur:num(o.durM)?num(o.durM)+' Months':null, rc:o.rc||planEnd(o)||null, stat:exp, exp,
-        ct:o.ct||'', cc:o.cc||'', vt:o.vtype||'', ref:o.ref||'', added:id, doc:o.docLink||'', terms:{adv:o.adv, advMethod:o.advMethod, ret:o.ret, retCap:o.retCap, payTerm:o.payTerm, reviewDays:o.reviewDays, ld:o.ld}}); }); });
+        ct:o.ct||'', cc:o.cc||'', cg:o.ccat||ccatDefault(o.ct), vt:o.vtype||'', ref:o.ref||'', added:id, doc:o.docLink||'', terms:{adv:o.adv, advMethod:o.advMethod, ret:o.ret, retCap:o.retCap, payTerm:o.payTerm, reviewDays:o.reviewDays, ld:o.ld}}); }); });
   return out;
 }
 const ck = (cls, t) => `<div class="ck ${cls}"><span aria-hidden="true">${cls==='bad'?'✕':cls==='wn'?'!':cls==='ok'?'✓':'•'}</span><span>${t}</span></div>`;
@@ -1486,6 +1486,11 @@ function lineFor(lk){ if (!lk) return null; if (D.byLk[lk]) return D.byLk[lk];
   if (/\|\*$/.test(lk)){ const no = lk.slice(0,-2), ls = D.lines.filter(l => l.no===no); if (!ls.length) return null;
     const s = k => ls.reduce((a,l)=>a+num(l[k]),0); return Object.assign({}, ls[0], {p:ls.length+' projects (shared)', pid:'', val:s('val'), revised:s('revised'), certRaw:s('certRaw'), certified:s('certified'), voAppr:s('voAppr'), voPend:s('voPend'), avo:s('avo'), voGrowth:s('val')>0?(s('avo')+s('voAppr')+s('voPend'))/s('val')*100:0}); }
   return null; }
+
+/* cost categories: the list in Settings, otherwise the standard two plus those in the contracts file */
+function ccatList(){ const c = cfg().costCats, seen = new Set(), base = c && c.length ? c : ['Hard Cost','Supervision / PMC', ...uniqOf('cg')];
+  return base.filter(x => { const k = String(x).trim().toLowerCase(); if (!k || seen.has(k)) return false; seen.add(k); return true; }); }
+function ccatDefault(ct){ const want = /^hard$/i.test(ct || '') ? 'hard cost' : /^soft$/i.test(ct || '') ? 'supervision / pmc' : ''; return ccatList().find(x => x.toLowerCase() === want) || ''; }
 
 /* ---- New / edit contract */
 function contractForm(o){
@@ -1506,6 +1511,7 @@ function contractForm(o){
     <label>Duration (months)<input name="durM" type="number" step="1" min="0" value="${esc(o.durM??'')}"></label>
     <label>Stage<select name="st">${selOpts(uniqOf('st'), o.st||'Construction')}</select></label>
     <label>Cost type<select name="ct">${selOpts(uniqOf('ct'), o.ct||'Hard')}</select></label>
+    <label>Cost category<select name="ccat">${selOpts(['', ...ccatList()], o.ccat || ccatDefault(o.ct||'Hard'))}</select></label>
     <details class="more"><summary>More details (company, dates, payment terms, notes)</summary><div class="fg">
     <label>Company<select name="f">${selOpts(uniqOf('f'), f0)}</select></label>
     <label>Vendor type<select name="vtype">${selOpts(c.vendorTypes||DEF.vendorTypes, o.vtype||'Contractor')}</select></label>
@@ -1569,9 +1575,10 @@ function contractForm(o){
   f.p.addEventListener('change', () => { pick(f.p, f.pid, f.pc); if (!pl.find(q=>q.p===f.p.value.trim())){ f.pid.value = ''; f.pc.value = ''; } coinfo(); upd(); });
   const vsim = vendorCombo(f.v, $('#vsim'), () => upd()); coinfo();
   if (f.copyFrom) f.copyFrom.addEventListener('change', () => { const l = lineFor(D.labToLk[f.copyFrom.value]); if (!l) return; const src = l.added ? S.cnew[l.added] : {}; const set = (k,v) => { if (v!=null && v!=='' && f.elements[k]){ const e = f.elements[k]; if (e.tagName==='SELECT' && ![...e.options].some(q=>q.value===String(v))) e.add(new Option(v)); e.value = v; } };
-    set('v', l.v); set('p', l.p); set('pid', l.pid); set('pc', l.pc); set('st', l.st); set('ct', l.ct); set('cc', l.cc); ['vtype','adv','advMethod','ret','retCap','payTerm','reviewDays','ld'].forEach(k => set(k, src[k])); coinfo(); vsim(); upd(); toast('Copied from '+l.no+'. Change the number, name and value.'); });
+    set('v', l.v); set('p', l.p); set('pid', l.pid); set('pc', l.pc); set('st', l.st); set('ct', l.ct); set('ccat', l.cg); set('cc', l.cc); ['vtype','adv','advMethod','ret','retCap','payTerm','reviewDays','ld'].forEach(k => set(k, src[k])); coinfo(); vsim(); upd(); toast('Copied from '+l.no+'. Change the number, name and value.'); });
   f.shared.onchange = () => { mode(); upd(); };
   $('#padd').onclick = () => { prows.insertAdjacentHTML('beforeend', partRow({p:'',pct:''})); bindRows(); prows.lastElementChild.querySelector('input').focus(); };
+  f.ct.addEventListener('change', () => { const k = ccatDefault(f.ct.value); if (k && !o.ccat) f.ccat.value = k; });
   f.addEventListener('input', upd); bindRows(); mode(); upd();
   $('#cncan').onclick = () => isNew ? closeDr() : openLine(((D.lines.find(l=>l.added===o.id))||{}).lk);
   const dl = $('#cndel'); if (dl) dl.onclick = async () => {
@@ -1582,7 +1589,7 @@ function contractForm(o){
     if (r.clash){ toast('That contract number is already used.'); f.cnt.focus(); return; }
     for (const [k,lab] of [['v','the vendor'],['nm','the contract name'],['val','the contract value'],['durM','the duration']]) if (reqd(k) && !String(fd[k]||'').trim()){ toast('Enter '+lab+'.'); f.elements[k].focus(); return; }
     if (!linkOk(fd.docLink)){ toast('Check the document link.'); f.docLink.focus(); return; }
-    const ob = {cnt:fd.cnt.trim(), f:fd.f, nm:fd.nm.trim(), v:fd.v.trim(), vtype:fd.vtype, st:fd.st, ct:fd.ct, cc:fd.cc, ref:fd.ref.trim(), shared:r.sh,
+    const ob = {cnt:fd.cnt.trim(), f:fd.f, nm:fd.nm.trim(), v:fd.v.trim(), vtype:fd.vtype, st:fd.st, ct:fd.ct, ccat:fd.ccat, cc:fd.cc, ref:fd.ref.trim(), shared:r.sh,
       val:num(fd.val), avo:num(fd.avo), pvo:num(fd.pvo), adv:num(fd.adv), advMethod:fd.advMethod, ret:num(fd.ret), retCap:num(fd.retCap), payTerm:num(fd.payTerm), reviewDays:num(fd.reviewDays)||null, ld:num(fd.ld),
       cd:fd.cd||null, ntp:fd.ntp||null, durM:num(fd.durM)||null, rc:fd.rc||null, status:fd.status, docLink:fd.docLink.trim(), notes:fd.notes, upd:new Date().toISOString(), created:o.created||new Date().toISOString(), by:o.by||S.uid||null};
     if (r.sh){ const ps = readParts(), tot = ps.reduce((a,z)=>a+z.pct,0);
@@ -2127,7 +2134,7 @@ function alCard(c, ro){
   const off = new Set(c.alOff || []);
   return `<section class="card"><h2>Extra alerts</h2><p class="mut sm">Untick an alert to switch it off, or change its limit. Press Save settings to apply.</p>
     ${ALX.map(a => `<div style="margin:10px 0"><label style="display:flex;gap:10px;align-items:flex-start;justify-content:flex-start;text-align:start"><input type="checkbox" style="flex:none;width:18px;min-height:18px;margin-top:2px" data-al="${a.id}" ${off.has(a.id)?'':'checked'} ${ro}><span><b>${esc(a.t)}</b><br><span class="mut sm">${esc(a.d)}</span></span></label>${a.k?`<label class="sm" style="display:flex;gap:8px;align-items:center;margin:4px 0 0 28px">${esc(a.l)} <input type="number" min="0" name="${a.k}" data-allim="${a.k}" value="${num(c[a.k])}" ${ro} style="width:120px"></label>`:''}</div>`).join('')}</section>`; }
-/* ------------------------------------------------------------ Source data (Vr.34): where the figures come from, sync check, change the file */
+/* ------------------------------------------------------------ Source data (Vr.35): where the figures come from, sync check, change the file */
 const SD = {st:null, stBusy:false, stErr:'', open:false, dir:null, busy:'', err:'', chk:null, link:'', prefix:'', man:null};
 const SD_WORKER = 22;
 const whenT = x => x ? new Date(x).toLocaleString('en-GB', {day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'}) : '–';
@@ -2264,7 +2271,7 @@ function vSource(m){
   on('#sdms', async () => { const fo = (/\/folders\/([\w-]+)/.exec(SD.man.folder) || [])[1] || SD.man.folder.trim(), p = SD.man.prefix.trim(); if (await ask('Change where the contracts are read from, for all users?', 'Change')) await sdApply({srcFolder: fo, srcPrefix: p, srcFileId: ''}, 'Newest “' + (p || 'Delivery Contracts Database') + '”'); });
 }
 
-/* ------------------------------------------------------------ write contracts added in the tool into the contracts database file (Vr.33, certified Vr.34) */
+/* ------------------------------------------------------------ write contracts added in the tool into the contracts database file (Vr.33, certified Vr.34, cost category Vr.35) */
 const WB_WORKER = 23;
 const WB_HEAD = 'Added by';
 const WB = {busy:false, err:'', done:''};
@@ -2276,21 +2283,25 @@ function wbPending(){
     cnParts(o).forEach(z => { if (!have.has(inFileKey(o.cnt, z))) out.push({id, o, z}); }); });
   return out.sort((a,b) => String(a.o.cnt).localeCompare(String(b.o.cnt)));
 }
-/* certified to date of the rows the tool added, taken from their payments */
-function wbCertUpdates(){
+/* certified to date (from the payments) and a missing cost category of the rows the tool added */
+function wbRowUpdates(){
   const out = [];
   S.rows.forEach(row => { if (!row.tool) return; const cnt = normCnt(row.c2 || row.c1), pid = String(row.pid || row.p || '').trim().toLowerCase();
     const l = D.lines.find(x => !x.added && !x.potLine && normCnt(x.no) === cnt && String(x.pid || x.p || '').trim().toLowerCase() === pid);
     const c = l ? Math.round(num(l.ipcCert) * 100) / 100 : 0;
-    if (c > 0 && Math.abs(c - num(row.cert)) > 0.5) out.push({cnt: row.c2 || row.c1, pid: row.pid || row.p || '', p: row.p || '', old: num(row.cert), cert: c}); });
+    const u = {cnt: row.c2 || row.c1, pid: row.pid || row.p || '', p: row.p || ''};
+    if (c > 0 && Math.abs(c - num(row.cert)) > 0.5){ u.old = num(row.cert); u.cert = c; }
+    if (!row.cg){ const o = Object.values(S.cnew || {}).find(x => x && x.cnt && normCnt(x.cnt) === cnt), k = (o && o.ccat) || ccatDefault(row.ct); if (k) u.cat = k; }
+    if (u.cert != null || u.cat) out.push(u); });
   return out;
 }
+const wbUpText = u => [u.cert != null ? 'Certified: SAR ' + fF(u.old) + ' in the file, SAR ' + fF(u.cert) + ' from the payments' : '', u.cat ? 'Cost category: ' + u.cat : ''].filter(Boolean).join(' · ');
 let wbTimer = null;
 function wbAutoSoon(){ clearTimeout(wbTimer); wbTimer = setTimeout(wbAuto, 4000); }
 function wbAuto(){
   if (S.mode !== 'online' || !S.isAdmin || !S.loaded || S.err || cfg().writeBack === false || vnum(ON.workerV) < WB_WORKER) return;
   if (WB.busy){ wbAutoSoon(); return; }
-  derive(); const ups = wbCertUpdates(), sig = JSON.stringify(ups);
+  derive(); const ups = wbRowUpdates(), sig = JSON.stringify(ups);
   if (!ups.length || sig === WB.tried) return; /* a change that failed is not retried on its own */
   WB.tried = sig; writeBack(true);
 }
@@ -2357,7 +2368,7 @@ async function wbBuild(X, buf, items, by, ups){
   if (hr < 0) throw new Error('Could not find the header row in the contracts file.');
   const H = aoa[hr].map(nrm), col = (...names) => { const i = H.findIndex(h => names.some(n => h === n || (n.endsWith('*') && h.startsWith(n.slice(0,-1))))); return i < 0 ? null : colS(i + r0.c + 1); };
   const C = {num:col('#'), mk:col('match key*'), cnt:col('cnt #','cnt#','cnt no.','cnt no'), pid:col('id','project id'), pc:col('project no','project number'), f:col('company'), pg:col('program'), p:col('project name'), v:col('vendor'), nm:col('description'), scope:col('scope of work'), cs:col('contract status'),
-    val:col('contract value'), cert:col('certified'), avo:col('approved vos'), pvo:col('potential vos'), rv:col('revised contract value*'), bc:col('backcharge','back charge'), eac:col('estimate at completion'), ct:col('cost type'), cc:col('contract / cost','contract/cost'), note:col(WB_HEAD.toLowerCase())};
+    val:col('contract value'), cert:col('certified'), avo:col('approved vos'), pvo:col('potential vos'), rv:col('revised contract value*'), bc:col('backcharge','back charge'), eac:col('estimate at completion'), ct:col('cost type'), cc:col('contract / cost','contract/cost'), cat:col('cost category'), note:col(WB_HEAD.toLowerCase())};
   if (!C.cnt || !C.v || !C.val || !C.p) throw new Error('The contracts file does not have the expected columns (CNT #, Project name, Vendor, Contract Value).');
   const headRow = hr + r0.r + 1;
   if (!C.note) C.note = colS(Math.max(...aoa[hr].map((h,i) => h == null || h === '' ? 0 : i + r0.c + 1)) + 1);
@@ -2381,11 +2392,11 @@ async function wbBuild(X, buf, items, by, ups){
     if (cur && [C.cnt, C.v, C.val, C.p, C.nm].some(c => c && hasValue(cur.cells[c]))) throw new Error('Row ' + r + ' of the contracts file is not empty, so nothing was written.');
     const val = Math.round(num(o.val) * k * 100) / 100, avo = Math.round(num(o.avo) * k * 100) / 100, pvo = Math.round(num(o.pvo) * k * 100) / 100;
     const cs = /^(active|potential|closed)$/i.test(o.cs || '') ? o.cs : /^closed$/i.test(o.status || '') ? 'Closed' : 'Active';
-    const V = {mk: m && /^CNT/i.test(o.cnt) ? +m[1] : o.cnt, cnt: o.cnt, pid: p.pid || p.p || '', pc: p.pc || '', f: o.f || '', pg: progOf(p.pid) || '', p: p.p || '', v: o.v || '', nm: o.nm || '', cs, val, avo: avo || null, pvo: pvo || null, ct: o.ct || '', cc: o.cc || '',
+    const V = {mk: m && /^CNT/i.test(o.cnt) ? +m[1] : o.cnt, cnt: o.cnt, pid: p.pid || p.p || '', pc: p.pc || '', f: o.f || '', pg: progOf(p.pid) || '', p: p.p || '', v: o.v || '', nm: o.nm || '', cs, val, avo: avo || null, pvo: pvo || null, ct: o.ct || '', cc: o.cc || '', cat: o.ccat || ccatDefault(o.ct),
       note: 'Added by the FCT tool on ' + day + (by ? ' (' + by + ')' : '')};
     const cells = {};
     const set = (key, v, f) => { const c = key === 'note' ? z : C[key]; if (!c) return; const s = key === 'note' ? styleOf(tpl.cells[C.p]) : styleOf(tpl.cells[c]) || styleOf(cur && cur.cells[c]); cells[c] = cellXml(c + r, s, v, f); };
-    ['mk','cnt','pid','pg','p','v','nm','cs','val','avo','pvo','ct','cc','note'].forEach(key => set(key, V[key]));
+    ['mk','cnt','pid','pg','p','v','nm','cs','val','avo','pvo','ct','cc','cat','note'].forEach(key => set(key, V[key]));
     if (C.cert && it.cert > 0) set('cert', it.cert);
     /* keep the look-up formulas of the file for project number and company, when it has them */
     ['pc','f'].forEach(key => { const c = C[key], t = c && tpl.cells[c], fm = t && /<f[^>]*>[\s\S]*?<\/f>/.exec(t);
@@ -2400,9 +2411,12 @@ async function wbBuild(X, buf, items, by, ups){
   });
   for (const u of ups || []){
     const i = aoa.findIndex((a,k) => k > hr && a && normCnt(a[used(C.cnt)]) === normCnt(u.cnt) && String(a[used(C.pid)] || a[used(C.p)] || '').trim().toLowerCase() === String(u.pid).trim().toLowerCase() && /^Added by the FCT tool/.test(String(a[used(z)] || '')));
-    if (i < 0 || !C.cert) throw new Error('Could not find the row of ' + u.cnt + ' to update its certified amount.');
-    const r = i + r0.r + 1, row = rowParse(xml, r);
-    xml = putRow(xml, r, row, {[C.cert]: cellXml(C.cert + r, styleOf(row.cells[C.cert]) || styleOf(tpl.cells[C.cert]), u.cert)});
+    if (i < 0 || (u.cert != null && !C.cert)) throw new Error('Could not find the row of ' + u.cnt + ' to update it.');
+    const r = i + r0.r + 1, row = rowParse(xml, r), upd = {};
+    const put1 = (c, v) => { upd[c] = cellXml(c + r, styleOf(row.cells[c]) || styleOf(tpl.cells[c]), v); };
+    if (u.cert != null) put1(C.cert, u.cert);
+    if (u.cat && C.cat) put1(C.cat, u.cat);
+    xml = putRow(xml, r, row, upd);
   }
   const endRow = lastRow + items.length;
   const grow = ref => ref.replace(/^(\$?[A-Z]+\$?\d+:\$?)([A-Z]+)(\$?)(\d+)$/, (m,a,c,d,n) => a + (colN(z) > colN(c) ? z : c) + d + Math.max(+n, endRow));
@@ -2429,7 +2443,7 @@ async function writeBack(certOnly){
     const id = r.headers.get('X-File-Id'), mod = r.headers.get('X-File-Modified'), name = decodeURIComponent(r.headers.get('X-File-Name') || '');
     const buf = await r.arrayBuffer(), X = await loadX(), keep = parseContracts.diag;
     const before = parseContracts(X, buf.slice(0)); S.rows = before; derive();
-    const ups = wbCertUpdates(), items = certOnly ? [] : wbPending();
+    const ups = wbRowUpdates(), items = certOnly ? [] : wbPending();
     items.forEach(it => { const l = D.lines.find(x => x.added === it.id && String(x.pid || x.p) === String(it.z.pid || it.z.p)); it.cert = l ? Math.round(num(l.ipcCert) * 100) / 100 : 0; });
     if (!items.length && !ups.length){ WB.done = 'The contracts file already has everything from the tool.'; parseContracts.diag = keep; }
     else {
@@ -2439,12 +2453,12 @@ async function writeBack(certOnly){
       const added = items.reduce((t,it) => t + num(it.o.val) * num(it.z.pct == null ? 100 : it.z.pct) / 100, 0);
       const keys = new Set(after.map(o => normCnt(o.c2 || o.c1) + '|' + String(o.pid || o.p || '').trim().toLowerCase()));
       /* nothing is sent unless the new file reads back exactly as the old one plus the new lines */
-      if (after.length !== before.length + items.length || Math.abs(sum(after,'val') - sum(before,'val') - added) > 2 || Math.abs(sum(after,'cert') - sum(before,'cert') - ups.reduce((t,u) => t + u.cert - u.old, 0) - items.reduce((t,it) => t + it.cert, 0)) > 2 || !items.every(it => keys.has(inFileKey(it.o.cnt, it.z))))
+      if (after.length !== before.length + items.length || Math.abs(sum(after,'val') - sum(before,'val') - added) > 2 || Math.abs(sum(after,'cert') - sum(before,'cert') - ups.reduce((t,u) => t + (u.cert != null ? u.cert - u.old : 0), 0) - items.reduce((t,it) => t + it.cert, 0)) > 2 || !items.every(it => keys.has(inFileKey(it.o.cnt, it.z))))
         throw new Error('The safety check failed, so the file was not changed.');
       const up = await apiFetch('/api/contracts?id=' + encodeURIComponent(id) + '&mod=' + encodeURIComponent(mod), {method:'POST', headers:{'Content-Type':'application/octet-stream'}, body: blob});
       let j = {}; try{ j = await up.json(); }catch(e){}
       if (!up.ok || j.error) throw new Error(j.error || ('Server error ' + up.status));
-      WB.done = [items.length ? [...new Set(items.map(it => it.o.cnt))].join(', ') + ' added' : '', ups.length ? 'certified amount updated for ' + [...new Set(ups.map(u => u.cnt))].join(', ') : ''].filter(Boolean).join('; ') + ' in ' + name + '.';
+      WB.done = [items.length ? [...new Set(items.map(it => it.o.cnt))].join(', ') + ' added' : '', ups.length ? 'details updated for ' + [...new Set(ups.map(u => u.cnt))].join(', ') : ''].filter(Boolean).join('; ') + ' in ' + name + '.';
       WB.tried = ''; actLog('writeback', WB.done); toast(WB.done);
     }
     ON.snapMeta = null; await loadOnlineContracts(); SD.st = null;
@@ -2452,19 +2466,19 @@ async function writeBack(certOnly){
   WB.busy = false; schedule();
 }
 function wbCard(){
-  const list = wbPending(), ups = wbCertUpdates(), auto = cfg().writeBack !== false, old = vnum(ON.workerV) < WB_WORKER;
+  const list = wbPending(), ups = wbRowUpdates(), auto = cfg().writeBack !== false, old = vnum(ON.workerV) < WB_WORKER;
   return `<section class="card exsec"><h2>Contracts added in the tool</h2>
     <p class="mut sm">New contracts are written into the contracts file, on the next empty row, with the note “Added by the FCT tool” and the date. Payments (IPCs) and variation orders stay in the FCT Database; for these contracts, the certified amount to date is also written to the file and kept up to date.</p>
     <label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" id="wbauto" ${auto ? 'checked' : ''}> Write new contracts and their certified amounts to the file automatically (while an administrator has the tool open)</label>
     ${old ? `<p class="note">Writing to the file needs the server (Cloudflare Worker) at Vr.${WB_WORKER}; it is ${esc(ON.workerV)}.</p>` : ''}
     ${WB.err ? `<p class="tc">${esc(WB.err)}</p>` : ''}${WB.done ? `<p>${esc(WB.done)}</p>` : ''}
     ${list.length ? `<p><b>${list.length} line${list.length === 1 ? '' : 's'} not in the file yet</b></p><div class="sdlist">${list.map(it => `<div class="sdrow"><div><b>${esc(it.o.cnt)}</b> ${esc(it.o.nm || '')}<div class="mut sm">${esc(it.o.v || '')} · ${esc(it.z.p || '')} · SAR ${fF(num(it.o.val) * num(it.z.pct == null ? 100 : it.z.pct) / 100)}</div></div></div>`).join('')}</div>` : ''}
-    ${ups.length ? `<p><b>Certified amounts to update</b></p><div class="sdlist">${ups.map(u => `<div class="sdrow"><div><b>${esc(u.cnt)}</b> ${esc(u.p)}<div class="mut sm">In the file SAR ${fF(u.old)} · from the payments SAR ${fF(u.cert)}</div></div></div>`).join('')}</div>` : ''}
+    ${ups.length ? `<p><b>Rows to update</b></p><div class="sdlist">${ups.map(u => `<div class="sdrow"><div><b>${esc(u.cnt)}</b> ${esc(u.p)}<div class="mut sm">${esc(wbUpText(u))}</div></div></div>`).join('')}</div>` : ''}
     ${list.length || ups.length ? `<div class="acts" style="margin-top:12px"><button class="btn pri" type="button" id="wbgo" ${old || WB.busy ? 'disabled' : ''}>${WB.busy ? 'Writing…' : 'Write to the contracts database'}</button></div>` : '<p>Nothing is waiting: the file has every contract added in the tool.</p>'}</section>`;
 }
 function wbBind(m){
   const a = m.querySelector('#wbauto'); if (a) a.onchange = async () => { const o = Object.assign({}, S.cfg || {}, {writeBack: a.checked}); try{ await put('config','settings',o); S.cfg = o; toast('Saved'); }catch(e){} };
-  const g = m.querySelector('#wbgo'); if (g) g.onclick = async () => { const n = wbPending().map(it => it.o.cnt).concat(wbCertUpdates().map(u => u.cnt)); if (await ask('Write ' + [...new Set(n)].join(', ') + ' into the contracts database file on Google Drive?', 'Write to the file')) await writeBack(); };
+  const g = m.querySelector('#wbgo'); if (g) g.onclick = async () => { const n = wbPending().map(it => it.o.cnt).concat(wbRowUpdates().map(u => u.cnt)); if (await ask('Write ' + [...new Set(n)].join(', ') + ' into the contracts database file on Google Drive?', 'Write to the file')) await writeBack(); };
 }
 
 function srcCard(c, ro){
@@ -2515,6 +2529,7 @@ function vSetup(m){
     <p class="mut sm">Phase: neighbouring steps with the same phase are grouped on the Executive IPC tracker.</p>
     ${ro?'':'<button class="btn" type="button" id="sadd">Add stage</button>'}
     <p class="note">Open IPCs keep their stage number; reorder stages before logging IPCs.</p></section>
+  <section class="card"><h2>Cost categories</h2><label class="sm mut">One per line; used by the new contract form<textarea id="ccats" ${ro}>${esc(ccatList().join('\n'))}</textarea></label></section>
   <section class="card"><h2>Variation causes</h2><label class="sm mut">One per line<textarea id="causes" ${ro}>${esc(c.causes.join('\n'))}</textarea></label></section>
   ${ro?'':'<div class="acts"><button class="btn pri" id="ssave" type="button">Save settings</button><button class="btn" id="sdef" type="button">Restore defaults</button></div>'}
   </div><div>
@@ -2544,7 +2559,7 @@ function vSetup(m){
   m.querySelector('#ssave').onclick = async () => { const fd = Object.fromEntries(new FormData(m.querySelector('#rf'))); stages = readStages();
     if (stages.filter(s=>s.t==='pay').length!==1 || stages.filter(s=>s.t==='certify').length>1 || stages.filter(s=>s.t==='approve').length>1){ toast('Set one Payment stage, and at most one Certification and one Final approval stage.'); return; }
     const pI = stages.findIndex(s=>s.t==='pay'); if (stages.some((s,k)=>(s.t==='certify'||s.t==='approve') && k>pI)){ toast('Certification and Final approval must come before Payment.'); return; }
-    const o = {paidBasis:fd.paidBasis, capCert:fd.capCert==='1', payTerm:num(fd.payTerm), reviewDays:Math.max(1,num(fd.reviewDays)||45), reviewEnd:fd.reviewEnd||'pay', vat:num(fd.vat), voAmber:num(fd.voAmber), voRed:num(fd.voRed), lowDone:Math.min(100,Math.max(0,num(fd.lowDone))), lowDoneMin:Math.max(0,num(fd.lowDoneMin)), dupDec:c.dupDec||{}, potInEac:fd.potInEac==='1', fcMin:Math.max(1,num(fd.fcMin)), fcUnd:Math.max(1,num(fd.fcUnd)), subDays:num(fd.subDays), startStage:Math.min(stages.length-1,Math.max(0,num(fd.startStage)-1)), docTypes:c.docTypes||DEF.docTypes, vendorTypes:c.vendorTypes||DEF.vendorTypes, stages, causes:m.querySelector('#causes').value.split('\n').map(x=>x.trim()).filter(Boolean), upd:new Date().toISOString()};
+    const o = {paidBasis:fd.paidBasis, capCert:fd.capCert==='1', payTerm:num(fd.payTerm), reviewDays:Math.max(1,num(fd.reviewDays)||45), reviewEnd:fd.reviewEnd||'pay', vat:num(fd.vat), voAmber:num(fd.voAmber), voRed:num(fd.voRed), lowDone:Math.min(100,Math.max(0,num(fd.lowDone))), lowDoneMin:Math.max(0,num(fd.lowDoneMin)), dupDec:c.dupDec||{}, potInEac:fd.potInEac==='1', fcMin:Math.max(1,num(fd.fcMin)), fcUnd:Math.max(1,num(fd.fcUnd)), subDays:num(fd.subDays), startStage:Math.min(stages.length-1,Math.max(0,num(fd.startStage)-1)), docTypes:c.docTypes||DEF.docTypes, vendorTypes:c.vendorTypes||DEF.vendorTypes, stages, costCats:m.querySelector('#ccats').value.split('\n').map(x=>x.trim()).filter(Boolean), causes:m.querySelector('#causes').value.split('\n').map(x=>x.trim()).filter(Boolean), upd:new Date().toISOString()};
     o.verMin = fd.verMin === undefined || fd.verMin === '' ? 10 : Math.min(1440, Math.max(0, num(fd.verMin)));
     o.cxStage = cxUn('st'); o.cxCost = cxUn('ct'); o.cxStat = cxUn('cs');
     { const sf = m.querySelector('[name=srcFolder]'), sp = m.querySelector('[name=srcPrefix]'); o.srcFolder = sf ? ((/\/folders\/([\w-]+)/.exec(sf.value) || [])[1] || sf.value.trim()) : (c.srcFolder || ''); o.srcPrefix = sp ? sp.value.trim() : (c.srcPrefix || ''); } o.writeBack = c.writeBack !== false; o.srcFileId = c.srcFileId || ''; o.srcHist = c.srcHist || []; o.chkOff = [...m.querySelectorAll('input[data-chk]')].filter(x => !x.checked).map(x => x.dataset.chk);

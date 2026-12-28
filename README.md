@@ -12,6 +12,8 @@ Front end of the Delivery Financial Control Tool, served by GitHub Pages.
 
 ## Release note
 
+**Vr.35** (28 Dec 2026): cost category for new contracts, written into the contracts file.
+
 **Vr.34** (28 Dec 2026): certified amount of tool-added contracts is written into the contracts file.
 
 **Vr.33** (28 Dec 2026): contracts added in the tool are written into the contracts file; Worker Vr.23.
