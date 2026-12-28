@@ -402,7 +402,7 @@ th{background:var(--bg)}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.37';
+const VERSION = 'Vr.38';
 const PV = '21.1'; /* version of the contract-line parser: the administrator's page re-publishes the lines for restricted users when it changes */
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
@@ -622,7 +622,7 @@ function derive(){
       i.shares = i.defShares.map(x => Object.assign({}, x, {pct: ov ? num(i.alloc[x.pid]) : x.pct})); i.manual = !!ov; }
     else i.shares = i.line ? [{lk:i.lk, p:i.line.p, pid:i.line.pid||i.line.p, pct:100}] : [];
     const last = h[h.length-1]; i.pend = !!(last && last.pend && !i.done); i.since = last ? (last.pend ? last.since : last.in) : i.subOn; i.days = i.done ? 0 : Math.max(0, dd(i.since || td, td));
-    const base0 = !i.line ? 0 : i.split ? (() => { const cl = lines.filter(l => l.no===i.lk.slice(0,-2)), sc = cl.reduce((a,l)=>a+num(l.cshare),0); return sc > 0 ? cl.reduce((a,l)=>a+num(l.cert),0) / sc : 0; })() : num(i.line.cert);
+    const base0 = !i.line || i.hisPaid ? 0 : i.split ? (() => { const cl = lines.filter(l => l.no===i.lk.slice(0,-2)), sc = cl.reduce((a,l)=>a+num(l.cshare),0); return sc > 0 ? cl.reduce((a,l)=>a+num(l.cert),0) / sc : 0; })() : num(i.line.cert);
     const prev = i.prevO != null ? num(i.prevO) : (i.line ? ipcs.filter(x => x.lk===i.lk && x.id!==i.id && x.certOn && (!i.certOn || x.certOn < i.certOn || (x.certOn===i.certOn && x.no < i.no))).reduce((m,x)=>Math.max(m,num(x.certCum)), base0) : 0);
     const rawThis = i.certOn ? num(i.certCum) - prev : 0; i.prevCert = prev; i.certAdj = rawThis < 0 ? rawThis : 0; i.certThis = Math.max(0, rawThis); /* below zero = the cumulative amount is under what the database already shows */
     i.net = i.certThis - num(i.adv) - num(i.ret) - num(i.ded); i.vatAmt = i.vatO != null ? num(i.vatO) : i.net * num(i.vat ?? c.vat) / 100;
@@ -635,7 +635,7 @@ function derive(){
       const lastOut = h.length ? h[h.length-1].out : null;
       let endOn = c.reviewEnd==='approve' ? i.apprOn : c.reviewEnd==='certify' ? i.certOn : i.paidOn; if (!endOn && i.done) endOn = lastOut || null;
       i.revDays = rd; i.revDue = vs ? addD(vs, rd) : null; i.revEnd = endOn || null; i.revUsed = vs ? Math.max(0, dd(vs, endOn || td)) : 0; i.revLeft = rd - i.revUsed;
-      i.revSt = !vs ? '' : endOn ? (i.revUsed > rd ? 'Closed late' : 'Closed in time') : i.revUsed > rd ? 'Beyond period' : i.revLeft <= 7 ? 'Due soon' : 'Within period'; }
+      i.revSt = !vs || i.hisPaid ? '' : endOn ? (i.revUsed > rd ? 'Closed late' : 'Closed in time') : i.revUsed > rd ? 'Beyond period' : i.revLeft <= 7 ? 'Due soon' : 'Within period'; }
     i.docSt = i.done || i.paidOn ? 'Closed' : 'Open';
     const dueFrom = i.apprOn || i.certOn; i.payLate = dueFrom && !i.paidOn ? dd(dueFrom, td) > num(c.payTerm) : false;
     i.val = num(i.netVat) || (i.certOn ? i.certThis : num(i.claimThis));
@@ -779,8 +779,8 @@ function projCardHtml(head){
     const where = i.paidOn ? 'Paid' : i.done ? 'Closed' : i.where;
     const sub2 = i.paidOn ? 'paid '+fD(i.paidOn) : i.done ? '' : i.pend ? 'waiting since '+fD(since) : i.returned ? 'returned '+fD(since) : 'at this step since '+fD(since);
     const over = isOpen ? i.days - num(i.tgt) : 0;
-    const delay = isOpen ? (over > 0 ? '+'+over+' d' : 'on time') : (i.paidOn ? dM(i.subOn, i.paidOn)+' d' : '–');
-    const d2 = isOpen ? i.days+' d at step · '+dM(i.subOn, td)+' d total' : i.paidOn ? 'submission to payment' : '';
+    const delay = isOpen ? (over > 0 ? '+'+over+' d' : 'on time') : (i.paidOn && !i.hisPaid ? dM(i.subOn, i.paidOn)+' d' : '–');
+    const d2 = isOpen ? i.days+' d at step · '+dM(i.subOn, td)+' d total' : i.paidOn ? (i.hisPaid ? 'recorded as already paid' : 'submission to payment') : '';
     return `<tr data-ipc="${esc(i.id)}"><td><b>${esc(i.vend||'–')}</b><div class="mut sm">${esc(i.cno)}${i.split?' · shared, '+Math.round(k*100)+'% share':''}</div></td>
       <td><b>${esc(i.no)}</b> <span class="mut sm">${esc(i.rev||'')}</span><div class="mut sm">submitted ${fD(i.subOn)}</div></td>
       <td class="num">${i.certOn ? fM1(i.certThis*k) : '<span class="mut" title="Not certified in the tool yet">–</span>'}</td>
@@ -870,7 +870,7 @@ function vExec(m, al){
 const portion = i => i.sv != null && i.val ? i.sv / i.val : 1; /* share of the payment inside the current filters */
 function certReport(ipcs){
   const y = +today().slice(0,4), M = [Array(12).fill(0), Array(12).fill(0)]; let n = 0, days = 0, nd = 0;
-  ipcs.forEach(i => { if (!i.certOn) return; const yy = +String(i.certOn).slice(0,4), k = yy===y ? 0 : yy===y-1 ? 1 : -1; if (k < 0) return; M[k][+String(i.certOn).slice(5,7)-1] += i.certThis * portion(i); if (!k){ n++; if (i.subOn){ days += Math.max(0, dd(i.subOn, i.certOn)); nd++; } } });
+  ipcs.forEach(i => { if (!i.certOn) return; const yy = +String(i.certOn).slice(0,4), k = yy===y ? 0 : yy===y-1 ? 1 : -1; if (k < 0) return; M[k][+String(i.certOn).slice(5,7)-1] += i.certThis * portion(i); if (!k){ n++; if (i.subOn && !i.hisPaid){ days += Math.max(0, dd(i.subOn, i.certOn)); nd++; } } });
   const tot = M[0].reduce((a,b)=>a+b,0), prev = M[1].reduce((a,b)=>a+b,0), mx = Math.max(1, ...M[0], ...M[1]), X = k => 44 + k*(694/11), Yv = v => 190 - v/mx*170, upto = +today().slice(5,7);
   const path = a => a.map((v,k)=>(k?'L':'M')+X(k).toFixed(1)+' '+Yv(v).toFixed(1)).join(''), cur = M[0].slice(0,upto);
   const svg = `<svg viewBox="0 0 760 214" role="img" aria-label="Certified per month, ${y} against ${y-1}">${[0,.5,1].map(f=>`<path d="M44 ${Yv(mx*f)}H748" stroke="var(--line)" stroke-dasharray="4 4" fill="none"/><text x="36" y="${Yv(mx*f)+4}" text-anchor="end" font-size="11" fill="var(--mut)">${fM0(mx*f)}</text>`).join('')}
@@ -945,7 +945,7 @@ function vDash(m, al){
   const within = allSteps.length ? allSteps.filter(s=>!s.t||s.d<=s.t).length/allSteps.length*100 : null;
   const slow = ds.slice().sort((a,b)=>(b.avg||0)-(a.avg||0))[0];
   const gaps = []; ipcs.forEach(i => { const h = i.hist||[]; h.forEach((e,n) => { const nx = h[n+1]; if (e.out && nx && nx.in && !nx.pend) gaps.push(dd(e.out,nx.in)); if (e.pend) gaps.push(dd(e.since,today())); }); });
-  const paidIp = ipcs.filter(i=>i.paidOn&&i.subOn), cyc = paidIp.length ? sum(paidIp, i=>dd(i.subOn,i.paidOn))/paidIp.length : null;
+  const paidIp = ipcs.filter(i=>i.paidOn&&i.subOn&&!i.hisPaid), cyc = paidIp.length ? sum(paidIp, i=>dd(i.subOn,i.paidOn))/paidIp.length : null;
   const undated = ls.filter(l=>!lineDates(l)).length;
   if (merged){ kp.splice(2,1); kp[1][0] = 'Certified and paid'; kp[1][3] = fP(pct)+' of revised'; }
   const rep12 = certReport(ipcs), stat = statusCard(open);
@@ -1223,7 +1223,17 @@ function boardHtml(open){
     + (c.it.length ? c.it.slice().sort((a,b)=>b.days-a.days).map(i => { const late = i.status==='Overdue';
       return `<button class="bcard" data-ipc="${esc(i.id)}" type="button" data-tip="${esc(i.no+' · '+i.cno+'\n'+i.vend+' · '+i.proj+'\nSAR '+fF(i.val)+'\n'+i.days+' days here, target '+(i.tgt||0))}"><span class="bt"><b>${esc(i.no)}</b><span class="dchip ${late?'late':''}">${i.days} d</span></span><span class="sm mut">${esc(i.cno)} · ${esc(i.vend)}</span><span class="bamt">SAR ${fmt(i.val)}</span><span class="bbar"><i class="${late?'late':''}" style="width:${Math.min(100,i.days/mx*100)}%"></i>${i.tgt?`<em style="left:${Math.min(100,i.tgt/mx*100)}%"></em>`:''}</span></button>`; }).join('') : '<div class="bempty">Empty</div>') + '</div>').join('') + '</div>';
 }
+/* Vr.38: payments paid long ago are recorded without the approval route. Needs the import right, because the steps are skipped. */
+const payIdx = () => { const k = D.c.stages.findIndex(x => x.t==='pay'); return k < 0 ? D.c.stages.length-1 : k; };
+function asPaid(o, date, amount, cert){
+  o.hisPaid = true; o.done = true; o.returned = false; o.stage = payIdx(); o.hist = [];
+  o.paidOn = date; o.paidAmt = amount; o.apprOn = o.apprOn || date;
+  if (cert > 0){ o.certCum = cert; o.certOn = o.certOn || date; if (o.vat == null) o.vat = D.c.vat; }
+  o.upd = new Date().toISOString(); return o;
+}
+async function savePaid(id, o, msg){ try{ await put('ipcs', id, o); if (S.mode!=='online') S.ipcs[id] = Object.assign({}, o, {id}); toast(msg); derive(); openIpc(id); }catch(e){} }
 function routeHtml(i, mid=''){
+  if (i.hisPaid) return `<section class="card"><h3>Paid on ${fD(i.paidOn)} · SAR ${fF(i.paidAmt)}</h3><p class="mut sm">Recorded as already paid. No approval route, delay or review period is tracked.</p>${can('imp') && i.prevTrack ? '<div class="acts"><button class="btn" type="button" id="unpaid">Reopen tracking</button></div>' : ''}</section>`;
   const st = D.c.stages, h = i.hist || [], td = today(), cur = num(i.stage), closed = !!(i.done || i.paidOn), sub = num(D.c.subDays ?? 2);
   const start = Math.min(num(D.c.startStage), st.length-1), first = h.length ? Math.min(...h.map(x=>x.s)) : cur;
   const ks = []; for (let k = Math.min(first, start); k < st.length; k++) ks.push(k);
@@ -1287,6 +1297,11 @@ function openIpc(id){
     <p style="margin-top:0">${stTag(i)} <span class="tag">${esc(i.docSt)}</span> </p>
     <dl class="dl">${[['Gross certified, this IPC',i.certOn?'SAR '+fF(i.certThis):'Not certified yet'],['Gross certified to date','SAR '+fF(i.certOn?i.certCum:i.prevCert)],['Net this IPC, with VAT','SAR '+fF(i.netVat)],['Net paid / to be paid to date','SAR '+fF(i.netToDate)]].map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
     ${routeHtml(i, acts)}
+    ${can('imp') && !i.done && !i.paidOn ? `<details class="box"><summary style="cursor:pointer;font-weight:700">Already paid long ago? Close without tracking</summary>
+      <form class="f" id="hpf"><label>Paid on<input type="date" name="d" required max="${today()}"></label>
+      <label>Paid amount (SAR)<input type="number" step="0.01" name="amt" required value="${num(i.netVat).toFixed(2)}"></label>
+      <label class="w">Certified to date (SAR, gross), optional<input type="number" step="0.01" name="cert" value="${esc(i.certCum || i.claimCum || '')}"></label>
+      <div class="w acts"><button class="btn pri" type="submit">Mark as paid</button></div></form></details>` : ''}
     <dl class="dl">${[['Document type',i.docType||'Payment'],['Net amount with VAT','SAR '+fF(i.netVat)],['Receiving reference',i.recvRef||'–'],['Contractor submitted',fD(i.vSub)+(i.vSubEst&&i.vSub?' (first tracker date)':'')],['Contractual review period',i.vSub?(i.revUsed+' of '+i.revDays+' days · due '+fD(i.revDue)+' · '+i.revSt):'–'],['Received',fD(i.subOn)],['Period',i.per||'–'],['Claimed this IPC',i.claimThis?'SAR '+fF(i.claimThis):'–'],['Certified cumulative',i.certOn&&i.certCum?'SAR '+fF(i.certCum):'–'],['Approved (CEO)',fD(i.apprOn)],['Paid',i.paidOn?'SAR '+fF(i.paidAmt)+' on '+fD(i.paidOn):'–'],['Final status',i.final||'–'],['Current status',i.curStatus||'–'],['Days since approval',i.apprOn&&!i.paidOn?dd(i.apprOn,today())+' (term '+D.c.payTerm+')':'–']].map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
     ${i.split?`<div class="box"><h3>Split between projects ${i.manual?'<span class="tag warn">entered manually</span>':'<span class="tag">by contract shares</span>'}</h3><div class="scroll"><table><thead><tr><th>Project</th><th class="num">Share</th><th class="num">Amount (SAR)</th></tr></thead><tbody>${i.shares.filter(x=>x.pct>0).map(x=>`<tr><td>${esc(x.p)}</td><td class="num">${x.pct.toFixed(1)}%</td><td class="num">${fF(i.val*x.pct/100)}</td></tr>`).join('')}</tbody></table></div><p class="note" style="margin-bottom:0">Change it with Edit details if the invoice gives its own breakdown.</p></div>`:''}
     ${!l?`<p class="note">CNT ${esc(i.cnt||'')} was not found in the contracts database, so this payment is not linked to a contract line.</p>`:''}
@@ -1296,6 +1311,15 @@ function openIpc(id){
   const b = $('#dbody');
   const ed = b.querySelector('#ied'); if (ed) ed.onclick = () => ipcForm(Object.assign({}, S.ipcs[id], {id}));
   const ln = b.querySelector('#iln'); if (ln) ln.onclick = () => openLine(l.lk);
+  const hp = b.querySelector('#hpf'); if (hp) hp.onsubmit = async e => { e.preventDefault(); const fd = Object.fromEntries(new FormData(hp));
+    if (!(await ask('Mark '+i.no+' as paid on '+fD(fd.d)+' and stop tracking it?','Mark as paid'))) return;
+    const o = JSON.parse(JSON.stringify(S.ipcs[id])); delete o.id;
+    const keep = {}; ['done','returned','stage','hist','paidOn','paidAmt','apprOn','certOn','certCum'].forEach(k => keep[k] = o[k] === undefined ? null : o[k]);
+    o.prevTrack = keep; await savePaid(id, asPaid(o, fd.d, num(fd.amt), num(fd.cert)), 'Recorded as already paid'); };
+  const up = b.querySelector('#unpaid'); if (up) up.onclick = async () => {
+    if (!(await ask('Reopen '+i.no+' and track it again from where it was?','Reopen'))) return;
+    const o = JSON.parse(JSON.stringify(S.ipcs[id])); delete o.id; Object.assign(o, o.prevTrack, {hisPaid:false, prevTrack:null, upd:new Date().toISOString()});
+    await savePaid(id, o, 'Tracking reopened'); };
   const af = b.querySelector('#adf');
   if (af) af.onsubmit = async e => { e.preventDefault(); const fd = Object.fromEntries(new FormData(af));
     if (fd.certCum && num(fd.certCum) < i.prevCert && !(await ask(`Certified cumulative SAR ${fF(fd.certCum)} is below the previous certified total SAR ${fF(i.prevCert)}. Record it anyway?`,'Record'))) return;
@@ -1611,6 +1635,9 @@ function ipcForm(i){
   <div class="fx"><form class="f" id="ipf">
     <label class="w">Contract number, project or vendor<input name="line" list="lkopts" required value="${esc(D.lkToLab[i.lk]||'')}" placeholder="Type a contract number, project or vendor"></label>${lineOpts()}
     <div class="hint" id="ipinfo"></div>
+    ${isNew && can('imp') ? `<label class="w chk"><input type="checkbox" name="hisPaid"> Already paid long ago: record it only, no approval tracking</label>
+    <label id="hpon" hidden>Paid on<input name="hpDate" type="date" max="${today()}"></label>
+    <label id="hpamt" hidden>Paid amount (SAR), blank = invoice amount<input name="hpAmt" type="number" step="0.01" min="0"></label>` : ''}
     <label>IPC number<input name="no" required value="${esc(i.no||'')}" placeholder="e.g. IPC 6"></label>
     <label><span id="gcl">Gross work done to date</span><input name="grossCum" type="number" step="0.01" min="0" value="${esc((isCert?i.certCum:i.claimCum)??'')}"></label>
     <label>Date received<input name="subOn" type="date" required value="${esc(i.subOn||today())}"></label>
@@ -1645,7 +1672,12 @@ function ipcForm(i){
   </form><aside id="ipchk" aria-live="polite"></aside></div>
   <p class="note">Pick “all projects (shared contract)” for an invoice that covers a contract split between projects. If the payment starts after ${esc((c.stages[cIdx]||{}).n||'PMC review')}, the gross cumulative is recorded as certified; otherwise it is the claimed amount and is certified at that step.</p>`, true);
   const f = $('#ipf'); let lastLk = i.lk;
-  const certNow = () => isNew ? (cIdx >= 0 && num(f.startAt.value) > cIdx) : isCert;
+  const his = () => !!(f.elements.hisPaid && f.elements.hisPaid.checked);
+  const hisMode = () => { const on = his(); if (!f.elements.hisPaid) return;
+    f.querySelector('#hpon').hidden = !on; f.querySelector('#hpamt').hidden = !on; f.hpDate.required = on; f.subOn.required = !on;
+    ['subOn','vendSubOn','startAt'].forEach(k => { const e = f.elements[k]; if (e) e.closest('label').style.display = on ? 'none' : ''; }); };
+  if (f.elements.hisPaid) f.elements.hisPaid.addEventListener('change', () => { hisMode(); upd(false); });
+  const certNow = () => his() ? true : isNew ? (cIdx >= 0 && num(f.startAt.value) > cIdx) : isCert;
   /* a figure is "manual" once typed; until then it follows the calculation */
   const man = {prev:i.prevO!=null, ret:!isNew, adv:!isNew, vatAmt:i.vatO!=null, netVat:!isNew && i.netVat!=null, ntd:i.netToDateO!=null};
   const calc = {};
@@ -1662,7 +1694,7 @@ function ipcForm(i){
     let fd = Object.fromEntries(new FormData(f)); const lk = D.labToLk[fd.line], l = lineFor(lk), out = [];
     if (l && auto && lk !== lastLk){ lastLk = lk;
       if (isNew){ const nos = D.ipcs.filter(y => y.lk===lk || (y.cno===l.no)).map(ipcNo); f.no.value = 'IPC '+((nos.length ? Math.max(...nos) : 0)+1); if (l.vt) f.vendorType.value = l.vt; fd = Object.fromEntries(new FormData(f)); } }
-    const before = x ? (x.certOn ? x.prevCert : (l ? l.certRaw : 0)) : (l ? l.certRaw : 0);
+    const before = x ? (x.certOn ? x.prevCert : (l ? l.certRaw : 0)) : his() ? D.ipcs.filter(y => y.lk===lk && y.certOn && ipcNo(y) < ipcNo({no:fd.no})).reduce((m,y) => Math.max(m, num(y.certCum)), 0) : (l ? l.certRaw : 0);
     show('prev', before, !!l);
     const prev = num(f.prev.value), g = num(fd.grossCum), thisG = g > 0 ? g - prev : 0, t = terms(l);
     let er = thisG * t.ret; if (t.cap != null) er = Math.min(er, t.cap);
@@ -1687,7 +1719,7 @@ function ipcForm(i){
     }
     if (g > 0 && num(fd.netVat) > 0){ const d = num(fd.netVat) - total; out.push(Math.abs(d) > 1 ? ck('wn','Invoice amount differs from the calculation by SAR '+fF(d)+'. Check the invoice or the figures.') : ck('ok','Invoice matches the calculation.')); }
     if (fd.perFrom && fd.perTo && fd.perTo < fd.perFrom) out.push(ck('bad','Period “to” is before “from”.'));
-    if (fd.vendSubOn){ const rdv = num(l && l.terms && num(l.terms.reviewDays) > 0 ? l.terms.reviewDays : (c.reviewDays ?? 45)), due = addD(fd.vendSubOn, rdv), used = dd(fd.vendSubOn, today());
+    if (fd.vendSubOn && !his()){ const rdv = num(l && l.terms && num(l.terms.reviewDays) > 0 ? l.terms.reviewDays : (c.reviewDays ?? 45)), due = addD(fd.vendSubOn, rdv), used = dd(fd.vendSubOn, today());
       if (fd.subOn && fd.subOn < fd.vendSubOn) out.push(ck('bad','The contractor submission date is after the date it was received.'));
       out.push(ck(rdv - used <= 7 ? 'wn' : 'ok', (used > rdv ? 'Already past the contractual review period. ' : '')+'Contractual review period: '+rdv+' days, due '+fD(due)+'.')); }
     if (!linkOk(fd.docLink)) out.push(ck('bad','The document link must start with http:// or https://'));
@@ -1702,7 +1734,7 @@ function ipcForm(i){
   f.onsubmit = async e => { e.preventDefault(); const r = upd(false), fd = Object.fromEntries(new FormData(f)), lk = r.lk;
     if (!lk){ toast('Pick the contract from the list.'); f.line.focus(); return; }
     if (r.bad){ toast('Fix the items marked ✕ in the checks first.'); return; }
-    for (const [k,key,lab] of [['grossCum','grossCum','the gross work done to date'],['netVat','netVat','the invoice amount'],['vendSubOn','vendSubOn','the contractor submission date'],['recvRef','recvRef','the receiving reference']]) if (isNew && reqd(key) && !String(fd[k]||'').trim()){ toast('Enter '+lab+'.'); f.elements[k].closest('details')?.setAttribute('open',''); f.elements[k].focus(); return; }
+    for (const [k,key,lab] of [['grossCum','grossCum','the gross work done to date'],['netVat','netVat','the invoice amount'],['vendSubOn','vendSubOn','the contractor submission date'],['recvRef','recvRef','the receiving reference']]) if (isNew && !his() && reqd(key) && !String(fd[k]||'').trim()){ toast('Enter '+lab+'.'); f.elements[k].closest('details')?.setAttribute('open',''); f.elements[k].focus(); return; }
     const g = num(fd.grossCum), per = (fd.perTo || fd.perFrom || '').slice(0,7) || i.per || '';
     const o = Object.assign({}, S.ipcs[i.id] || {}, {lk, docType:fd.docType, no:fd.no.trim(), rev:fd.rev.trim(), vendorType:fd.vendorType, perFrom:fd.perFrom||null, perTo:fd.perTo||null, per,
       recvRef:fd.recvRef.trim(), subOn:fd.subOn, vendSubOn:fd.vendSubOn||null, adv:num(fd.adv), ret:num(fd.ret), ded:num(fd.ded), netVat: fd.netVat==='' && isNew ? num(r.calc.netVat) : num(fd.netVat), claimThis: g > 0 ? r.thisG : num(i.claimThis),
@@ -1721,7 +1753,12 @@ function ipcForm(i){
     const l = D.byLk[lk] || D.lines.find(q => q.no===lk.slice(0,-2)); if (l){ o.cnt = l.no; o.vendor = l.v || o.vendor; o.pid = lk.endsWith('|*') ? '' : l.pid; }
     delete o.id;
     if (!isNew && !applyStepFix(o, i, f)) return;
-    if (isNew){ const k = num(fd.startAt); o.stage=k; o.hist=[{s:k,in:fd.subOn,by:S.uid}]; o.created=new Date().toISOString(); }
+    if (isNew && his()){ if (!fd.hpDate){ toast('Enter the date it was paid.'); f.hpDate.focus(); return; }
+      if (fd.hpAmt === '' && fd.netVat === ''){ toast('Enter the paid amount or the invoice amount.'); f.hpAmt.focus(); return; }
+      if (fd.netVat === '') o.netVat = num(fd.hpAmt);
+      o.subOn = fd.hpDate; o.vendSubOn = null; o.certOn = null; o.created = new Date().toISOString();
+      asPaid(o, fd.hpDate, fd.hpAmt === '' ? num(o.netVat) : num(fd.hpAmt), g); }
+    else if (isNew){ const k = num(fd.startAt); o.stage=k; o.hist=[{s:k,in:fd.subOn,by:S.uid}]; o.created=new Date().toISOString(); }
     const id = i.id || uid(); try{ await put('ipcs', id, o); toast(isNew?'Payment logged':'Saved'); if (S.mode!=='online') S.ipcs[id] = Object.assign({}, o, {id}); remember('i', id); derive(); openIpc(id); }catch(err){} };
 }
 
@@ -2136,7 +2173,7 @@ function alCard(c, ro){
   const off = new Set(c.alOff || []);
   return `<section class="card"><h2>Extra alerts</h2><p class="mut sm">Untick an alert to switch it off, or change its limit. Press Save settings to apply.</p>
     ${ALX.map(a => `<div style="margin:10px 0"><label style="display:flex;gap:10px;align-items:flex-start;justify-content:flex-start;text-align:start"><input type="checkbox" style="flex:none;width:18px;min-height:18px;margin-top:2px" data-al="${a.id}" ${off.has(a.id)?'':'checked'} ${ro}><span><b>${esc(a.t)}</b><br><span class="mut sm">${esc(a.d)}</span></span></label>${a.k?`<label class="sm" style="display:flex;gap:8px;align-items:center;margin:4px 0 0 28px">${esc(a.l)} <input type="number" min="0" name="${a.k}" data-allim="${a.k}" value="${num(c[a.k])}" ${ro} style="width:120px"></label>`:''}</div>`).join('')}</section>`; }
-/* ------------------------------------------------------------ Source data (Vr.37): where the figures come from, sync check, change the file */
+/* ------------------------------------------------------------ Source data (Vr.38): where the figures come from, sync check, change the file */
 const SD = {st:null, stBusy:false, stErr:'', open:false, dir:null, busy:'', err:'', chk:null, link:'', prefix:'', man:null};
 const SD_WORKER = 22;
 const whenT = x => x ? new Date(x).toLocaleString('en-GB', {day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'}) : '–';

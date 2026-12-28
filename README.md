@@ -12,6 +12,8 @@ Front end of the Delivery Financial Control Tool, served by GitHub Pages.
 
 ## Release note
 
+**Vr.38** Record payments that were paid long ago without approval tracking.
+
 **Vr.37** (28 Dec 2026): optional certified-to-date amount on the new contract form.
 
 **Vr.36** (28 Dec 2026): the Guide button opens a slide presentation (guide.html, PDF copy guide.pdf; made-up demo data only).
