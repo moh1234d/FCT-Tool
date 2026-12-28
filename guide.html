@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>FCT Tool user guide</title>
+<style>
+:root{--navy:#17336f;--ink:#1a2338;--soft:#4c566c;--paper:#f7f8fb;--blue:#1d4ea3}
+.s{font-family:"Inter",Arial,sans-serif;line-height:1.35}
+section{padding:96px 96px 80px;background:var(--paper);color:var(--ink);display:flex;flex-direction:column;gap:40px}
+h2{font-size:60px;line-height:1.1;color:var(--navy)}
+.cols{display:flex;gap:56px}
+.text{width:580px;display:flex;flex-direction:column;gap:28px}
+.text p{font-size:30px}
+.text ul,.text ol{font-size:30px;display:flex;flex-direction:column;gap:18px;padding-left:36px}
+.shots{width:1092px;display:flex;flex-direction:column;gap:24px}
+.shots img{width:1092px;border:2px solid #d5dbe8;border-radius:10px}
+.cover{background:var(--navy);color:#f7f8fb;justify-content:center;gap:36px}
+.cover h1{font-size:120px;line-height:1.05}
+.cover p{font-size:36px;color:#d5def2}
+table{font-size:30px;width:100%}
+th{text-align:left;padding:16px 24px;color:#f7f8fb}
+td{padding:16px 24px;border-bottom:2px solid #d5dbe8}
+
+*{box-sizing:border-box;margin:0;padding:0}
+ul,ol{padding-left:36px}
+section{padding:96px 96px 80px;width:1920px;height:1080px;overflow:hidden}
+.text p{font-size:30px}
+table{border-collapse:collapse}
+body{background:#0e1630}
+nav{position:fixed;left:0;right:0;bottom:0;height:56px;display:flex;gap:10px;align-items:center;justify-content:center;background:#0e1630;color:#d5def2;font:15px Inter,Arial,sans-serif;z-index:2}
+nav button,nav a,nav select{font:600 14px Inter,Arial,sans-serif;color:#fff;background:#24408a;border:0;border-radius:8px;padding:9px 14px;text-decoration:none;cursor:pointer}
+nav select{max-width:300px}
+@media screen and (min-width:901px){
+  body{overflow:hidden;height:100vh}
+  .s{display:none;position:absolute;left:50%;top:calc(50% - 28px);width:1920px;height:1080px;transform:translate(-50%,-50%) scale(var(--k,.5))}
+  .s.on{display:block}
+}
+@media screen and (max-width:900px){
+  body{padding:8px 8px 68px}
+  .s{margin-bottom:10px}
+  section{width:auto!important;height:auto!important;padding:24px 18px!important;gap:16px!important;border-radius:12px}
+  h2{font-size:22px} .cover h1{font-size:34px} .cover p{font-size:16px}
+  .cols{flex-direction:column;gap:16px} .text,.shots{width:auto!important;gap:12px}
+  .text p,.text ul,.text ol{font-size:16px!important;gap:8px} ul,ol{padding-left:22px}
+  img{width:100%!important;height:auto!important;max-width:100%}
+  table{font-size:14px;table-layout:auto} th{width:auto!important} th,td{padding:8px!important}
+  #prev,#next,#num{display:none}
+  nav select{max-width:190px;min-width:0} nav a{white-space:nowrap}
+}
+@media print{
+  @page{size:1920px 1080px;margin:0}
+  nav{display:none} body{background:none}
+  .s{break-after:page;height:1080px;overflow:hidden} .s:last-of-type{break-after:auto}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style></head><body>
+<div class="s"><section id="cover" class="cover">
+<h1>Delivery Financial<br>Control tool</h1>
+<p>How to use it, step by step. Version Vr.36, 28 December 2026</p>
+<p>Screenshots show made-up demo data.</p>
+</section></div>
+<div class="s"><section id="contents">
+<h2>What this guide covers</h2>
+<table><tr style="background:#17336f"><th style="width:430px">Part</th><th style="width:1010px">What you will do</th><th style="width:232px">Slides</th></tr><tr><td>Getting started</td><td>Sign in, find your way, filter</td><td>3 and 4</td></tr><tr><td>Management views</td><td>Executive page and Dashboard</td><td>5 to 7</td></tr><tr><td>Contracts</td><td>Find, add, share between projects, edit</td><td>8 to 11</td></tr><tr><td>Payments (IPCs)</td><td>Log, follow, move and import</td><td>12 to 15</td></tr><tr><td>Variations, cash flow, alerts</td><td>Record changes and act on warnings</td><td>16 to 18</td></tr><tr><td>Administrator</td><td>Users, source data, contracts file, settings</td><td>19 to 22</td></tr><tr><td>Problems</td><td>What to do when something looks wrong</td><td>23</td></tr></table>
+</section></div>
+<div class="s"><section id="signin">
+<h2>Sign in to start</h2>
+<div class="cols"><div class="text"><ol><li>Open the tool link on a computer or phone.</li><li>Type your <b>User name</b> and <b>Passcode</b>.</li><li>Tick <b>Keep me signed in</b> only on your own device.</li><li>Press <b>Sign in</b>. Use <b>Sign out</b> at the top to leave.</li></ol><p>Ask the administrator for your user name and passcode.</p></div><div class="shots"><img src="guide-img/login.jpg" alt="Sign-in screen"></div></div>
+</section></div>
+<div class="s"><section id="screen">
+<h2>Tabs open pages, buttons work everywhere</h2>
+<img src="guide-img/topbar.jpg" alt="Tabs and buttons at the top of the tool" style="width:1472px;border:2px solid #d5dbe8">
+<div class="cols"><div class="text" style="width:1180px"><ul><li><b>+ New</b> adds a contract, payment, variation or potential contract.</li><li><b>Edit</b> changes one you already have.</li><li><b>Guide</b> opens this presentation. <b>Sign out</b> ends your session.</li><li><b>Filters:</b> pick company, program, project, cost type or stage. <b>Clear filters</b> shows all.</li><li>On a phone, swipe the tab bar sideways.</li></ul></div><img src="guide-img/menu_new.jpg" alt="The New menu" style="width:380px;height:399px"></div>
+</section></div>
+<div class="s"><section id="exec">
+<h2>Executive page: the portfolio on one screen</h2>
+<div class="cols"><div class="text"><ol><li>Shows value, certified, paid, forecast at completion and late payments.</li><li>Use <b>1 Portfolio</b>, <b>2 IPC tracker</b> and <b>3 By project</b> to jump between parts.</li><li>Press <b>Print / save as PDF</b> to share it.</li></ol></div><div class="shots"><img src="guide-img/exec.jpg" alt="Executive page"></div></div>
+</section></div>
+<div class="s"><section id="exec2">
+<h2>Find where payments are stuck</h2>
+<div class="cols"><div class="text" style="width:822px"><ol><li>In <b>IPC tracker</b>, each circle is an approval step with the payments waiting there. Red means late.</li><li>In <b>By project</b>, pick a project to see its figures and payments.</li><li>Click a payment row for its details.</li><li><b>Filter the whole view to this project</b> applies it to the page.</li></ol></div><div class="shots" style="width:850px"><img src="guide-img/ex_payments.jpg" alt="IPC process tracker" style="width:850px"><img src="guide-img/ex_project.jpg" alt="Status by project" style="width:850px"></div></div>
+</section></div>
+<div class="s"><section id="dash">
+<h2>Dashboard: the working view</h2>
+<div class="cols"><div class="text"><ul><li><b>Summary:</b> value, certified, paid, estimate at completion.</li><li><b>Certification:</b> by month and the next 12 months.</li><li><b>Ongoing IPCs:</b> what is delayed, where and how long.</li><li><b>Project control matrix:</b> click a project to filter.</li><li><b>Time and VO pressure:</b> expiring contracts, high VO growth.</li><li><b>Payment cycle:</b> steps done on time.</li></ul></div><div class="shots"><img src="guide-img/dashboard.jpg" alt="Dashboard page"></div></div>
+</section></div>
+<div class="s"><section id="find">
+<h2>Find a contract</h2>
+<div class="cols"><div class="text"><ol><li>Type a number, program, project or contractor in the search box.</li><li>Reorder with <b>Sort by</b> and <b>High to low</b>.</li><li>Tick <b>Show lines left out of totals</b> to include hidden lines.</li><li>Click a contract for its summary, then <b>All details</b> for everything.</li><li><b>Export to Excel</b> downloads the list.</li></ol></div><div class="shots"><img src="guide-img/contracts.jpg" alt="Contracts register"></div></div>
+</section></div>
+<div class="s"><section id="add">
+<h2>Add a contract</h2>
+<div class="cols"><div class="text"><ol><li>Press <b>+ New</b>, then <b>New contract</b>.</li><li>Optional: copy from an existing contract.</li><li>Check the contract number and pick the project.</li><li>Enter vendor, name, value without VAT and months.</li><li>Check stage, cost type and cost category.</li><li>Open <b>More details</b> for dates and payment terms.</li><li>Read the <b>Checks</b> box, then press <b>Add contract</b>.</li></ol></div><div class="shots"><img src="guide-img/contract_form.jpg" alt="New contract form"></div></div>
+</section></div>
+<div class="s"><section id="shared">
+<h2>One contract, several projects</h2>
+<div class="cols"><div class="text"><ol><li>In the contract form, tick <b>Shared between several projects</b>.</li><li>Give each project its percentage.</li><li>The percentages must total 100%.</li></ol><p>New contracts are also written into the contracts database file.</p></div><div class="shots"><img src="guide-img/contract_shared.jpg" alt="Shares for a shared contract"></div></div>
+</section></div>
+<div class="s"><section id="detail">
+<h2>Edit, delete or add a potential contract</h2>
+<div class="cols"><div class="text"><ul><li><b>Edit:</b> press <b>Edit</b>, then <b>Edit contract</b>, change the fields and <b>Save changes</b>.</li><li><b>Delete contract</b> appears only for contracts added in the tool. Delete their payments and VOs first.</li><li><b>Potential contract:</b> press <b>+ New</b>, then <b>New potential contract</b>. Enter project, scope, value, award date and cost type.</li><li>A potential contract counts in the estimate at completion only.</li></ul></div><div class="shots"><img src="guide-img/contract_detail.jpg" alt="All details of one contract"></div></div>
+</section></div>
+<div class="s"><section id="pay">
+<h2>Payments follow the approval route</h2>
+<div class="cols"><div class="text"><ul><li>The board has one column per step.</li><li>Each card shows the days waiting. Red is over target.</li><li>Click a card for its route, dates and expected payment date.</li><li>Filter the list by Open, Overdue, Approved not paid, Returned, Paid or All.</li></ul></div><div class="shots"><img src="guide-img/invoices.jpg" alt="Payments board"></div></div>
+</section></div>
+<div class="s"><section id="logpay">
+<h2>Log a new payment</h2>
+<div class="cols"><div class="text"><ol><li>Press <b>New payment</b>.</li><li>Search the contract by number, project or vendor.</li><li>Enter IPC number, gross certified to date and date received.</li><li>Check retention, advance recovery, VAT and net. Change any that differ.</li><li>Press <b>Log payment</b>.</li></ol></div><div class="shots"><img src="guide-img/ipc_form.jpg" alt="New payment form"></div></div>
+</section></div>
+<div class="s"><section id="move">
+<h2>Move a payment to the next step</h2>
+<div class="cols"><div class="text"><ol><li>Click the payment.</li><li>Under <b>Move this payment on</b>, add the date and a comment, then confirm.</li><li><b>Return for correction</b> sends it back.</li><li><b>Edit details</b> changes figures or dates.</li><li><b>Delete</b> removes the payment.</li></ol></div><div class="shots"><img src="guide-img/ipc_detail.jpg" alt="One payment and its approval route"></div></div>
+</section></div>
+<div class="s"><section id="many">
+<h2>Move several, or use the tracker file</h2>
+<div class="cols"><div class="text"><ul><li>Press <b>Move several</b>, set the date, tick the payments and confirm.</li><li><b>Import payments tracker</b> reads your Excel tracker and adds or updates payments.</li><li><b>Export payments tracker</b> downloads them in the same layout.</li></ul></div><div class="shots"><img src="guide-img/ipc_move.jpg" alt="Moving several payments"></div></div>
+</section></div>
+<div class="s"><section id="vo">
+<h2>Record a variation order</h2>
+<div class="cols"><div class="text"><ol><li>Press <b>New VO</b> and search for the contract.</li><li>Enter the title and amount.</li><li>Choose <b>Potential</b> or <b>Approved by KEC</b>, and say where it is now.</li><li>Press <b>Log VO</b>.</li><li>Later, press <b>Edit</b> on its row to update status, amount or dates.</li></ol><p>Filter with the status buttons or search. Charts show status and cause.</p></div><div class="shots"><img src="guide-img/vo_form.jpg" alt="New variation order form"></div></div>
+</section></div>
+<div class="s"><section id="cash">
+<h2>Cash flow: what will be certified</h2>
+<div class="cols"><div class="text"><ul><li>Cards show the amount expected in 3, 6 and 12 months.</li><li>The curve compares planned and forecast certification for dated contracts.</li><li>The chart and table show the next 12 months.</li><li>Undated or overdue contracts are spread over 24 months. Change this in Settings.</li></ul></div><div class="shots"><img src="guide-img/cashflow.jpg" alt="Cash flow page"></div></div>
+</section></div>
+<div class="s"><section id="alerts">
+<h2>Act on alerts</h2>
+<div class="cols"><div class="text"><ol><li>The number on the <b>Alerts</b> tab counts urgent items.</li><li>Alerts are grouped as Critical, Warning and Info.</li><li>Press <b>Open</b> on a line to go to that payment or contract.</li><li>Set the limits in <b>Settings</b>.</li></ol></div><div class="shots"><img src="guide-img/alerts.jpg" alt="Alerts page"></div></div>
+</section></div>
+<div class="s"><section id="users">
+<h2>Administrator: add and manage users</h2>
+<div class="cols"><div class="text"><ul><li>Press <b>+ Add user</b>; enter name, user name and job title.</li><li>Choose <b>Administrator</b>, or <b>Custom</b> and tick projects, pages and actions.</li><li>Set a passcode of 8 or more characters, or <b>Generate</b>.</li><li>Later: <b>Edit</b>, <b>New passcode</b>, <b>Disable</b> or <b>Remove</b>.</li><li><b>Export users to Excel</b> and <b>Export activity log</b> download the records.</li></ul></div><div class="shots"><img src="guide-img/user_form.jpg" alt="Add user form" style="width:1029px;height:724px"></div></div>
+</section></div>
+<div class="s"><section id="source">
+<h2>Administrator: keep the data in sync</h2>
+<div class="cols"><div class="text"><ul><li><b>Sync check</b> shows whether figures match the file on Google Drive.</li><li>Press <b>Read the file again</b> after editing the file.</li><li>To change the file: <b>Browse Google Drive</b>, <b>Check this file</b>, and confirm only if the figures look right.</li><li><b>Browse for the tracker file</b> adds or updates payments from a newer tracker.</li></ul></div><div class="shots"><img src="guide-img/source.jpg" alt="Source data page"></div></div>
+</section></div>
+<div class="s"><section id="written">
+<h2>Contracts added here go into the Excel file</h2>
+<div class="cols"><div class="text"><ul><li>Each goes to the next empty row, marked <b>Added by the FCT tool</b>.</li><li>Its certified amount and a missing cost category are filled in too.</li><li>This runs while an administrator has the tool open.</li><li>Otherwise press <b>Write to the contracts database</b>.</li><li>Payments and VOs stay in the tool’s own database.</li></ul></div><div class="shots"><img src="guide-img/src_wb.jpg" alt="Contracts waiting to be written to the file"></div></div>
+</section></div>
+<div class="s"><section id="settings">
+<h2>Settings apply to everyone</h2>
+<div class="cols"><div class="text"><ul><li><b>Rules:</b> paid basis, payment term, review period, VAT, VO limits.</li><li><b>Contracts included</b> and <b>data checks</b>.</li><li><b>Approval stages:</b> names, owners, target days, order.</li><li><b>Lists:</b> cost categories and variation causes.</li><li>Press <b>Save settings</b>, or <b>Restore defaults</b>.</li></ul><p>Appearance is set for your own device only.</p></div><div class="shots"><img src="guide-img/setup.jpg" alt="Settings page"></div></div>
+</section></div>
+<div class="s"><section id="help">
+<h2>If something goes wrong</h2>
+<table><tr style="background:#17336f"><th style="width:600px">Problem</th><th style="width:1072px">What to do</th></tr><tr><td>Cannot sign in</td><td>Check the passcode, or ask the administrator for a new one.</td></tr><tr><td>A page or button is missing</td><td>Your access does not include it.</td></tr><tr><td>Figures look old</td><td>Press Refresh data now in Settings, or Read the file again in Source data.</td></tr><tr><td>A new contract is not in the Excel file</td><td>Open Source data and press Write to the contracts database.</td></tr><tr><td>An old version number shows</td><td>Reload the page.</td></tr></table>
+</section></div>
+<nav aria-label="Slides"><button id="prev">&#9664; Back</button><select id="jump" aria-label="Go to slide"></select><span id="num"></span><button id="next">Next &#9654;</button><a href="guide.pdf" download="FCT_User_Guide.pdf">PDF</a><a href="./">Open tool</a></nav>
+<script>
+const S=[...document.querySelectorAll('.s')], J=document.getElementById('jump'); let n=0;
+S.forEach((s,i)=>{const h=s.querySelector('h1,h2');J.add(new Option((i+1)+'. '+h.innerText.replace(/\n/g,' '),i))});
+const wide=()=>matchMedia('(min-width:901px)').matches;
+function go(i){n=Math.max(0,Math.min(S.length-1,i));S.forEach((s,k)=>s.classList.toggle('on',k===n));J.value=n;document.getElementById('num').textContent=(n+1)+' / '+S.length;if(wide())history.replaceState(null,'','#'+(n+1))}
+function fit(){document.documentElement.style.setProperty('--k',Math.min(innerWidth/1920,(innerHeight-56)/1080))}
+document.getElementById('prev').onclick=()=>go(n-1);document.getElementById('next').onclick=()=>go(n+1);
+J.onchange=()=>{go(+J.value);if(!wide())S[n].scrollIntoView()};
+addEventListener('keydown',e=>{if(e.target===J)return;if(['ArrowRight','PageDown',' '].includes(e.key)){go(n+1);e.preventDefault()}if(['ArrowLeft','PageUp'].includes(e.key)){go(n-1);e.preventDefault()}});
+addEventListener('resize',fit);fit();go((parseInt(location.hash.slice(1))||1)-1);
+</script></body></html>
