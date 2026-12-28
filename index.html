@@ -370,6 +370,7 @@ th{background:var(--bg)}
 @media(max-width:1200px){.cks{grid-template-columns:repeat(4,minmax(0,1fr))}.ctr{grid-template-columns:minmax(0,1fr) 100px 110px 110px;gap:8px}}
 @media(max-width:999px){.ctw{grid-template-columns:minmax(0,1fr)}.ctp{display:none}.ctr.on{border:1px solid var(--line);padding:11px 14px}}
 @media(max-width:700px){.cks{grid-template-columns:1fr 1fr;gap:8px}.csm.w{grid-column:span 2}.ctr{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px}.ctr .prg{grid-column:1}.ctr .st{grid-column:2}}
+.sdrow{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}.sdrow>div{min-width:0;overflow-wrap:anywhere}.sdrow .btn{flex:none}.sdpath{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 4px}.sdman{margin-top:14px}.sdman summary{cursor:pointer;font-weight:600}@media (max-width:600px){.sdcmp{font-size:12px}.sdcmp th,.sdcmp td{padding:6px 3px}.sdcmp .num{white-space:nowrap}.sdcmp th:nth-child(4),.sdcmp td:nth-child(4){display:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -379,7 +380,7 @@ th{background:var(--bg)}
 <header>
   <div class="brand"><b><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>Delivery Financial Control</b><span class="ver" id="ver">Vr.01</span></div>
   <nav id="nav">
-    <a href="#exec">Executive</a><a href="#dashboard">Dashboard</a><a href="#contracts">Contracts</a><a href="#invoices">Payments (IPCs)</a><a href="#variations">Variations</a><a href="#cashflow">Cash flow</a><a href="#alerts">Alerts <span class="badge" id="nb" hidden></span></a><a href="#users">Users</a><a href="#setup">Settings</a>
+    <a href="#exec">Executive</a><a href="#dashboard">Dashboard</a><a href="#contracts">Contracts</a><a href="#invoices">Payments (IPCs)</a><a href="#variations">Variations</a><a href="#cashflow">Cash flow</a><a href="#alerts">Alerts <span class="badge" id="nb" hidden></span></a><a href="#users">Users</a><a href="#source">Source data</a><a href="#setup">Settings</a>
   </nav>
   <div class="hr"><button class="hbtn" type="button" id="thb" aria-label="Appearance">◐</button><button class="hbtn" type="button" id="sout" hidden onclick="signOut(false)">Sign out</button><button class="hbtn" type="button" id="ugb" title="Download the user guide (PDF)" aria-label="Download the user guide (PDF)">⤓ Guide</button><div class="newm" id="edm" hidden><button type="button" id="edb" aria-haspopup="true" aria-expanded="false">✎ Edit ▾</button><menu><li><button type="button" data-edit="c">Edit contract</button></li><li><button type="button" data-edit="i">Edit payment (IPC)</button></li><li><button type="button" data-edit="v">Edit variation order</button></li></menu></div><div class="newm" id="newm" hidden><button type="button" id="newb" aria-haspopup="true" aria-expanded="false">+ New ▾</button><menu><li><button type="button" data-new="c">New contract</button></li><li><button type="button" data-new="i">New payment (IPC)</button></li><li><button type="button" data-new="v">New variation order</button></li><li><button type="button" data-new="p">New potential contract</button></li></menu></div></div>
 </header>
@@ -402,7 +403,7 @@ th{background:var(--bg)}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.31';
+const VERSION = 'Vr.32';
 const PV = '21.1'; /* version of the contract-line parser: the administrator's page re-publishes the lines for restricted users when it changes */
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
@@ -668,7 +669,7 @@ $('#fclr').onclick = () => { F.co=F.pg=F.pr=F.ct=F.st=''; pref('f',F); schedule(
 function scopeText(){ const p=[F.pr||F.pg||F.co||'All projects']; if(F.ct) p.push(F.ct+' cost'); if(F.st) p.push(F.st); return p.join(' · '); }
 
 /* ------------------------------------------------------------ render core */
-const VIEWS = ['exec','dashboard','contracts','invoices','variations','cashflow','alerts','users','setup'];
+const VIEWS = ['exec','dashboard','contracts','invoices','variations','cashflow','alerts','users','source','setup'];
 const view = () => { const h = location.hash.slice(1); const v = VIEWS.includes(h) ? h : 'dashboard'; return pageOk(v) ? v : (VIEWS.find(pageOk) || 'setup'); };
 const THEMES = {auto:'Match the device', light:'Light', dark:'Dark'};
 const hostTheme = document.documentElement.dataset.theme || '';
@@ -682,7 +683,7 @@ window.addEventListener('hashchange', () => { closeDr(); schedule(); window.scro
 function schedule(){ if(renderQ) return; renderQ=true; requestAnimationFrame(()=>{ renderQ=false; try{ render(); }catch(e){ $('#main').innerHTML='<div class="empty"><h2>Something went wrong</h2><p class="mut">'+esc(e.message)+'</p></div>'; console.error(e); } }); }
 function render(){
   derive();
-  const v = view(); document.body.classList.toggle('cr', v==='dashboard'); const fbar = $('#fb'); if (fbar) fbar.style.display = v==='users' ? 'none' : '';
+  const v = view(); document.body.classList.toggle('cr', v==='dashboard'); const fbar = $('#fb'); if (fbar) fbar.style.display = v==='users' || v==='source' ? 'none' : '';
   D.ipcs.forEach(i => { i.sv = ipcPortion(i) * i.val; });
   document.querySelectorAll('#nav a').forEach(a => a.getAttribute('href')==='#'+v ? a.setAttribute('aria-current','page') : a.removeAttribute('aria-current'));
   const src = S.mode==='online' ? 'Google Drive · '+((ON.me&&ON.me.name)||ON.user||'')+(S.isAdmin?' (admin)':'') : S.mode==='shared' ? 'Shared database' : S.mode==='local' ? 'Saved in this browser only' : 'Connecting…';
@@ -696,13 +697,13 @@ function render(){
   $('#nb').hidden = !nCrit; $('#nb').textContent = nCrit;
   if (!S.loaded && S.mode==='shared'){ $('#main').innerHTML = '<p class="mut">Loading data from the shared database…</p>'; return; }
   if (S.mode==='online' && !S.loaded){ $('#main').innerHTML = '<p class="mut">Loading data from Google Drive…</p>'; return; }
-  if (S.mode==='online' && S.err==='online'){ $('#main').innerHTML = `<div class="empty"><h2>Could not load the data</h2><p class="mut">${esc(S.errMsg||'')}</p><p><button class="btn pri" type="button" onclick="startOnline()">Try again</button> <button class="btn" type="button" onclick="signOut(false)">Sign out</button></p></div>`; return; }
+  if (S.mode==='online' && S.err==='online' && !(v==='source' && S.isAdmin)){ $('#main').innerHTML = `<div class="empty"><h2>Could not load the data</h2><p class="mut">${esc(S.errMsg||'')}</p><p><button class="btn pri" type="button" onclick="startOnline()">Try again</button> ${S.isAdmin?'<a class="btn" href="#source">Open Source data</a> ':''}<button class="btn" type="button" onclick="signOut(false)">Sign out</button></p></div>`; return; }
   if (S.err==='revoked'){ $('#main').innerHTML = '<div class="empty"><h2>Access to the data has ended for this view</h2></div>'; return; }
   const m = $('#main');
   const dbEmpty = () => !S.rows.length && !Object.keys(S.cnew||{}).length && !Object.keys(S.ipcs).length && !Object.keys(S.vos).length && !S.meta;
   if (S.mode==='shared' && S.loaded && !S.err && S.canWrite && !S.seeded && dbEmpty()){ S.seeded = true; setTimeout(() => { if (dbEmpty()){ toast('Empty database: loading the built-in sample data…'); loadSample(true); } }, 2500); }
-  if (!S.rows.length && !Object.keys(S.cnew||{}).length && v!=='setup' && v!=='users'){ m.innerHTML = emptyState(); bindImport(m); return; }
-  ({exec:vExec, dashboard:vDash, contracts:vContracts, invoices:vIpcs, variations:vVos, cashflow:vCash, alerts:vAlerts, users:vUsers, setup:vSetup})[v](m, al);
+  if (!S.rows.length && !Object.keys(S.cnew||{}).length && v!=='setup' && v!=='users' && v!=='source'){ m.innerHTML = emptyState(); bindImport(m); return; }
+  ({exec:vExec, dashboard:vDash, contracts:vContracts, invoices:vIpcs, variations:vVos, cashflow:vCash, alerts:vAlerts, users:vUsers, source:vSource, setup:vSetup})[v](m, al);
   const sb = syncBanner(); if (sb) m.insertAdjacentHTML('afterbegin', sb);
   actView(v);
   { const a = document.querySelector('#nav a[href="#'+v+'"]'); $('#crumb').textContent = a ? a.firstChild.textContent.trim() : v; if (a && a.scrollIntoView && innerWidth < 1100){ const n = $('#nav'); n.scrollLeft = a.offsetLeft - n.offsetLeft - 40; } }
@@ -2123,12 +2124,145 @@ function alCard(c, ro){
   const off = new Set(c.alOff || []);
   return `<section class="card"><h2>Extra alerts</h2><p class="mut sm">Untick an alert to switch it off, or change its limit. Press Save settings to apply.</p>
     ${ALX.map(a => `<div style="margin:10px 0"><label style="display:flex;gap:10px;align-items:flex-start;justify-content:flex-start;text-align:start"><input type="checkbox" style="flex:none;width:18px;min-height:18px;margin-top:2px" data-al="${a.id}" ${off.has(a.id)?'':'checked'} ${ro}><span><b>${esc(a.t)}</b><br><span class="mut sm">${esc(a.d)}</span></span></label>${a.k?`<label class="sm" style="display:flex;gap:8px;align-items:center;margin:4px 0 0 28px">${esc(a.l)} <input type="number" min="0" name="${a.k}" data-allim="${a.k}" value="${num(c[a.k])}" ${ro} style="width:120px"></label>`:''}</div>`).join('')}</section>`; }
+/* ------------------------------------------------------------ Source data (Vr.32): where the figures come from, sync check, change the file */
+const SD = {st:null, stBusy:false, stErr:'', open:false, dir:null, busy:'', err:'', chk:null, link:'', prefix:'', man:null};
+const SD_WORKER = 22;
+const whenT = x => x ? new Date(x).toLocaleString('en-GB', {day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'}) : '–';
+const sdRow = (ok, t, d) => `<div class="sck ${ok === true ? 'ok' : ok === false ? 'bad' : 'wn'}"><span aria-hidden="true">${ok === true ? '✓' : ok === false ? '✕' : '!'}</span><span><b>${t}</b>${d ? '<br><span class="mut sm">' + d + '</span>' : ''}</span></div>`;
+const sdDl = a => `<dl class="dl">${a.map(([k,v]) => `<div><dt>${k}</dt><dd>${esc(String(v))}</dd></div>`).join('')}</dl>`;
+const guessPrefix = n => { let s = String(n||'').replace(/\.(xlsx|xlsm|xls)$/i, ''), p; do { p = s; s = s.replace(/[\s_\-–.]*(\(\s*\d+\s*\)|\bcopy\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|\d+|\bv(r|er)?\b\.?)\s*$/i, '').replace(/[\s_\-–.]+$/, ''); } while (s !== p && s); return s || p; };
+function sdNewest(prefix){ const x = prefix.trim().toLowerCase(); return ((SD.dir || {}).files || []).filter(f => f.name.toLowerCase().startsWith(x)).sort((a,b) => String(b.modifiedTime).localeCompare(String(a.modifiedTime)))[0]; }
+async function sdStatus(){
+  if (S.mode !== 'online' || SD.stBusy) return; SD.stBusy = true; SD.stErr = ''; schedule();
+  try{ SD.st = await apiJson('/api/status'); }catch(e){ SD.stErr = e.message; SD.st = SD.st || {}; }
+  SD.stBusy = false; schedule();
+}
+async function sdSync(){
+  SD.busy = 'sync'; SD.err = ''; schedule();
+  try{ await loadOnlineDb(); await loadOnlineContracts(); S.err = null; ON.fails = 0; toast('Contracts file read again from Google Drive'); }
+  catch(e){ SD.err = e.message; toast(e.message); }
+  SD.busy = ''; await sdStatus(); schedule();
+}
+async function sdBrowse(folder){
+  SD.open = true; SD.busy = 'list'; SD.err = ''; SD.chk = null; schedule();
+  try{ SD.dir = await apiJson('/api/files' + (folder ? '?folder=' + encodeURIComponent(folder) : '')); }catch(e){ SD.err = e.message; }
+  SD.busy = ''; schedule();
+}
+function sdSummary(rows){
+  const nos = new Set(rows.map(r => normCnt(r.c2 || r.c1)).filter(Boolean));
+  return {nos, lines: rows.length, value: rows.reduce((a,r) => a + num(r.rv != null ? r.rv : r.val), 0), cert: rows.reduce((a,r) => a + num(r.cert), 0)};
+}
+function sdMissing(rows){ /* records kept in the tool whose contract number is not in these rows */
+  const have = new Set(); rows.forEach(r => [r.c1, r.c2].forEach(c => c && have.add(normCnt(c))));
+  Object.values(S.cnew || {}).forEach(c => [c.cnt, c.awardedNo].forEach(x => x && have.add(normCnt(x))));
+  const miss = o => { const c = normCnt(String(o.lk || '').split('|')[0] || o.cnt || ''); return /^CNT-/.test(c) && !have.has(c); };
+  return {ipcs: Object.values(S.ipcs || {}).filter(miss), vos: Object.values(S.vos || {}).filter(miss)};
+}
+async function sdCheck(f){
+  SD.busy = 'chk' + f.id; SD.err = ''; SD.chk = null; schedule();
+  try{
+    const r = await apiFetch('/api/contracts?id=' + encodeURIComponent(f.id));
+    if (!r.ok){ let m = ''; try{ m = (await r.json()).error; }catch(e){} throw new Error(m || 'Could not read that file.'); }
+    const X = await loadX(), keep = parseContracts.diag; let rows;
+    try{ rows = parseContracts(X, await r.arrayBuffer()); } finally { parseContracts.diag = keep; }
+    if (!rows.length) throw new Error('No contract rows were found in ' + f.name + '.');
+    SD.chk = {f, now: sdSummary(S.rows), nw: sdSummary(rows), miss: sdMissing(rows)}; SD.prefix = guessPrefix(f.name);
+  }catch(e){ SD.err = f.name + ': ' + e.message; }
+  SD.busy = ''; schedule();
+  setTimeout(() => { const el = $('#sdchk'); if (el) el.scrollIntoView({block:'nearest', behavior:'smooth'}); }, 60);
+}
+async function sdApply(set, label){
+  const c = cfg(), from = ON.cName || c.srcPrefix || 'Default contracts file';
+  const o = Object.assign({}, S.cfg || {}, set);
+  o.srcHist = [{t: new Date().toISOString(), by: (ON.me && ON.me.name) || ON.user, from, to: label}].concat(c.srcHist || []).slice(0, 10);
+  SD.busy = 'save'; SD.err = ''; schedule();
+  try{ await put('config','settings',o); }catch(e){ SD.busy = ''; SD.err = e.message; schedule(); return; }
+  S.cfg = o; ON.snapMeta = null; SD.chk = null; SD.open = false; SD.man = null; actLog('source', 'Contracts source changed to ' + label);
+  await sdSync();
+}
+function sdFiles(){
+  const d = SD.dir; if (!d) return SD.busy === 'list' ? '<p class="mut">Opening the folder…</p>' : '';
+  const row = (name, sub, btn) => `<div class="sdrow"><div><b>${name}</b>${sub ? '<div class="mut sm">' + sub + '</div>' : ''}</div>${btn}</div>`;
+  return `<div class="sdpath"><button class="btn sm" type="button" data-dir="root">My Drive</button>${d.folder.parent ? `<button class="btn sm" type="button" data-dir="${esc(d.folder.parent)}">↑ Up one folder</button>` : ''}<span>Folder: <b>${esc(d.folder.name)}</b></span>${SD.busy === 'list' ? '<span class="mut sm">Opening…</span>' : ''}</div>
+    <div class="sdlist">${d.folders.map(f => row('📁 ' + esc(f.name), '', `<button class="btn sm" type="button" data-dir="${esc(f.id)}">Open</button>`)).join('')}
+    ${d.files.map(f => row(esc(f.name) + (f.name === ON.cName ? ' <span class="tag ok">in use</span>' : ''), 'Changed ' + esc(whenT(f.modifiedTime)) + (f.by ? ' by ' + esc(f.by) : '') + (f.size ? ' · ' + Math.round(f.size/1024) + ' KB' : ''), `<button class="btn sm pri" type="button" data-file="${esc(f.id)}" ${SD.busy ? 'disabled' : ''}>${SD.busy === 'chk' + f.id ? 'Checking…' : 'Check this file'}</button>`)).join('')}
+    ${!d.files.length && !d.folders.length ? '<p class="mut">No Excel files or folders here.</p>' : ''}</div>${d.more ? '<p class="note">Only the first 200 items are listed.</p>' : ''}`;
+}
+function sdResult(){
+  const k = SD.chk; if (!k) return '';
+  const added = [...k.nw.nos].filter(x => !k.now.nos.has(x)), gone = [...k.now.nos].filter(x => !k.nw.nos.has(x));
+  const list = a => a.slice(0, 15).map(esc).join(', ') + (a.length > 15 ? ' and ' + (a.length - 15) + ' more' : '');
+  const cmp = (t, a, b, money) => { const F = v => money ? fF(v / 1e5) === "0" ? fF(v) : (v / 1e6).toLocaleString("en-US", {minimumFractionDigits:1, maximumFractionDigits:1}) + " M" : fF(v); return `<tr><td>${t}</td><td class="num">${F(a)}</td><td class="num"><b>${F(b)}</b></td><td class="num">${Math.round(b - a) ? (b > a ? '+' : '−') + (money ? fF(Math.abs(b - a)) : F(Math.abs(b - a))) : 'same'}</td></tr>`; };
+  const n = sdNewest(SD.prefix), other = n && n.id !== k.f.id, none = !n || !SD.prefix.trim();
+  return `<div class="box" id="sdchk"><h3>Check of ${esc(k.f.name)}</h3>
+    <div class="scroll"><table class="sdcmp"><thead><tr><th>As written in the files</th><th class="num">In use now</th><th class="num">This file</th><th class="num">Difference</th></tr></thead><tbody>
+    ${cmp('Contract lines', k.now.lines, k.nw.lines)}${cmp('Contracts', k.now.nos.size, k.nw.nos.size)}${cmp('Revised value (SAR)', k.now.value, k.nw.value, true)}${cmp('Certified (SAR)', k.now.cert, k.nw.cert, true)}</tbody></table></div>
+    <div style="display:grid;gap:10px;margin:12px 0">
+    ${sdRow(added.length ? null : true, added.length + ' contract' + (added.length === 1 ? '' : 's') + ' new in this file', list(added))}
+    ${sdRow(gone.length ? false : true, gone.length + ' contract' + (gone.length === 1 ? '' : 's') + ' in use now but not in this file', list(gone))}
+    ${sdRow(k.miss.ipcs.length || k.miss.vos.length ? false : true, k.miss.ipcs.length || k.miss.vos.length ? k.miss.ipcs.length + ' payment(s) and ' + k.miss.vos.length + ' variation order(s) would have no matching contract' : 'Every payment and variation order has its contract in this file', list([...new Set(k.miss.ipcs.concat(k.miss.vos).map(o => normCnt(String(o.lk||'').split('|')[0])))]))}
+    </div>
+    <p><b>Use this file for everyone:</b></p>
+    <div class="acts" style="flex-wrap:wrap"><button class="btn pri" type="button" id="sdpin">Always read this file</button></div>
+    <p class="mut sm" style="margin:6px 0 14px">Stays on this exact file, including later changes saved into it, until you pick another.</p>
+    <div class="f"><label>Or read the newest file in “${esc(SD.dir.folder.name)}” whose name starts with<input id="sdpre" value="${esc(SD.prefix)}"></label></div>
+    <p class="mut sm" id="sdpn">${none ? 'No file in this folder starts with that text.' : other ? 'Note: with this text the tool would read <b>' + esc(n.name) + '</b>, which changed more recently.' : 'This file would be read now. A newer file with the same start is picked up automatically.'}</p>
+    <div class="acts"><button class="btn" type="button" id="sdfol" ${none ? 'disabled' : ''}>Follow the newest file</button></div></div>`;
+}
+function sdOnline(){
+  const c = cfg(), j = SD.st || {}, f = j.contracts && !j.contracts.error ? j.contracts : null, old = ON.workerV && vnum(ON.workerV) < SD_WORKER;
+  const pinned = !!c.srcFileId, sn = j.snapshot;
+  const fresh = f && ON.cMod && f.modifiedTime === ON.cMod && f.name === ON.cName;
+  const miss = S.rows.length ? sdMissing(S.rows) : {ipcs:[], vos:[]};
+  if (SD.man === null) SD.man = {folder: c.srcFolder || '', prefix: c.srcPrefix || ''};
+  return `<section class="card exsec"><h2>Sync check</h2>
+    <div style="display:grid;gap:10px">
+    ${SD.stBusy ? '<p class="mut">Checking Google Drive…</p>' : SD.stErr ? sdRow(false, 'Could not check Google Drive', esc(SD.stErr)) : !f ? sdRow(false, 'The contracts file cannot be read', esc((j.contracts || {}).error || (j.google || {}).error || S.errMsg || '')) :
+      sdRow(fresh ? true : null, fresh ? 'The figures match the file on Google Drive' : 'The file on Google Drive is different from the one loaded here', fresh ? 'Read ' + esc(whenT(ON.lastC)) + ' · ' + S.rows.length + ' contract lines' : 'Press “Read the file again”.')}
+    ${f && f.newer ? sdRow(null, 'A newer file is in the folder: ' + esc(f.newer.name), 'Changed ' + esc(whenT(f.newer.modifiedTime)) + '. The tool stays on the file you fixed until you change it below.') : ''}
+    ${f && !SD.stBusy ? sdRow(sn && sn.current ? true : null, sn && sn.current ? 'Users limited to some projects see the same file' : 'Lines for project-limited users are not up to date', sn && sn.current ? '' : 'Press “Read the file again” to prepare them.') : ''}
+    ${S.rows.length ? sdRow(miss.ipcs.length || miss.vos.length ? false : true, miss.ipcs.length || miss.vos.length ? miss.ipcs.length + ' payment(s) and ' + miss.vos.length + ' variation order(s) have no matching contract in the file' : 'Every payment and variation order has its contract in the file', '') : ''}
+    </div>
+    <div class="acts" style="margin-top:14px;flex-wrap:wrap"><button class="btn pri" type="button" id="sdsync" ${SD.busy ? 'disabled' : ''}>${SD.busy === 'sync' ? 'Reading…' : 'Read the file again'}</button><button class="btn" type="button" id="sdst" ${SD.stBusy ? 'disabled' : ''}>Check again</button></div></section>
+  <section class="card exsec"><h2>Contracts file</h2>
+    ${sdDl([['File in use', (f && f.name) || ON.cName || '–'], ['Last changed', whenT((f && f.modifiedTime) || ON.cMod)], ['Changed by', (f && (f.lastModifyingUser || {}).displayName) || '–'], ['How it is chosen', pinned ? 'This exact file' : 'Newest file starting “' + (c.srcPrefix || 'Delivery Contracts Database') + '”'], ['Size', f && f.size ? Math.round(f.size/1024) + ' KB' : '–']])}
+    <div class="acts" style="flex-wrap:wrap">${f && f.webViewLink ? `<a class="btn" href="${esc(f.webViewLink)}" target="_blank" rel="noopener">Open in Google Drive</a>` : ''}<button class="btn pri" type="button" id="sdbrowse" ${old ? 'disabled' : ''}>${SD.open ? 'Close the file list' : 'Browse Google Drive'}</button></div>
+    ${old ? `<p class="note">Browsing needs the server (Cloudflare Worker) at Vr.${SD_WORKER}; it is ${esc(ON.workerV)}. Until it is updated, use “Set it by folder link” below.</p>` : ''}
+    ${SD.err ? `<p class="tc">${esc(SD.err)}</p>` : ''}
+    ${SD.open ? `<div class="box"><div class="f"><label>Go to a folder (paste its link)<input id="sdlink" value="${esc(SD.link)}" placeholder="https://drive.google.com/drive/folders/…"></label></div><div class="acts"><button class="btn sm" type="button" id="sdgo">Open folder</button></div>${sdFiles()}</div>${sdResult()}` : ''}
+    <details class="sdman"${old ? ' open' : ''}><summary>Set it by folder link and file name</summary>
+      <p class="mut sm">The tool reads the newest Excel file in the folder whose name starts with the text. Leave both empty for the default.</p>
+      <div class="f"><label>Drive folder (link or ID)<input id="sdmf" value="${esc(SD.man.folder)}" placeholder="Default: Contracts Database folder"></label><label>File name starts with<input id="sdmp" value="${esc(SD.man.prefix)}" placeholder="Default: Delivery Contracts Database"></label></div>
+      <div class="acts"><button class="btn" type="button" id="sdms">Save and read</button></div></details></section>
+  ${(c.srcHist || []).length ? `<section class="card exsec"><h2>Source changes</h2><div class="scroll"><table><thead><tr><th>When</th><th>By</th><th>From</th><th>To</th></tr></thead><tbody>${c.srcHist.map(h => `<tr><td>${esc(whenT(h.t))}</td><td>${esc(h.by||'')}</td><td>${esc(h.from||'')}</td><td>${esc(h.to||'')}</td></tr>`).join('')}</tbody></table></div></section>` : ''}`;
+}
+function vSource(m){
+  const online = S.mode === 'online';
+  if (online && !S.isAdmin){ m.innerHTML = '<div class="empty"><h2>Administrators only</h2></div>'; return; }
+  const tracker = can('imp') && S.canWrite ? `<section class="card exsec"><h2>Payments tracker</h2><p class="mut sm">Browse to a newer copy of the tracker on this device to add or update the payments (IPCs) kept in the tool.</p><p><label class="btn" style="display:inline-flex;align-items:center">Browse for the tracker file<input type="file" accept=".xlsx,.xlsm,.xls" id="sdT" hidden></label></p></section>` : '';
+  const local = online ? '' : `<section class="card exsec"><h2>Contracts file</h2>${sdDl([['File in use', (S.meta && S.meta.source) || 'None'], ['Data date', S.meta && S.meta.snapshot ? fD(S.meta.snapshot) : '–'], ['Contract lines', S.rows.length]])}
+    ${S.canWrite ? '<p class="mut sm">Browse to the new file on this device. You are asked before the contract lines are replaced; payments and variation orders are kept.</p><p><label class="btn pri" style="display:inline-flex;align-items:center">Browse for the new file<input type="file" accept=".xlsx,.xlsm,.xls" data-imp hidden></label></p>' : ''}</section>`;
+  m.innerHTML = `<div class="head"><div><h1>Source data</h1><p class="mut">Which files the figures come from, whether they are in step, and where to change them.</p></div></div>${online ? sdOnline() : local}${tracker}`;
+  const on = (id, fn) => { const e = m.querySelector(id); if (e) e.onclick = fn; };
+  const t = m.querySelector('#sdT'); if (t) t.onchange = async () => { const f = t.files[0]; t.value = ''; if (f) await importTracker(f); };
+  if (!online){ bindImport(m); return; }
+  if (!SD.st && !SD.stBusy) sdStatus();
+  on('#sdsync', sdSync); on('#sdst', sdStatus);
+  on('#sdbrowse', () => { if (SD.open){ SD.open = false; SD.chk = null; schedule(); } else sdBrowse(SD.dir ? SD.dir.folder.id : ''); });
+  const lk = m.querySelector('#sdlink'); if (lk) lk.oninput = () => SD.link = lk.value;
+  on('#sdgo', () => { if (SD.link.trim()) sdBrowse(SD.link.trim()); });
+  m.querySelectorAll('[data-dir]').forEach(b => b.onclick = () => sdBrowse(b.dataset.dir));
+  m.querySelectorAll('[data-file]').forEach(b => b.onclick = () => sdCheck(SD.dir.files.find(f => f.id === b.dataset.file)));
+  const pre = m.querySelector('#sdpre'); if (pre) pre.onchange = () => { SD.prefix = pre.value; schedule(); };
+  on('#sdpin', async () => { const k = SD.chk; if (await ask('Read “' + k.f.name + '” from now on, for all users?', 'Use this file')) await sdApply({srcFolder: SD.dir.folder.id, srcPrefix: guessPrefix(k.f.name), srcFileId: k.f.id}, k.f.name); });
+  on('#sdfol', async () => { const p = (m.querySelector('#sdpre').value || '').trim(), n = sdNewest(p); if (!p || !n){ SD.prefix = p; schedule(); return; } if (await ask('Read the newest file starting “' + p + '” in “' + SD.dir.folder.name + '” for all users? Now that is “' + n.name + '”.', 'Use it')) await sdApply({srcFolder: SD.dir.folder.id, srcPrefix: p, srcFileId: ''}, 'Newest “' + p + '” in ' + SD.dir.folder.name); });
+  const mf = m.querySelector('#sdmf'), mp = m.querySelector('#sdmp'); if (mf){ mf.oninput = () => SD.man.folder = mf.value; mp.oninput = () => SD.man.prefix = mp.value; }
+  on('#sdms', async () => { const fo = (/\/folders\/([\w-]+)/.exec(SD.man.folder) || [])[1] || SD.man.folder.trim(), p = SD.man.prefix.trim(); if (await ask('Change where the contracts are read from, for all users?', 'Change')) await sdApply({srcFolder: fo, srcPrefix: p, srcFileId: ''}, 'Newest “' + (p || 'Delivery Contracts Database') + '”'); });
+}
+
 function srcCard(c, ro){
   if (S.mode !== 'online' || !S.isAdmin) return '';
-  return `<section class="card"><h2>Contracts source on Google Drive</h2><p class="mut sm">The tool reads the newest Excel file in this Drive folder whose name starts with the text below, so a new monthly file is picked up without any change here. Leave both empty to use the default (the Contracts Database folder, files starting “Delivery Contracts Database”). The file is only read, never changed.</p>
-    <div class="f"><label>Drive folder (link or ID)<input name="srcFolder" value="${esc(c.srcFolder||'')}" placeholder="Default: Contracts Database folder" ${ro}></label>
-    <label>File name starts with<input name="srcPrefix" value="${esc(c.srcPrefix||'')}" placeholder="Default: Delivery Contracts Database" ${ro}></label></div>
-    <p class="note">${ON.cName ? 'Reading now: ' + esc(ON.cName) + (ON.cMod ? ' · changed ' + esc(new Date(ON.cMod).toLocaleDateString('en-GB', {day:'2-digit', month:'short', year:'numeric'})) : '') : 'Not loaded yet.'}</p></section>`; }
+  return '<section class="card"><h2>Contracts source on Google Drive</h2><p class="mut sm">Choosing the file, checking the sync and the history of changes are on the Source data page.</p><p><a class="btn" href="#source">Open Source data</a></p></section>'; }
 function vSetup(m){
   const c = cfg(), ro = (!S.canWrite || (S.mode==='online' && !S.isAdmin)) ? 'disabled' : '';
   m.innerHTML = `<div class="head"><div><h1>Settings and data</h1><p class="mut">${S.mode==='shared'||S.mode==='online'?'Settings are shared: everyone using this tool, on web or phone, sees the same rules.':'Settings are saved in this browser only.'} Tool version ${VERSION}.</p></div></div>
@@ -2206,7 +2340,7 @@ function vSetup(m){
     const o = {paidBasis:fd.paidBasis, capCert:fd.capCert==='1', payTerm:num(fd.payTerm), reviewDays:Math.max(1,num(fd.reviewDays)||45), reviewEnd:fd.reviewEnd||'pay', vat:num(fd.vat), voAmber:num(fd.voAmber), voRed:num(fd.voRed), lowDone:Math.min(100,Math.max(0,num(fd.lowDone))), lowDoneMin:Math.max(0,num(fd.lowDoneMin)), dupDec:c.dupDec||{}, potInEac:fd.potInEac==='1', fcMin:Math.max(1,num(fd.fcMin)), fcUnd:Math.max(1,num(fd.fcUnd)), subDays:num(fd.subDays), startStage:Math.min(stages.length-1,Math.max(0,num(fd.startStage)-1)), docTypes:c.docTypes||DEF.docTypes, vendorTypes:c.vendorTypes||DEF.vendorTypes, stages, causes:m.querySelector('#causes').value.split('\n').map(x=>x.trim()).filter(Boolean), upd:new Date().toISOString()};
     o.verMin = fd.verMin === undefined || fd.verMin === '' ? 10 : Math.min(1440, Math.max(0, num(fd.verMin)));
     o.cxStage = cxUn('st'); o.cxCost = cxUn('ct'); o.cxStat = cxUn('cs');
-    { const sf = m.querySelector('[name=srcFolder]'), sp = m.querySelector('[name=srcPrefix]'); o.srcFolder = sf ? ((/\/folders\/([\w-]+)/.exec(sf.value) || [])[1] || sf.value.trim()) : (c.srcFolder || ''); o.srcPrefix = sp ? sp.value.trim() : (c.srcPrefix || ''); } o.chkOff = [...m.querySelectorAll('input[data-chk]')].filter(x => !x.checked).map(x => x.dataset.chk);
+    { const sf = m.querySelector('[name=srcFolder]'), sp = m.querySelector('[name=srcPrefix]'); o.srcFolder = sf ? ((/\/folders\/([\w-]+)/.exec(sf.value) || [])[1] || sf.value.trim()) : (c.srcFolder || ''); o.srcPrefix = sp ? sp.value.trim() : (c.srcPrefix || ''); } o.srcFileId = c.srcFileId || ''; o.srcHist = c.srcHist || []; o.chkOff = [...m.querySelectorAll('input[data-chk]')].filter(x => !x.checked).map(x => x.dataset.chk);
     { const L = rawLines(), a = new Set(o.cxStage), b = new Set(o.cxCost), d = new Set(o.cxStat); if (L.length && !L.some(l => !(a.has(l.st||'') || b.has(l.ct||'') || d.has(l.cs||''))) && !(await ask('These choices leave no contracts in the tool. Save anyway?','Save'))) return; }
     if (c.logKeepDays) o.logKeepDays = c.logKeepDays;
     o.fcUndMode = fd.fcUndMode || 'spread'; o.fcClosed = fd.fcClosed || 'out'; o.bcRemain = fd.bcRemain !== '0'; o.resplit = String(fd.resplit||'').trim(); o.coMerge = fd.coMerge !== '0'; o.coSame = String(fd.coSame||'').trim();
@@ -2215,7 +2349,7 @@ function vSetup(m){
     o.req = [...m.querySelectorAll('input[data-req]')].filter(x=>x.checked).map(x=>x.dataset.req);
     const srcChg = S.mode === 'online' && (o.srcFolder !== (c.srcFolder||'') || o.srcPrefix !== (c.srcPrefix||''));
     try{ await put('config','settings',o); if (srcChg) setTimeout(() => refreshOnline(true), 400); S.cfg=o; toast('Settings saved'); schedule(); }catch(e){} };
-  m.querySelector('#sdef').onclick = async () => { if (await ask('Restore the default rules and stages?','Restore')){ const o = JSON.parse(JSON.stringify(DEF)); try{ await put('config','settings',o); S.cfg=o; toast('Defaults restored'); schedule(); }catch(e){} } };
+  m.querySelector('#sdef').onclick = async () => { if (await ask('Restore the default rules and stages?','Restore')){ const o = JSON.parse(JSON.stringify(DEF)), k = cfg(); ['srcFolder','srcPrefix','srcFileId','srcHist'].forEach(x => { if (k[x]) o[x] = k[x]; }); try{ await put('config','settings',o); S.cfg=o; toast('Defaults restored'); schedule(); }catch(e){} } };
 }
 
 /* ------------------------------------------------------------ Excel import / export */
@@ -2390,7 +2524,7 @@ const PERM_RIGHTS = [['contract','Add and edit contracts'],['ipcAdd','Add paymen
 function meP(){ return S.mode === 'online' ? (ON.me || null) : null; }
 function can(k){ const m = meP(); if (!m) return k === 'xl' ? true : !!S.canWrite; return !!(m.admin || (m.rights || {})[k]); }
 function canStep(k){ const m = meP(); if (!m) return !!S.canWrite; if (m.admin) return true; if (!(m.rights || {}).flow) return false; return m.steps === '*' || (m.steps || []).map(String).includes(String(k)); }
-function pageOk(v){ const m = meP(); if (v === 'users') return !!(m && m.admin); if (!m || m.admin || v === 'setup') return true; return m.pages === '*' || (m.pages || []).includes(v); }
+function pageOk(v){ const m = meP(); if (v === 'users') return !!(m && m.admin); if (v === 'source') return !m || !!m.admin; if (!m || m.admin || v === 'setup') return true; return m.pages === '*' || (m.pages || []).includes(v); }
 function projOk(p){ const m = meP(); if (!m || m.admin || m.projects === '*') return true; return (m.projects || []).includes(p); }
 const projLimited = () => { const m = meP(); return !!(m && !m.admin && m.projects !== '*'); };
 function applyMe(me){ ON.me = me; ON.user = me.user; S.isAdmin = !!me.admin; S.uid = me.user; S.canWrite = !!(me.admin || Object.values(me.rights || {}).some(Boolean)); }
@@ -2534,7 +2668,7 @@ function usersBox(sec){
 
 /* ------------------------------------------------------------ activity logging, sync status and Users page (Vr.13) */
 const ACT = { q: [], busy: false, last: '', iv: null };
-const NEEDS_WORKER = 21; // oldest server version (Vr.NN) this page works with
+const NEEDS_WORKER = 22; // oldest server version (Vr.NN) this page works with
 const vnum = v => parseInt(String(v || '').replace(/\D/g, ''), 10) || 0;
 function devShort(){ const ua = navigator.userAgent || ''; const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : 'Other'; const br = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : /Firefox\//.test(ua) ? 'Firefox' : ''; return os + (br ? ' ' + br : ''); }
 function actLog(k, d){
@@ -2557,7 +2691,7 @@ window.addEventListener('error', e => { try{ actLog('error', (e.message || 'Erro
 window.addEventListener('unhandledrejection', e => { try{ actLog('error', 'Unhandled: ' + String(e.reason && e.reason.message || e.reason).slice(0, 200)); }catch(_){} });
 function actView(v){
   const sig = v + '|' + [F.co, F.pg, F.pr, F.ct, F.st].join('|'); if (sig === ACT.last) return; ACT.last = sig;
-  const lab = {exec:'Executive', dashboard:'Dashboard', contracts:'Contracts', invoices:'Payments (IPCs)', variations:'Variations', cashflow:'Cash flow', alerts:'Alerts', users:'Users', setup:'Settings'}[v] || v;
+  const lab = {exec:'Executive', dashboard:'Dashboard', contracts:'Contracts', invoices:'Payments (IPCs)', variations:'Variations', cashflow:'Cash flow', alerts:'Alerts', users:'Users', source:'Source data', setup:'Settings'}[v] || v;
   const f = [F.co && 'company: ' + F.co, F.pg && 'program: ' + F.pg, F.pr && 'project: ' + F.pr, F.ct && 'cost type: ' + F.ct, F.st && 'stage: ' + F.st].filter(Boolean).join(' · ');
   actLog('view', lab + (f ? ' · ' + f : ''));
 }

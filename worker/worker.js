@@ -1,11 +1,12 @@
-// FCT Tool API - Cloudflare Worker (Vr.21)
+// FCT Tool API - Cloudflare Worker (Vr.22)
 // Reads the contracts file from Google Drive and keeps the tool's records in the "FCT Database" Google Sheet.
 // Secrets: GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN, TOKEN_SECRET, ADMIN_PASS
 // Vars: GOOGLE_CLIENT_ID, FCT_SHEET_ID, ALLOWED_ORIGINS (comma separated), optional ACT_SHEET_ID.
 // Contracts source (Vr.20): the newest file whose name starts with the prefix, in the Drive folder. Defaults below; an administrator can change both in Settings (saved as srcFolder / srcPrefix). DRIVE_CONTRACTS_FILE is no longer used.
+// Vr.22: the administrator can browse Drive for the contracts file (/api/files), check a file before using it (/api/contracts?id=) and fix the tool to one file (saved as srcFileId).
 // The activity log lives in its own Google Sheet "FCT Activity Log" (created next to the FCT Database on first use).
 
-const VER = 'Vr.21';
+const VER = 'Vr.22';
 const TABS = { cnew: 'Contracts added', ipcs: 'IPCs', vos: 'VOs', config: 'Config', users: 'Users', log: 'Change log', snap: 'Lines cache' };
 const ACT_TAB = 'Activity log', ACT_NAME = 'FCT Activity Log', ACT_HEAD = ['when', 'user', 'action', 'page', 'details', 'device'];
 let actRef = null, actP = null;
@@ -59,9 +60,15 @@ export default {
       }
       if (p === '/api/contracts' && req.method === 'GET') {
         if (restricted(me)) return json({ error: 'Your user receives only the contract lines of your projects.' }, 403);
-        const f = await contractsFile(env);
+        const pick = url.searchParams.get('id');
+        if (pick && !me.admin) return json({ error: 'Administrators only' }, 403);
+        const f = pick ? await fileById(env, pick) : await contractsFile(env);
         const r = await gfetch(env, 'https://www.googleapis.com/drive/v3/files/' + f.id + '?alt=media&supportsAllDrives=true');
         return new Response(r.body, { headers: { ...cors, 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store', 'X-File-Name': encodeURIComponent(f.name || ''), 'X-File-Modified': f.modifiedTime || '', 'Access-Control-Expose-Headers': 'X-File-Name, X-File-Modified' } });
+      }
+      if (p === '/api/files' && req.method === 'GET') {
+        if (!me.admin) return json({ error: 'Administrators only' }, 403);
+        return json(await listFolder(env, url.searchParams.get('folder') || ''));
       }
       if (p === '/api/doc' && req.method === 'POST') {
         const b = await req.json();
@@ -335,15 +342,48 @@ const SRC_DEF = { folder: '1g1_cVLnW2gQ_VDpQ3dC8KxNSsdqNvBjD', prefix: 'Delivery
 const folderId = v => { v = String(v || '').trim(); const m = /\/folders\/([\w-]+)/.exec(v) || /[?&]id=([\w-]+)/.exec(v); return m ? m[1] : v; };
 async function srcSettings(env) {
   let o = {}; try { const v = await readRaw(env, 'config'); const h = v[0] || []; const r = v.find((x, i) => i > 0 && String(x[0]) === 'settings'); if (r) o = JSON.parse(r[h.indexOf('value')] || '{}'); } catch (e) {}
-  return { folder: folderId(o.srcFolder) || SRC_DEF.folder, prefix: String(o.srcPrefix || '').trim() || SRC_DEF.prefix };
+  return { folder: folderId(o.srcFolder) || SRC_DEF.folder, prefix: String(o.srcPrefix || '').trim() || SRC_DEF.prefix, fileId: String(o.srcFileId || '').trim() };
 }
-async function contractsFile(env) {
-  const s = await srcSettings(env), esc = x => x.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+async function newestFile(env, s) {
+  const esc = x => x.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
   const q = "'" + esc(s.folder) + "' in parents and trashed = false and name contains '" + esc(s.prefix) + "' and (mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' or mimeType = 'application/vnd.ms-excel.sheet.macroEnabled.12')";
   const r = await (await gfetch(env, 'https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) + '&orderBy=' + encodeURIComponent('modifiedTime desc') + '&pageSize=100&supportsAllDrives=true&includeItemsFromAllDrives=true&fields=' + encodeURIComponent('files(id,name,modifiedTime,size,webViewLink,lastModifyingUser(displayName))'))).json();
   const f = (r.files || []).find(x => String(x.name || '').toLowerCase().startsWith(s.prefix.toLowerCase()));
   if (!f) throw new Error('No Excel file with a name starting “' + s.prefix + '” was found in the contracts folder. Check the folder and name in Settings.');
+  return f;
+}
+async function contractsFile(env) {
+  const s = await srcSettings(env);
+  let f;
+  if (s.fileId) {
+    f = await fileById(env, s.fileId);
+    try { const n = await newestFile(env, s); if (n.id !== f.id && String(n.modifiedTime) > String(f.modifiedTime)) f.newer = { id: n.id, name: n.name, modifiedTime: n.modifiedTime }; } catch (e) {}
+    f.pinned = true;
+  } else f = await newestFile(env, s);
   f.folder = s.folder; f.prefix = s.prefix; return f;
+}
+const XL_TYPES = ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel.sheet.macroEnabled.12'];
+const DIR_TYPE = 'application/vnd.google-apps.folder';
+const goodId = v => /^[\w-]{4,100}$/.test(v) || v === 'root';
+async function fileById(env, id) {
+  if (!goodId(id)) throw new Error('That file reference is not valid.');
+  let f;
+  try { f = await (await gfetch(env, 'https://www.googleapis.com/drive/v3/files/' + id + '?supportsAllDrives=true&fields=' + encodeURIComponent('id,name,mimeType,trashed,modifiedTime,size,webViewLink,lastModifyingUser(displayName)'))).json(); }
+  catch (e) { throw new Error('The chosen contracts file cannot be opened on Google Drive. Pick another file on the Source data page.'); }
+  if (f.trashed) throw new Error('The chosen contracts file “' + f.name + '” is in the Drive bin. Pick another file on the Source data page.');
+  if (!XL_TYPES.includes(f.mimeType)) throw new Error('“' + f.name + '” is not an Excel file (.xlsx or .xlsm).');
+  return f;
+}
+async function listFolder(env, asked) {
+  const s = await srcSettings(env), id = folderId(asked) || s.folder;
+  if (!goodId(id)) throw new Error('That folder link is not valid.');
+  const meta = await (await gfetch(env, 'https://www.googleapis.com/drive/v3/files/' + id + '?supportsAllDrives=true&fields=' + encodeURIComponent('id,name,parents,mimeType'))).json();
+  if (meta.mimeType !== DIR_TYPE) throw new Error('That link is not a folder.');
+  const q = "'" + meta.id + "' in parents and trashed = false and (mimeType = '" + DIR_TYPE + "' or " + XL_TYPES.map(t => "mimeType = '" + t + "'").join(' or ') + ')';
+  const r = await (await gfetch(env, 'https://www.googleapis.com/drive/v3/files?q=' + encodeURIComponent(q) + '&orderBy=' + encodeURIComponent('folder,modifiedTime desc') + '&pageSize=200&supportsAllDrives=true&includeItemsFromAllDrives=true&fields=' + encodeURIComponent('nextPageToken,files(id,name,mimeType,modifiedTime,size,lastModifyingUser(displayName))'))).json();
+  const all = r.files || [];
+  return { folder: { id: meta.id, name: meta.name, parent: (meta.parents || [])[0] || '' }, folders: all.filter(x => x.mimeType === DIR_TYPE).map(x => ({ id: x.id, name: x.name })),
+    files: all.filter(x => x.mimeType !== DIR_TYPE).map(x => ({ id: x.id, name: x.name, modifiedTime: x.modifiedTime, size: x.size, by: (x.lastModifyingUser || {}).displayName || '' })), more: !!r.nextPageToken };
 }
 async function keepDays(env) {
   try { const v = await readRaw(env, 'config'); const h = v[0] || []; const r = v.find((x, i) => i > 0 && String(x[0]) === 'settings'); if (!r) return 180; const o = JSON.parse(r[h.indexOf('value')] || '{}'); return Number(o.logKeepDays) || 180; } catch (e) { return 180; }
