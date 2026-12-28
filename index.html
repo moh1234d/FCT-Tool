@@ -402,7 +402,7 @@ th{background:var(--bg)}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.30';
+const VERSION = 'Vr.31';
 const PV = '21.1'; /* version of the contract-line parser: the administrator's page re-publishes the lines for restricted users when it changes */
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
@@ -2318,7 +2318,7 @@ function loginScreen(msg){
 function signOut(expired){
   if (!expired && ON.tok){ actLog('sign-out', 'Signed out'); actFlush(true); }
   try{ localStorage.removeItem(TK); sessionStorage.removeItem(TK); }catch(e){}
-  ON.tok = null; clearInterval(ON.iv); S.loaded = false; S.rows = []; S.ipcs = {}; S.vos = {}; S.cnew = {};
+  ON.tok = null; ON.fresh = {}; clearInterval(ON.iv); S.loaded = false; S.rows = []; S.ipcs = {}; S.vos = {}; S.cnew = {};
   loginScreen(expired ? 'Your sign-in has expired. Please sign in again.' : 'You are signed out.');
 }
 async function loadOnlineDb(){
@@ -2406,6 +2406,13 @@ function accessTags(u){
   if (u.until) t.push(`<span class="tag ${u.until < today() ? 'crit' : 'warn'}">Until ${esc(fD(u.until))}</span>`);
   return t.join(' ');
 }
+const userProjects = u => u.level === 'admin' || u.projects === '*' ? ['All projects'] : [...(u.projects || [])].sort();
+const userPages = u => u.level === 'admin' || u.pages === '*' ? 'All pages' : (u.pages || []).map(k => (PERM_PAGES.find(x => x[0] === k) || [k,k])[1]).join(', ');
+function userOptions(u){
+  if (u.level === 'admin') return '<span class="tag cert">Administrator</span> <span class="tag">Everything</span>';
+  const r = PERM_RIGHTS.filter(([k]) => (u.rights || {})[k]).map(([,l]) => `<span class="tag ok">${esc(l)}</span>`);
+  return `<div class="sm mut" style="margin-bottom:4px">${esc(userPages(u))}</div>${r.join(' ') || '<span class="tag">View only</span>'}${u.until ? ` <span class="tag ${u.until < today() ? 'crit' : 'warn'}">Until ${esc(fD(u.until))}</span>` : ''}`;
+}
 function onlineSetup(m){
   const host = m.querySelector('.grid2') || m, me = ON.me || {};
   const sec = document.createElement('section'); sec.className = 'card'; sec.style.marginBottom = '18px';
@@ -2419,17 +2426,18 @@ function onlineSetup(m){
 }
 function usersBox(sec){
   const me = ON.me || {};
-  sec.innerHTML = `<div class="box" id="usrbox"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">Users and access</h3><span class="acts" style="margin:0"><button class="btn pri" type="button" id="uadd">+ Add user</button><button class="btn" type="button" id="uxl">Export users to Excel</button></span></div>
+  sec.innerHTML = `<div class="box" id="usrbox"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">Users and access</h3><span class="acts" style="margin:0"><button class="btn pri" type="button" id="uadd">+ Add user</button><button class="btn" type="button" id="unew">New passcodes for ticked users</button><button class="btn" type="button" id="uxl">Export users to Excel</button></span></div>
       <div id="ufresh"></div><div id="ulist" style="margin-top:10px"><p class="mut">Loading users…</p></div>
-      <p class="note">Each person signs in with their own passcode. Passcodes are stored scrambled and can't be shown again: if someone forgets theirs, use “New passcode”. The main administrator signs in as “admin” with the passcode kept in Cloudflare. Changes apply at the person's next refresh (within a minute).</p></div>`;
+      <p class="note">Each person signs in with their own passcode. Passcodes are stored scrambled and can't be shown again, so the Excel file includes only the passcodes set since you opened this page. To get a full sign-in list, tick the users and press “New passcodes for ticked users”. Also, if someone forgets theirs, use “New passcode”. The main administrator signs in as “admin” with the passcode kept in Cloudflare. Changes apply at the person's next refresh (within a minute).</p></div>`;
   let users = [];
-  const showFresh = (name, user, pass) => { sec.querySelector('#ufresh').innerHTML = `<div class="note" style="border-color:var(--cert);margin-top:10px"><b>Passcode for ${esc(name || user)} (user name “${esc(user)}”):</b> <code style="font-size:15px;padding:2px 8px;background:var(--sf2);border-radius:6px">${esc(pass)}</code> <button class="btn sm" type="button" id="ucopy">Copy</button><div class="sm mut">Copy it now and send it to the person. It can't be shown again.</div></div>`;
+  const showFresh = (name, user, pass) => { (ON.fresh = ON.fresh || {})[user] = pass; sec.querySelector('#ufresh').innerHTML = `<div class="note" style="border-color:var(--cert);margin-top:10px"><b>Passcode for ${esc(name || user)} (user name “${esc(user)}”):</b> <code style="font-size:15px;padding:2px 8px;background:var(--sf2);border-radius:6px">${esc(pass)}</code> <button class="btn sm" type="button" id="ucopy">Copy</button><div class="sm mut">Copy it now and send it to the person. It can't be shown again.</div></div>`;
     sec.querySelector('#ucopy').onclick = async () => { try{ await navigator.clipboard.writeText('User name: ' + user + '\nPasscode: ' + pass); toast('Copied'); }catch(e){ toast('Select the passcode and copy it'); } }; };
   const save = async (u, extra) => apiJson('/api/users', {method: 'POST', body: JSON.stringify(Object.assign({user: u.user, name: u.name, level: u.level, projects: u.projects, pages: u.pages, steps: u.steps, rights: u.rights, until: u.until, note: u.note, active: u.active}, extra || {}))});
   async function loadUsers(){
     try{ const j = await apiJson('/api/users'); users = j.users || []; const ul = sec.querySelector('#ulist');
-      ul.innerHTML = users.length ? `<div class="scroll"><table><thead><tr><th>User</th><th>Access</th><th>Last sign-in</th><th>Status</th><th></th></tr></thead><tbody>${users.map((u,i) => `<tr><td><b>${esc(u.name || u.user)}</b><div class="sm mut">${esc(u.user)}${u.note ? ' · ' + esc(u.note) : ''}</div></td><td style="max-width:420px">${accessTags(u)}</td><td class="sm">${u.lastLogin ? esc(new Date(u.lastLogin).toLocaleString('en-GB', {day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'})) : '<span class="mut">Never</span>'}</td><td>${!u.active ? '<span class="tag">Disabled</span>' : u.until && u.until < today() ? '<span class="tag crit">Expired</span>' : '<span class="tag ok">Active</span>'}</td>
+      ul.innerHTML = users.length ? `<div class="scroll"><table><thead><tr><th><input type="checkbox" id="utall" aria-label="Tick all users"></th><th>User</th><th>Assigned projects</th><th>Options</th><th>Last sign-in</th><th>Status</th><th></th></tr></thead><tbody>${users.map((u,i) => `<tr><td><input type="checkbox" class="utk" value="${i}" aria-label="Tick ${esc(u.name || u.user)}" ${u.user === ON.user ? 'disabled title="Your own account: use New passcode on its line"' : ''}></td><td><b>${esc(u.name || u.user)}</b><div class="sm mut">${esc(u.user)}${u.note ? ' · ' + esc(u.note) : ''}</div></td><td class="sm" style="min-width:200px;max-width:320px"><div style="max-height:96px;overflow:auto">${userProjects(u).map(esc).join('<br>')}</div></td><td style="min-width:220px;max-width:340px">${userOptions(u)}</td><td class="sm">${u.lastLogin ? esc(new Date(u.lastLogin).toLocaleString('en-GB', {day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'})) : '<span class="mut">Never</span>'}</td><td>${!u.active ? '<span class="tag">Disabled</span>' : u.until && u.until < today() ? '<span class="tag crit">Expired</span>' : '<span class="tag ok">Active</span>'}</td>
         <td style="white-space:nowrap"><button class="btn sm" type="button" data-ue="${i}">Edit</button> <button class="btn sm" type="button" data-up="${i}">New passcode</button> <button class="btn sm" type="button" data-ua="${i}">${u.active ? 'Disable' : 'Enable'}</button> <button class="btn dng sm" type="button" data-ux="${i}">Remove</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="mut">No users yet. Use “+ Add user”.</p>';
+      const ta = ul.querySelector('#utall'); if (ta) ta.onchange = () => ul.querySelectorAll('.utk:not(:disabled)').forEach(x => x.checked = ta.checked);
       ul.querySelectorAll('[data-ue]').forEach(b => b.onclick = () => userForm(users[+b.dataset.ue]));
       ul.querySelectorAll('[data-up]').forEach(b => b.onclick = async () => { const u = users[+b.dataset.up]; if (!(await ask('Give ' + (u.name || u.user) + ' a new passcode? Their current passcode stops working and they are signed out on all devices.', 'New passcode'))) return; const p = genPass(); try{ await save(u, {pass: p}); showFresh(u.name, u.user, p); loadUsers(); }catch(e){ toast(e.message); } });
       ul.querySelectorAll('[data-ua]').forEach(b => b.onclick = async () => { const u = users[+b.dataset.ua]; try{ await save(Object.assign({}, u, {active: !u.active})); toast(u.active ? 'User disabled' : 'User enabled'); loadUsers(); }catch(e){ toast(e.message); } });
@@ -2493,16 +2501,33 @@ function usersBox(sec){
       try{ await save(o, {pass: pass || undefined, isNew, signOut: !isNew && f.signOut && f.signOut.checked}); closeDr(); toast(isNew ? 'User added' : 'Saved'); if (pass) showFresh(o.name, o.user, pass); loadUsers(); }catch(err){ toast(err.message); } };
   }
   sec.querySelector('#uadd').onclick = () => userForm(null);
-  sec.querySelector('#uxl').onclick = async () => {
+  async function exportUsers(){
     if (!users.length){ toast('No users to export.'); return; }
-    const X = await loadX(), pl = k => (PERM_PAGES.find(x => x[0] === k) || [k,k])[1];
-    const rows = users.map(u => ({'User name': u.user, 'Full name': u.name || '', 'Note': u.note || '', 'Access level': u.level === 'admin' ? 'Administrator' : 'Custom',
-      'Projects': u.level === 'admin' || u.projects === '*' ? 'All projects' : (u.projects || []).join('; '), 'Pages': u.level === 'admin' || u.pages === '*' ? 'All pages' : (u.pages || []).map(pl).join(', '),
-      ...Object.fromEntries(PERM_RIGHTS.map(([k,l]) => [l, u.level === 'admin' || (u.rights || {})[k] ? 'Yes' : 'No'])),
-      'Approval steps': u.level === 'admin' || u.steps === '*' ? 'All steps' : (u.steps || []).map(k => (D.c.stages[+k] || {}).n || k).join(', '),
-      'Access until': u.until || '', 'Status': !u.active ? 'Disabled' : u.until && u.until < today() ? 'Expired' : 'Active', 'Last sign-in': u.lastLogin ? new Date(u.lastLogin).toLocaleString('en-GB') : 'Never'}));
-    const wb = X.utils.book_new(), ws = X.utils.json_to_sheet(rows); ws['!cols'] = Object.keys(rows[0]).map(k => ({wch: Math.min(60, Math.max(12, k.length + 2))}));
+    const X = await loadX(), fresh = ON.fresh || {}, link = location.protocol === 'file:' ? '' : location.href.split(/[?#]/)[0];
+    const rows = users.map(u => { const all = u.level === 'admin'; return {
+      'Full name': u.name || '', 'User name': u.user, 'Passcode': fresh[u.user] || 'Not stored: issue a new one', 'Sign-in page': link,
+      'Assigned projects': userProjects(u).join('; '), 'Access level': all ? 'Administrator' : 'Custom', 'Pages': userPages(u),
+      ...Object.fromEntries(PERM_RIGHTS.map(([k,l]) => [l, all || (u.rights || {})[k] ? 'Yes' : 'No'])),
+      'Approval steps': all || u.steps === '*' ? 'All steps' : (u.rights || {}).flow ? (u.steps || []).map(k => (D.c.stages[+k] || {}).n || k).join(', ') : 'None',
+      'Status': !u.active ? 'Disabled' : u.until && u.until < today() ? 'Expired' : 'Active', 'Access until': u.until || '',
+      'Last sign-in': u.lastLogin ? new Date(u.lastLogin).toLocaleString('en-GB') : 'Never', 'Note': u.note || ''}; });
+    const wide = {'Full name': 24, 'User name': 18, 'Passcode': 28, 'Sign-in page': 40, 'Assigned projects': 60, 'Pages': 40, 'Approval steps': 40, 'Note': 30};
+    const wb = X.utils.book_new(), ws = X.utils.json_to_sheet(rows); ws['!cols'] = Object.keys(rows[0]).map(k => ({wch: wide[k] || Math.max(12, k.length + 2)}));
+    ws['!autofilter'] = {ref: ws['!ref']};
+    const n = users.filter(u => fresh[u.user]).length;
+    actLog('export', 'Users list (' + rows.length + ' users, ' + n + ' with passcodes)');
     X.utils.book_append_sheet(wb, ws, 'Users'); await saveWb(X, wb, 'FCT_Users_' + today() + '.xlsx');
+  }
+  sec.querySelector('#uxl').onclick = () => exportUsers().catch(e => toast(e.message));
+  sec.querySelector('#unew').onclick = async () => {
+    const pick = [...sec.querySelectorAll('.utk:checked')].map(x => users[+x.value]).filter(u => u && u.user !== ON.user);
+    if (!pick.length){ toast('Tick at least one user first.'); return; }
+    if (!(await ask('Give ' + pick.length + (pick.length === 1 ? ' user' : ' users') + ' a new passcode and export the list? Their current passcodes stop working and they are signed out on all devices.', 'New passcodes'))) return;
+    const btn = sec.querySelector('#unew'); btn.disabled = true; let done = 0;
+    try{ for (const u of pick){ const p = genPass(); await save(u, {pass: p}); (ON.fresh = ON.fresh || {})[u.user] = p; done++; } }
+    catch(e){ toast('Stopped after ' + done + ' of ' + pick.length + ': ' + e.message); }
+    finally{ btn.disabled = false; }
+    if (done){ try{ await exportUsers(); }catch(e){ toast(e.message); } loadUsers(); }
   };
   loadUsers();
 }

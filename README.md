@@ -12,6 +12,8 @@ Front end of the Delivery Financial Control Tool, served by GitHub Pages.
 
 ## Release note
 
+**Vr.31** (28 Dec 2026): users list shows projects and options; sign-in details export to Excel.
+
 **Vr.30** (24 Dec 2026): the value-still-to-certify figure is removed from the pages; guide v1.2.
 
 **Vr.29** (24 Dec 2026): a Guide button in the header downloads the how-to guide (PDF).
