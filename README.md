@@ -12,6 +12,8 @@ Front end of the Delivery Financial Control Tool, served by GitHub Pages.
 
 ## Release note
 
+**Vr.42** Record old invoices from the edit form; Source data links to the FCT Database.
+
 **Vr.41** IPC type drop list: Advance, Interim, Final.
 
 **Vr.40** Advance payment as IPC 00, with no certified amount.

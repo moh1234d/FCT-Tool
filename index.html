@@ -402,7 +402,7 @@ th{background:var(--bg)}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.41';
+const VERSION = 'Vr.42';
 const PV = '21.1'; /* version of the contract-line parser: the administrator's page re-publishes the lines for restricted users when it changes */
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
@@ -1645,7 +1645,7 @@ function ipcForm(i){
   <div class="fx"><form class="f" id="ipf">
     <label class="w">Contract number, project or vendor<input name="line" list="lkopts" required value="${esc(D.lkToLab[i.lk]||'')}" placeholder="Type a contract number, project or vendor"></label>${lineOpts()}
     <div class="hint" id="ipinfo"></div>
-    ${isNew && can('imp') ? `<label class="w chk"><input type="checkbox" name="hisPaid"> Already paid long ago: record it only, no approval tracking</label>
+    ${can('imp') && (isNew || (x && !isPaid(x) && !x.done)) ? `<label class="w chk"><input type="checkbox" name="hisPaid"> Already paid long ago: record it only, no approval tracking</label>
     <label id="hpon" hidden>Paid on, optional<input name="hpDate" type="date" max="${today()}"></label>
     <label id="hpamt" hidden>Paid amount (SAR), blank = invoice amount<input name="hpAmt" type="number" step="0.01" min="0"></label>` : ''}
     <label class="w">IPC type<select name="docType">${typeOpts(i.docType, c.docTypes||DEF.docTypes)}</select></label>
@@ -1688,7 +1688,10 @@ function ipcForm(i){
     f.querySelector('#hpon').hidden = !on; f.querySelector('#hpamt').hidden = !on; f.subOn.required = !on && !i.hisPaid;
     ['subOn','vendSubOn','startAt'].forEach(k => { const e = f.elements[k]; if (e) e.closest('label').style.display = on ? 'none' : ''; }); };
   if (i.hisPaid){ f.subOn.required = false; }
-  if (f.elements.hisPaid) f.elements.hisPaid.addEventListener('change', () => { hisMode(); upd(false); });
+  if (f.elements.hisPaid) f.elements.hisPaid.addEventListener('change', () => { hisMode();
+    const b = f.querySelector('button[type=submit]'); b.textContent = his() ? (isNew ? 'Record as paid' : 'Save as paid record') : (isNew ? 'Log payment' : 'Save changes');
+    if (his() && !isNew){ man.prev = false; if (!num(f.vatAmt.value)) man.vatAmt = false; }  /* a record-only entry is measured against earlier payments */
+    upd(false); });
   const certNow = () => his() ? true : isNew ? (cIdx >= 0 && num(f.startAt.value) > cIdx) : isCert;
   /* a figure is "manual" once typed; until then it follows the calculation */
   const man = {advAmt:!isNew && isAdv(i), prev:i.prevO!=null, ret:!isNew, adv:!isNew, vatAmt:i.vatO!=null, netVat:!isNew && i.netVat!=null, ntd:i.netToDateO!=null};
@@ -1709,7 +1712,7 @@ function ipcForm(i){
     let fd = Object.fromEntries(new FormData(f)); const lk = D.labToLk[fd.line], l = lineFor(lk), out = [];
     if (l && auto && lk !== lastLk){ lastLk = lk;
       if (isNew){ const nos = D.ipcs.filter(y => y.lk===lk || (y.cno===l.no)).map(ipcNo); f.no.value = 'IPC '+((nos.length ? Math.max(...nos) : 0)+1); if (l.vt) f.vendorType.value = l.vt; fd = Object.fromEntries(new FormData(f)); } }
-    const before = x && !isAdv(x) ? (isCertd(x) ? x.prevCert : (l ? l.certRaw : 0)) : his() ? D.ipcs.filter(y => y.lk===lk && isCertd(y) && ipcNo(y) < ipcNo({no:fd.no})).reduce((m,y) => Math.max(m, num(y.certCum)), 0) : (l ? l.certRaw : 0);
+    const before = his() ? D.ipcs.filter(y => y.id!==i.id && y.lk===lk && isCertd(y) && ipcNo(y) < ipcNo({no:fd.no})).reduce((m,y) => Math.max(m, num(y.certCum)), 0) : x && !isAdv(x) ? (isCertd(x) ? x.prevCert : (l ? l.certRaw : 0)) : (l ? l.certRaw : 0);
     const adv = advOn();
     ['grossCum','prev','thisG','ret','adv','ded'].forEach(k => f.elements[k].closest('label').style.display = adv ? 'none' : '');
     f.querySelector('#advl').hidden = !adv;
@@ -1746,6 +1749,7 @@ function ipcForm(i){
       if (g > 0 && l){ if (g < prev - 1) out.push(ck('bad','Gross to date is below the previous certified amount.'));
         out.push(g > l.revised + 1 ? ck('wn','Gross to date is above the revised contract value (SAR '+fF(l.revised)+').') : ck('ok','Within the revised value: '+fP(pc(g, l.revised))+' done.')); }
     }
+    if (!his() && !adv && f.elements.hisPaid && g > 0 && g - prev <= 0 && num(fd.netVat) > 0) out.push(ck('wn','The certified total already includes this amount. If it was paid long ago, tick “Already paid long ago”.'));
     if (has && num(fd.netVat) > 0){ const d = num(fd.netVat) - total; out.push(Math.abs(d) > 1 ? ck('wn','Invoice amount differs from the calculation by SAR '+fF(d)+'. Check the invoice or the figures.') : ck('ok','Invoice matches the calculation.')); }
     if (fd.perFrom && fd.perTo && fd.perTo < fd.perFrom) out.push(ck('bad','Period “to” is before “from”.'));
     if (fd.vendSubOn && !his()){ const rdv = num(l && l.terms && num(l.terms.reviewDays) > 0 ? l.terms.reviewDays : (c.reviewDays ?? 45)), due = addD(fd.vendSubOn, rdv), used = dd(fd.vendSubOn, today());
@@ -1788,9 +1792,12 @@ function ipcForm(i){
     const l = D.byLk[lk] || D.lines.find(q => q.no===lk.slice(0,-2)); if (l){ o.cnt = l.no; o.vendor = l.v || o.vendor; o.pid = lk.endsWith('|*') ? '' : l.pid; }
     delete o.id;
     if (!isNew && !applyStepFix(o, i, f)) return;
-    if (isNew && his()){       if (fd.hpAmt === '' && fd.netVat === ''){ toast('Enter the paid amount or the invoice amount.'); f.hpAmt.focus(); return; }
+    if (his()){
+      if (fd.hpAmt === '' && fd.netVat === ''){ toast('Enter the paid amount or the invoice amount.'); f.hpAmt.focus(); return; }
       if (fd.netVat === '') o.netVat = num(fd.hpAmt);
-      o.subOn = fd.hpDate || null; o.vendSubOn = null; o.certOn = null; o.created = new Date().toISOString();
+      if (isNew){ o.subOn = fd.hpDate || null; o.vendSubOn = null; o.certOn = null; o.created = new Date().toISOString(); }
+      else { const was = S.ipcs[i.id] || {}, keep = {}; ['done','returned','stage','hist','paidOn','paidAmt','apprOn','certOn','certCum'].forEach(k => keep[k] = was[k] === undefined ? null : was[k]);
+        o.prevTrack = keep; o.certOn = was.certOn || null; }
       asPaid(o, fd.hpDate, fd.hpAmt === '' ? num(o.netVat) : num(fd.hpAmt), g); }
     else if (isNew){ const k = num(fd.startAt); o.stage=k; o.hist=[{s:k,in:fd.subOn,by:S.uid}]; o.created=new Date().toISOString(); }
     const id = i.id || uid(); try{ await put('ipcs', id, o); toast(isNew?'Payment logged':'Saved'); if (S.mode!=='online') S.ipcs[id] = Object.assign({}, o, {id}); remember('i', id); derive(); openIpc(id); }catch(err){} };
@@ -2292,6 +2299,12 @@ function sdResult(){
     <p class="mut sm" id="sdpn">${none ? 'No file in this folder starts with that text.' : other ? 'Note: with this text the tool would read <b>' + esc(n.name) + '</b>, which changed more recently.' : 'This file would be read now. A newer file with the same start is picked up automatically.'}</p>
     <div class="acts"><button class="btn" type="button" id="sdfol" ${none ? 'disabled' : ''}>Follow the newest file</button></div></div>`;
 }
+function sdDbCard(j){
+  const h = j.sheet && !j.sheet.error ? j.sheet : null, n = (j.tabs || []).find(t => t.tab === 'IPCs');
+  return `<section class="card exsec" id="sddb"><h2>Payments (IPCs) database</h2><p class="mut sm">New IPCs, variation orders and settings are saved in the Google Sheet “FCT Database”, not in the contracts file. IPCs are on the “IPCs” tab.</p>
+    ${h ? sdDl([['File', h.name], ['Last changed', whenT(h.modifiedTime)], ['IPC records', n ? n.rows : '–']]) + (h.webViewLink ? `<div class="acts"><a class="btn pri" href="${esc(h.webViewLink)}" target="_blank" rel="noopener">Open in Google Drive</a></div>` : '')
+      : `<p class="mut">${SD.stBusy ? 'Checking Google Drive…' : esc((j.sheet || {}).error || SD.stErr || 'The link is not available yet. Press “Check again” above.')}</p>`}</section>`;
+}
 function sdOnline(){
   const c = cfg(), j = SD.st || {}, f = j.contracts && !j.contracts.error ? j.contracts : null, old = ON.workerV && vnum(ON.workerV) < SD_WORKER;
   const pinned = !!c.srcFileId, sn = j.snapshot;
@@ -2317,6 +2330,7 @@ function sdOnline(){
       <p class="mut sm">The tool reads the newest Excel file in the folder whose name starts with the text. Leave both empty for the default.</p>
       <div class="f"><label>Drive folder (link or ID)<input id="sdmf" value="${esc(SD.man.folder)}" placeholder="Default: Contracts Database folder"></label><label>File name starts with<input id="sdmp" value="${esc(SD.man.prefix)}" placeholder="Default: Delivery Contracts Database"></label></div>
       <div class="acts"><button class="btn" type="button" id="sdms">Save and read</button></div></details></section>
+  ${sdDbCard(j)}
   ${(c.srcHist || []).length ? `<section class="card exsec"><h2>Source changes</h2><div class="scroll"><table><thead><tr><th>When</th><th>By</th><th>From</th><th>To</th></tr></thead><tbody>${c.srcHist.map(h => `<tr><td>${esc(whenT(h.t))}</td><td>${esc(h.by||'')}</td><td>${esc(h.from||'')}</td><td>${esc(h.to||'')}</td></tr>`).join('')}</tbody></table></div></section>` : ''}`;
 }
 function vSource(m){
