@@ -402,7 +402,7 @@ th{background:var(--bg)}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.40';
+const VERSION = 'Vr.41';
 const PV = '21.1'; /* version of the contract-line parser: the administrator's page re-publishes the lines for restricted users when it changes */
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
@@ -1192,7 +1192,7 @@ function vIpcs(m){
   <div class="tools"><div class="chips">${[['open','Open'],['over','Overdue'],['appr','Approved, not paid'],['ret','Returned'],['paid','Paid / closed'],['all','All']].map(([k,l])=>`<button class="chip" data-s="${k}" aria-pressed="${IS.s===k}">${l}</button>`).join('')}</div>
    <input type="search" id="iq" placeholder="Search payment, contract, vendor, reference…" value="${esc(IS.q)}" aria-label="Search payments"></div>
   ${ls.length?`<div class="tbl"><table class="stack"><thead><tr><th>Payment</th><th>Rev</th><th>Vendor</th><th>Asset / project</th><th>CNT</th><th class="num">Net with VAT</th><th>Received</th><th>Current department</th><th class="num">Days</th><th>Status</th><th>Review period</th>${S.canWrite && can('ipcEdit')?'<th></th>':''}</tr></thead><tbody>
-   ${ls.map(i=>`<tr data-ipc="${esc(i.id)}"><td><b>${esc(i.no)}</b><div class="sm mut">${esc(i.docType||'Payment')}</div></td><td style="white-space:nowrap">${esc(i.rev||'')}</td><td>${esc(i.vend)}<div class="sm mut">${esc(i.vendorType||'')}</div></td><td>${esc(i.proj)}</td><td>${esc(i.cno)}</td><td class="num">${fF(i.val)}</td><td>${fD(i.subOn)}</td><td>${esc(i.where)}${i.curStatus?`<div class="sm mut">${esc(i.curStatus)}</div>`:''}</td><td class="num">${i.done||i.paidOn?'–':i.days+(i.tgt?' / '+i.tgt:'')}</td><td>${stTag(i)}</td><td>${revTag(i)}</td>${S.canWrite && can('ipcEdit')?`<td><button type="button" class="btn sm" data-ie="${esc(i.id)}" aria-label="Edit ${esc(i.no)}">Edit</button></td>`:''}</tr>`).join('')}
+   ${ls.map(i=>`<tr data-ipc="${esc(i.id)}"><td><b>${esc(i.no)}</b><div class="sm mut">${esc(typeName(i.docType))}</div></td><td style="white-space:nowrap">${esc(i.rev||'')}</td><td>${esc(i.vend)}<div class="sm mut">${esc(i.vendorType||'')}</div></td><td>${esc(i.proj)}</td><td>${esc(i.cno)}</td><td class="num">${fF(i.val)}</td><td>${fD(i.subOn)}</td><td>${esc(i.where)}${i.curStatus?`<div class="sm mut">${esc(i.curStatus)}</div>`:''}</td><td class="num">${i.done||i.paidOn?'–':i.days+(i.tgt?' / '+i.tgt:'')}</td><td>${stTag(i)}</td><td>${revTag(i)}</td>${S.canWrite && can('ipcEdit')?`<td><button type="button" class="btn sm" data-ie="${esc(i.id)}" aria-label="Edit ${esc(i.no)}">Edit</button></td>`:''}</tr>`).join('')}
    </tbody></table></div>`:`<div class="empty"><p class="mut">No payments in this list.${S.canWrite&&!all.length?' Import your payments tracker or log a new payment.':''}</p></div>`}`;
   m.querySelectorAll('.chip[data-s]').forEach(b => b.onclick = () => { IS.s=b.dataset.s; pref('is',IS); schedule(); });
   const q = m.querySelector('#iq'); q.oninput = () => { IS.q=q.value; clearTimeout(q.t); q.t=setTimeout(()=>{ pref('is',IS); schedule(); setTimeout(()=>{const e=$('#iq'); if(e){e.focus(); e.setSelectionRange(e.value.length,e.value.length);}},30); },250); };
@@ -1226,6 +1226,11 @@ function boardHtml(open){
 /* Vr.38: payments paid long ago are recorded without the approval route. Needs the import right, because the steps are skipped. */
 const payIdx = () => { const k = D.c.stages.findIndex(x => x.t==='pay'); return k < 0 ? D.c.stages.length-1 : k; };
 function isPaid(i){ return !!(i.paidOn || i.hisPaid); }
+function typeName(t){ t = String(t || '').trim(); return /^advance/i.test(t) ? 'Advance' : /^final/i.test(t) ? 'Final' : (!t || /^(payment|interim)( payment)?$/i.test(t)) ? 'Interim' : t; }
+function typeOpts(cur, list){ const by = new Map([['Advance','Advance payment'],['Interim','Payment'],['Final','Final account']]);
+  (list || []).filter(t => !/^retention/i.test(t)).forEach(t => { const n = typeName(t); if (!by.has(n)) by.set(n, t); });
+  if (cur) by.set(typeName(cur), cur);
+  return [...by].map(([n,v]) => `<option value="${esc(v)}" ${n === typeName(cur) ? 'selected' : ''}>${esc(n)}</option>`).join(''); }
 function isAdv(i){ return /^advance/i.test(String(i.docType || '').trim()); }
 function isCertd(i){ return !isAdv(i) && !!(i.certOn || (i.hisPaid && num(i.certCum) > 0)); }  /* an old record may have no date */
 function asPaid(o, date, amount, cert){
@@ -1305,7 +1310,7 @@ function openIpc(id){
       <label>Paid amount (SAR)<input type="number" step="0.01" name="amt" required value="${num(i.netVat).toFixed(2)}"></label>
       ${isAdv(i) ? '' : `<label class="w">Certified to date (SAR, gross), optional<input type="number" step="0.01" name="cert" value="${esc(i.certCum || i.claimCum || '')}"></label>`}
       <div class="w acts"><button class="btn pri" type="submit">Mark as paid</button></div></form></details>` : ''}
-    <dl class="dl">${[['Document type',i.docType||'Payment'],['Net amount with VAT','SAR '+fF(i.netVat)],['Receiving reference',i.recvRef||'–'],['Contractor submitted',fD(i.vSub)+(i.vSubEst&&i.vSub?' (first tracker date)':'')],['Contractual review period',i.vSub?(i.revUsed+' of '+i.revDays+' days · due '+fD(i.revDue)+' · '+i.revSt):'–'],['Received',fD(i.subOn)],['Period',i.per||'–'],[isAdv(i)?'Advance amount':'Claimed this IPC',isAdv(i)?'SAR '+fF(i.net):i.claimThis?'SAR '+fF(i.claimThis):'–'],['Certified cumulative',i.certOn&&i.certCum?'SAR '+fF(i.certCum):'–'],['Approved (CEO)',fD(i.apprOn)],['Paid',isPaid(i)?'SAR '+fF(i.paidAmt)+(i.paidOn?' on '+fD(i.paidOn):', date not recorded'):'–'],['Final status',i.final||'–'],['Current status',i.curStatus||'–'],['Days since approval',i.apprOn&&!isPaid(i)?dd(i.apprOn,today())+' (term '+D.c.payTerm+')':'–']].map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+    <dl class="dl">${[['IPC type',typeName(i.docType)],['Net amount with VAT','SAR '+fF(i.netVat)],['Receiving reference',i.recvRef||'–'],['Contractor submitted',fD(i.vSub)+(i.vSubEst&&i.vSub?' (first tracker date)':'')],['Contractual review period',i.vSub?(i.revUsed+' of '+i.revDays+' days · due '+fD(i.revDue)+' · '+i.revSt):'–'],['Received',fD(i.subOn)],['Period',i.per||'–'],[isAdv(i)?'Advance amount':'Claimed this IPC',isAdv(i)?'SAR '+fF(i.net):i.claimThis?'SAR '+fF(i.claimThis):'–'],['Certified cumulative',i.certOn&&i.certCum?'SAR '+fF(i.certCum):'–'],['Approved (CEO)',fD(i.apprOn)],['Paid',isPaid(i)?'SAR '+fF(i.paidAmt)+(i.paidOn?' on '+fD(i.paidOn):', date not recorded'):'–'],['Final status',i.final||'–'],['Current status',i.curStatus||'–'],['Days since approval',i.apprOn&&!isPaid(i)?dd(i.apprOn,today())+' (term '+D.c.payTerm+')':'–']].map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
     ${i.split?`<div class="box"><h3>Split between projects ${i.manual?'<span class="tag warn">entered manually</span>':'<span class="tag">by contract shares</span>'}</h3><div class="scroll"><table><thead><tr><th>Project</th><th class="num">Share</th><th class="num">Amount (SAR)</th></tr></thead><tbody>${i.shares.filter(x=>x.pct>0).map(x=>`<tr><td>${esc(x.p)}</td><td class="num">${x.pct.toFixed(1)}%</td><td class="num">${fF(i.val*x.pct/100)}</td></tr>`).join('')}</tbody></table></div><p class="note" style="margin-bottom:0">Change it with Edit details if the invoice gives its own breakdown.</p></div>`:''}
     ${!l?`<p class="note">CNT ${esc(i.cnt||'')} was not found in the contracts database, so this payment is not linked to a contract line.</p>`:''}
     ${i.notes?`<p class="mut">${esc(i.notes)}</p>`:''}
@@ -1643,7 +1648,7 @@ function ipcForm(i){
     ${isNew && can('imp') ? `<label class="w chk"><input type="checkbox" name="hisPaid"> Already paid long ago: record it only, no approval tracking</label>
     <label id="hpon" hidden>Paid on, optional<input name="hpDate" type="date" max="${today()}"></label>
     <label id="hpamt" hidden>Paid amount (SAR), blank = invoice amount<input name="hpAmt" type="number" step="0.01" min="0"></label>` : ''}
-    <label class="w chk"><input type="checkbox" name="isAdv" ${isAdv(i)?'checked':''}> Advance payment (IPC 00): no work done, certified amount is 0</label>
+    <label class="w">IPC type<select name="docType">${typeOpts(i.docType, c.docTypes||DEF.docTypes)}</select></label>
     <label id="advl" hidden>Advance amount (SAR, excl. VAT)<input name="advAmt" type="number" step="0.01" min="0" value="${esc(i.advAmt ?? (isAdv(i) && i.netVat ? Math.round(num(i.netVat) / (1 + num(i.vat ?? c.vat) / 100) * 100) / 100 : ''))}"><span class="ed" data-ed="advAmt"></span></label>
     <label>IPC number<input name="no" required value="${esc(i.no||'')}" placeholder="e.g. IPC 6"></label>
     <label><span id="gcl">Gross work done to date</span><input name="grossCum" type="number" step="0.01" min="0" value="${esc((isCert?i.certCum:i.claimCum)??'')}"></label>
@@ -1659,7 +1664,6 @@ function ipcForm(i){
     <label>Invoice amount with VAT<input name="netVat" type="number" step="0.01" value="${esc(i.netVat??'')}"><span class="ed" data-ed="netVat"></span></label>
     <label>Net paid / to be paid to date<input name="ntd" type="number" step="0.01" value="${esc(i.netToDateO??'')}"><span class="ed" data-ed="ntd"></span></label>
     <details class="more"><summary>More details (revision, period, submission, reference, documents)</summary><div class="fg">
-    <label>Document type<select name="docType">${selOpts(c.docTypes||DEF.docTypes, i.docType||'Payment')}</select></label>
     <label>Revision<input name="rev" value="${esc(i.rev||'Rev 00')}"></label>
     <label>Vendor type<select name="vendorType">${selOpts(c.vendorTypes||DEF.vendorTypes, i.vendorType||'Contractor')}</select></label>
     <label>Contractor submitted on<input name="vendSubOn" type="date" value="${esc(i.vendSubOn||'')}"></label>
@@ -1689,11 +1693,9 @@ function ipcForm(i){
   /* a figure is "manual" once typed; until then it follows the calculation */
   const man = {advAmt:!isNew && isAdv(i), prev:i.prevO!=null, ret:!isNew, adv:!isNew, vatAmt:i.vatO!=null, netVat:!isNew && i.netVat!=null, ntd:i.netToDateO!=null};
   const calc = {};
-  const advOn = () => f.elements.isAdv.checked;
+  const advOn = () => /^advance/i.test(f.elements.docType.value);
   let keptNo = null, autoNet = false, renum = isNew;
-  const setType = adv => { const e = f.elements.docType; let o = [...e.options].find(x => /^advance/i.test(x.value)); if (adv && !o){ o = new Option('Advance payment'); e.add(o); } e.value = adv ? o.value : 'Payment'; };
-  f.elements.isAdv.addEventListener('change', () => { renum = true; setType(advOn()); });
-  f.elements.docType.addEventListener('change', () => { renum = true; f.elements.isAdv.checked = /^advance/i.test(f.elements.docType.value); });
+  f.elements.docType.addEventListener('change', () => { renum = true; });
   const r2 = v => Math.round(v*100)/100;
   const show = (k, v, has) => { calc[k] = has ? r2(v) : null; const e = f.elements[k]; if (!man[k]) e.value = has ? calc[k] : ''; const t = f.querySelector('[data-ed="'+k+'"]');
     t.innerHTML = man[k] && has && Math.abs(num(e.value)-calc[k]) > 0.5 ? 'Edited · calculated '+fF(calc[k])+' <button type="button" class="btn sm" data-auto="'+k+'">Use it</button>' : ''; };
@@ -2205,7 +2207,7 @@ function alCard(c, ro){
   const off = new Set(c.alOff || []);
   return `<section class="card"><h2>Extra alerts</h2><p class="mut sm">Untick an alert to switch it off, or change its limit. Press Save settings to apply.</p>
     ${ALX.map(a => `<div style="margin:10px 0"><label style="display:flex;gap:10px;align-items:flex-start;justify-content:flex-start;text-align:start"><input type="checkbox" style="flex:none;width:18px;min-height:18px;margin-top:2px" data-al="${a.id}" ${off.has(a.id)?'':'checked'} ${ro}><span><b>${esc(a.t)}</b><br><span class="mut sm">${esc(a.d)}</span></span></label>${a.k?`<label class="sm" style="display:flex;gap:8px;align-items:center;margin:4px 0 0 28px">${esc(a.l)} <input type="number" min="0" name="${a.k}" data-allim="${a.k}" value="${num(c[a.k])}" ${ro} style="width:120px"></label>`:''}</div>`).join('')}</section>`; }
-/* ------------------------------------------------------------ Source data (Vr.40): where the figures come from, sync check, change the file */
+/* ------------------------------------------------------------ Source data (Vr.41): where the figures come from, sync check, change the file */
 const SD = {st:null, stBusy:false, stErr:'', open:false, dir:null, busy:'', err:'', chk:null, link:'', prefix:'', man:null};
 const SD_WORKER = 22;
 const whenT = x => x ? new Date(x).toLocaleString('en-GB', {day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'}) : '–';

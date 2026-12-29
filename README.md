@@ -12,6 +12,8 @@ Front end of the Delivery Financial Control Tool, served by GitHub Pages.
 
 ## Release note
 
+**Vr.41** IPC type drop list: Advance, Interim, Final.
+
 **Vr.40** Advance payment as IPC 00, with no certified amount.
 
 **Vr.39** The paid-on date is optional for old payments.
