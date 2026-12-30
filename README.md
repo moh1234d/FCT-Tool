@@ -12,6 +12,7 @@ Front end of the Delivery Financial Control Tool, served by GitHub Pages.
 
 ## Release note
 
+- Vr.59: exported tracker has Consultant review and PMC review headings, taller header rows and wider name columns.
 - Vr.58: returned payments have an orange "Returned" header on their board card.
 - Vr.57: status bar under each step card on the payments board (green on target, red past target, grey empty).
 - Vr.56: all route steps fit across the payments board.
