@@ -311,6 +311,18 @@ header nav a[aria-current=page]{background:var(--page);color:var(--ink);font-wei
 header nav a[aria-current=page]:before,header nav a[aria-current=page]:after{content:'';position:absolute;bottom:0;width:16px;height:16px}
 header nav a[aria-current=page]:before{left:-16px;background:radial-gradient(circle at 0 0,transparent 15.5px,var(--page) 16px)}
 header nav a[aria-current=page]:after{right:-16px;background:radial-gradient(circle at 100% 0,transparent 15.5px,var(--page) 16px)}
+header .gs{order:2;position:relative;flex:0 1 380px;margin-inline-start:auto;align-self:center;display:flex;align-items:center;padding-bottom:4px}
+.gs svg{position:absolute;inset-inline-start:13px;color:#dbe4f7;pointer-events:none}
+.gs input{width:100%;min-height:38px;border-radius:19px;border:1px solid #ffffff40;background:#ffffff1f;color:#fff;padding:6px 14px 6px 36px;font:inherit;font-size:14px}
+.gs input::placeholder{color:#dbe4f7}
+.gs input:focus{background:var(--sf);color:var(--ink);outline:2px solid #c9a227}
+.gs input:focus::placeholder{color:var(--mut)}
+.gs:focus-within svg{color:var(--mut)}
+#gsr{position:absolute;top:calc(100% + 4px);inset-inline-end:0;width:max(100%,420px);max-width:calc(100vw - 32px);max-height:min(70vh,560px);overflow:auto;z-index:40;background:var(--sf);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 38px #0005;padding:8px;display:grid;gap:6px;align-content:start;text-align:start}
+.gsh{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);padding:6px 4px 0}
+.gsm{padding:4px}
+#gsr .pick.sel{outline:2px solid var(--ring);outline-offset:-2px}
+@media(max-width:700px){header .gs{flex-basis:100%;margin:0;padding:0 2px 8px}#gsr{width:100%;max-width:100%}.gs input{font-size:16px}}
 .hbtn{background:#ffffff1a;color:#fff;border:1px solid #ffffff30;border-radius:19px;min-height:38px;min-width:38px;padding:4px 12px;cursor:pointer;font-weight:600}
 .hbtn:hover{background:#ffffff30}
 .newm{margin:0}
@@ -378,6 +390,7 @@ th{background:var(--bg)}
 
 <header>
   <div class="brand"><b><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>Delivery Financial Control</b><span class="ver" id="ver">Vr.01</span></div>
+  <div class="gs" id="gs" role="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="gsq" type="search" autocomplete="off" spellcheck="false" placeholder="Search contract, IPC or VO number" aria-label="Search contract, IPC or VO number" aria-controls="gsr"><div id="gsr" hidden></div></div>
   <nav id="nav">
     <a href="#exec">Executive</a><a href="#dashboard">Dashboard</a><a href="#contracts">Contracts</a><a href="#invoices">Payments (IPCs)</a><a href="#variations">Variations</a><a href="#cashflow">Cash flow</a><a href="#alerts">Alerts <span class="badge" id="nb" hidden></span></a><a href="#users">Users</a><a href="#source">Source data</a><a href="#setup">Settings</a>
   </nav>
@@ -402,7 +415,7 @@ th{background:var(--bg)}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.42';
+const VERSION = 'Vr.43';
 const PV = '21.1'; /* version of the contract-line parser: the administrator's page re-publishes the lines for restricted users when it changes */
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
@@ -2027,6 +2040,49 @@ function awardForm(l){
   $('#awf').onsubmit = async e => { e.preventDefault(); const no = e.target.no.value; if (!no){ toast('Choose the contract.'); return; } try{ await markAwarded(l.potId, no); toast('Linked to '+no); closeDr(); schedule(); }catch(err){} };
 }
 
+/* ---- Vr.43: global search for contracts, payments and variation orders (ignores the page filters) */
+const gsNorm = t => String(t||'').toLowerCase().replace(/(cnt|ipc|vo)[\s\-_#.:]*(?=\d)/g,'$1').replace(/(^|\D)0+(?=\d)/g,'$1');
+function gsFind(text){
+  const words = gsNorm(text).split(/\s+/).filter(Boolean); if (!words.length) return [];
+  /* 3 = the number itself, 2 = part of the number, 1 = found in the other details */
+  const score = (ids, rest) => { const hay = ids.concat(rest).join(' '); let sc = 0;
+    for (const w of words){ if (!hay.includes(w)) return 0;
+      sc += ids.some(n => n === w || n.replace(/^(cnt|ipc|vo)/,'') === w) ? 3 : ids.some(n => n.includes(w)) ? 2 : 1; }
+    return sc; };
+  const top = a => a.filter(x => x.sc).sort((a,b) => b.sc - a.sc || String(a.main).localeCompare(String(b.main), undefined, {numeric:true}));
+  const out = [];
+  if (pageOk('contracts')) out.push(['Contracts', top(D.lines.map(l => ({main:l.no || 'Potential: '+(l.nm||''), sub:[l.p, l.v, l.nm].filter(Boolean).join(' · '), tag:l.potLine?'Potential':l.cs||'',
+    sc:score([gsNorm(l.no), gsNorm(l.c1), gsNorm(l.c2)].filter(Boolean), [gsNorm([l.p, l.pid, l.v, l.nm].join(' '))]), open:() => openLine(l)})))]);
+  if (pageOk('invoices')) out.push(['Payments (IPCs)', top(D.ipcs.concat(D.orph||[]).map(i => ({main:i.no+(i.rev&&i.rev!=='Rev 00'?' '+i.rev:'')+' · '+(i.cno||i.cnt||''), sub:[i.proj, i.vend, 'SAR '+fF(i.netVat)].filter(Boolean).join(' · '), tag:i.status||'', cls:i.status==='Overdue'?'crit':'',
+    sc:score([gsNorm(i.no)], [gsNorm([i.cno||i.cnt, i.proj, i.vend, i.recvRef].join(' '))]), open:() => openIpc(i.id)})))]);
+  if (pageOk('variations')) out.push(['Variation orders', top(D.vos.map(v => { const l = lineFor(v.lk)||{}; return {main:(v.no||'VO')+' · '+(l.no||''), sub:[v.title, l.p, l.v].filter(Boolean).join(' · '), tag:v.status||'',
+    sc:score([gsNorm(v.no)], [gsNorm([l.no, l.p, l.v, v.title, v.instrRef].join(' '))]), open:() => voForm(Object.assign({}, S.vos[v.id], {id:v.id}))}; }))]);
+  return out.filter(g => g[1].length);
+}
+function bindSearch(){
+  const w = $('#gs'), q = $('#gsq'), box = $('#gsr'); if (!w) return;
+  let hits = [], at = 0;
+  const shut = () => { box.hidden = true; };
+  const mark = () => box.querySelectorAll('[data-n]').forEach(b => { const on = +b.dataset.n === at; b.classList.toggle('sel', on); if (on) b.scrollIntoView({block:'nearest'}); });
+  const go = n => { const x = hits[n]; if (!x) return; shut(); q.blur(); x.open(); };
+  const paint = () => { if (!q.value.trim()){ shut(); return; }
+    let groups = []; try{ derive(); groups = gsFind(q.value); }catch(e){ console.error(e); }
+    hits = []; at = 0;
+    box.innerHTML = groups.map(([name, ls]) => `<div class="gsh">${name} <span>${ls.length}</span></div>` + ls.slice(0,8).map(x => { hits.push(x); return `<button type="button" class="pick" data-n="${hits.length-1}"><span><b>${esc(x.main)}</b><span class="sm mut" style="display:block">${esc(x.sub)}</span></span>${x.tag?`<span class="tag ${x.cls||''}">${esc(x.tag)}</span>`:''}</button>`; }).join('') + (ls.length > 8 ? `<div class="sm mut gsm">${ls.length-8} more. Type more to narrow the list.</div>` : '')).join('')
+      || '<div class="gsm mut">Nothing matches. Try a contract, IPC or VO number, a project or a vendor.</div>';
+    box.hidden = false; mark(); };
+  q.addEventListener('input', paint); q.addEventListener('focus', paint);
+  q.addEventListener('keydown', e => {
+    if (e.key==='Escape'){ e.stopPropagation(); if (box.hidden) q.value = ''; shut(); }
+    else if ((e.key==='ArrowDown' || e.key==='ArrowUp') && hits.length){ e.preventDefault(); at = (at + (e.key==='ArrowDown' ? 1 : hits.length-1)) % hits.length; mark(); }
+    else if (e.key==='Enter' && !box.hidden){ e.preventDefault(); go(at); } });
+  box.addEventListener('mousedown', e => e.preventDefault());
+  box.addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b) go(+b.dataset.n); });
+  document.addEventListener('pointerdown', e => { if (!w.contains(e.target)) shut(); });
+  w.addEventListener('focusout', e => { if (!w.contains(e.relatedTarget)) setTimeout(() => { if (!w.contains(document.activeElement)) shut(); }, 0); });
+  document.addEventListener('keydown', e => { if (e.key==='/' && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName) && !e.ctrlKey && !e.metaKey){ e.preventDefault(); q.focus(); } });
+}
+
 /* ---- “+ New” menu */
 function bindNewMenu(){
   const w = $('#newm'), b = $('#newb'); if (!w) return;
@@ -3157,7 +3213,7 @@ async function exportXlsx(lines){
   }catch(e){ toast(e.message || 'Export failed'); }
 }
 
-$('#ver').textContent = VERSION; bindNewMenu();
+$('#ver').textContent = VERSION; bindNewMenu(); bindSearch();
 init();
 }
 </script>

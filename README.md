@@ -12,6 +12,8 @@ Front end of the Delivery Financial Control Tool, served by GitHub Pages.
 
 ## Release note
 
+**Vr.43** (30 Dec 2026): search box for contract, IPC and VO numbers.
+
 **Vr.42** Record old invoices from the edit form; Source data links to the FCT Database.
 
 **Vr.41** IPC type drop list: Advance, Interim, Final.
