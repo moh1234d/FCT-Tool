@@ -231,6 +231,13 @@ form.f label.chk{display:flex;gap:8px;align-items:center;color:var(--ink)}form.f
 .prow{display:grid;grid-template-columns:minmax(0,1fr) 100px 44px;gap:8px}
 
 .board{display:grid;gap:8px}
+.stcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.stc{display:flex;flex-direction:column;gap:2px;text-align:start;font:inherit;color:var(--ink);background:var(--sf);border:1px solid rgba(127,127,127,.22);border-radius:12px;padding:12px 14px;cursor:pointer}
+.stc:hover:not(:disabled),.stc:focus-visible{border-color:var(--mut)} .stc:disabled{cursor:default}
+.stc .l{font-size:12.5px;font-weight:600;color:var(--mut);line-height:1.3;min-height:2.6em} .stc b{font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stc .s{font-size:12.5px;color:var(--mut)} .stc .late{font-size:12px;font-weight:700;color:var(--crit)}
+.stc.wait{border:1px dashed var(--crit)} .stc.zero{opacity:.55}
+.bcol.hit{outline:3px solid var(--mut);outline-offset:-3px}
 .bcol{background:var(--sf);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:200px;border:1.5px solid transparent}
 .bcol.wait{background:color-mix(in srgb,var(--crit) 7%,var(--bg));border:1.5px dashed var(--crit)}
 .bh b{font-size:13px;display:block;min-height:34px;line-height:1.25}
@@ -415,7 +422,7 @@ th{background:var(--bg)}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.45';
+const VERSION = 'Vr.46';
 const PV = '21.1'; /* version of the contract-line parser: the administrator's page re-publishes the lines for restricted users when it changes */
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
@@ -1197,6 +1204,7 @@ function vIpcs(m){
   m.innerHTML = `<div class="head"><div><h1>${open.length} payments in the approval route, SAR ${fmt(sum(open,'sv'))}</h1><p class="mut">${esc(scopeText())} · net amounts with VAT · ${all.filter(flt.over).length} overdue or paid late</p></div>
     <div class="acts" style="margin:0">${can('ipcAdd')?'<button class="btn pri" id="nipc" type="button">New payment</button>':''}${S.canWrite&&can('flow')&&open.length?'<button class="btn" id="bmv" type="button">Move several</button>':''}${can('imp')?'<label class="btn" style="display:inline-flex;align-items:center">Import payments tracker<input type="file" accept=".xlsx,.xlsm,.xls" id="impT" hidden></label>':''}${can('xl')?'<button class="btn" id="expT" type="button">Export payments tracker</button>':''}</div></div>
   <div class="kpis">${kpi('','In the approval route','SAR '+fmt(sum(open,'sv')),open.length+' payments')}${kpi('c','Approved by CEO, awaiting payment','SAR '+fmt(sum(appr,'sv')),appr.length+' payments')}${kpi('p','Paid','SAR '+fmt(sum(paid,i=>i.sv)),paid.length+' payments')}${kpi('o','Held past the department target',String(open.filter(i=>i.status==='Overdue').length),'payments · '+all.filter(i=>i.payLate).length+' approved but unpaid past '+D.c.payTerm+' days')}</div>
+  ${open.length?`<section class="card" style="margin-bottom:18px"><h2>IPCs under each workflow step</h2><p class="note" style="margin-top:0">${open.length} open payments. Press a card to see its column below.</p>${stepCards(open)}</section>`:''}
   <section class="card" style="margin-bottom:18px"><h2>Where each payment is today, and for how long</h2><div class="legend"><span>One column per step of the KEC route, left to right. Days at that step against its target; black tick = target. Click a card for its route.</span></div>
    ${open.length?`<div class="scroll">${boardHtml(open)}</div>`:'<p class="mut">No open payments.</p>'}</section>
   <section class="card" style="margin-bottom:18px"><h2>Time elapsed by department</h2><div class="scroll"><table><thead><tr><th>Department</th><th class="num">Target</th><th class="num">Average</th><th class="num">Longest</th><th class="num">Within target</th></tr></thead><tbody>
@@ -1209,6 +1217,7 @@ function vIpcs(m){
    </tbody></table></div>`:`<div class="empty"><p class="mut">No payments in this list.${S.canWrite&&!all.length?' Import your payments tracker or log a new payment.':''}</p></div>`}`;
   m.querySelectorAll('.chip[data-s]').forEach(b => b.onclick = () => { IS.s=b.dataset.s; pref('is',IS); schedule(); });
   const q = m.querySelector('#iq'); q.oninput = () => { IS.q=q.value; clearTimeout(q.t); q.t=setTimeout(()=>{ pref('is',IS); schedule(); setTimeout(()=>{const e=$('#iq'); if(e){e.focus(); e.setSelectionRange(e.value.length,e.value.length);}},30); },250); };
+  m.querySelectorAll('.stc[data-col]').forEach(b => b.onclick = () => { const col = m.querySelectorAll('.board .bcol')[+b.dataset.col]; if (col){ col.scrollIntoView({behavior:'smooth', block:'start', inline:'center'}); col.classList.add('hit'); setTimeout(()=>col.classList.remove('hit'), 1800); } });
   m.querySelectorAll('tr[data-ipc],.bcard[data-ipc]').forEach(r => r.onclick = () => openIpc(r.dataset.ipc));
   m.querySelectorAll('[data-ie]').forEach(b => b.onclick = e => { e.stopPropagation(); const id = b.dataset.ie; ipcForm(Object.assign({}, S.ipcs[id], {id})); });
   const n = m.querySelector('#nipc'); if (n) n.onclick = () => ipcForm({});
@@ -1225,12 +1234,21 @@ function splitEditor(i){
     <div class="acts"><button class="btn" type="button" id="splreset">Reset to contract shares</button></div></div>`
     .replace(/data-split="([^"]*)" value="([^"]*)"/g, (m0,a,b) => { const d = (x.defShares.find(q=>esc(q.pid)===a)||{}).pct || 0; return `data-split="${a}" data-def="${d.toFixed(1)}" value="${b}"`; });
 }
-function boardHtml(open){
+function boardCols(open){
   const st = D.c.stages, start = Math.min(num(D.c.startStage), st.length-1), cols = [];
   st.forEach((s,k) => { const wait = open.filter(i=>!i.returned&&i.pend&&num(i.stage)===k), at = open.filter(i=>!i.returned&&!i.pend&&num(i.stage)===k);
     if (wait.length) cols.push({n:'Returned, waiting to go to '+s.n, it:wait, wait:true});
     if (k>=start || at.length) cols.push({n:s.n, it:at}); });
   const ret = open.filter(i=>i.returned); if (ret.length) cols.push({n:'Returned to the vendor', it:ret, wait:true});
+  return cols;
+}
+/* Vr.46: how many payments sit under each step; same columns as the board, so the counts add up to the open total */
+function stepCards(open){
+  return '<div class="stcards">' + boardCols(open).map((c,k) => { const late = c.it.filter(i=>i.status==='Overdue').length;
+    return `<button type="button" class="stc ${c.wait?'wait':''} ${c.it.length?'':'zero'}" data-col="${k}"${c.it.length?'':' disabled'}><span class="l">${esc(c.n)}</span><b>${c.it.length}</b><span class="s">${c.it.length?'SAR '+fmt(sum(c.it,'sv')):'none'}</span>${late?`<span class="late">${late} past target</span>`:''}</button>`; }).join('') + '</div>';
+}
+function boardHtml(open){
+  const cols = boardCols(open);
   const mx = Math.max(1, ...open.map(i=>Math.max(i.days, i.tgt||0)));
   return `<div class="board" style="grid-template-columns:repeat(${cols.length},minmax(150px,1fr));min-width:${cols.length*158}px">` + cols.map(c => `<div class="bcol ${c.wait?'wait':''}"><div class="bh"><b>${esc(c.n)}</b><div class="sm mut">${c.it.length?`${c.it.length} · SAR ${fmt(sum(c.it,'sv'))} · avg ${(sum(c.it,'days')/c.it.length).toFixed(1)} d`:'0 payments'}</div></div>`
     + (c.it.length ? c.it.slice().sort((a,b)=>b.days-a.days).map(i => { const late = i.status==='Overdue';
@@ -1374,7 +1392,7 @@ async function stepIpc(id, kind, fd, quiet){
 /* ---- import / export in the KEC tracker layout */
 const normCnt = v => { const m = /CNT\s*[-_ ]?\s*0*(\d+)/i.exec(String(v||'')); return m ? 'CNT-'+m[1].padStart(4,'0') : String(v||'').trim(); };
 const ipcKey = i => [normCnt(i.cnt), String(i.no||'').replace(/\s+/g,' ').trim(), String(i.rev||'').trim()].join('|').toLowerCase();
-/* Vr.45: reads both tracker layouts, shows a preview, skips payments already in the tool and repeated rows */
+/* Vr.46: reads both tracker layouts, shows a preview, skips payments already in the tool and repeated rows */
 const trkTxt = v => { const t = String(v == null ? '' : v).replace(/\s+/g,' ').trim(); return t === '-' ? '' : t; };
 const trkNoKey = s => { const t = String(s || '').toLowerCase().replace(/ipc|payment|#/g,' ').replace(/\s+/g,'').replace(/^0+(?=\d)/,''); return /adv|^0$/.test(String(s||'').toLowerCase().replace(/ipc|\s/g,'')) || /adv/i.test(s) ? 'adv' : t; };
 /* contract numbers may be written with or without spaces and dashes, with a suffix or an OS&E prefix */
@@ -2146,7 +2164,7 @@ function awardForm(l){
   $('#awf').onsubmit = async e => { e.preventDefault(); const no = e.target.no.value; if (!no){ toast('Choose the contract.'); return; } try{ await markAwarded(l.potId, no); toast('Linked to '+no); closeDr(); schedule(); }catch(err){} };
 }
 
-/* ---- Vr.45: global search for contracts, payments and variation orders (ignores the page filters) */
+/* ---- Vr.46: global search for contracts, payments and variation orders (ignores the page filters) */
 const gsNorm = t => String(t||'').toLowerCase().replace(/(cnt|ipc|vo)[\s\-_#.:]*(?=\d)/g,'$1').replace(/(^|\D)0+(?=\d)/g,'$1');
 function gsFind(text){
   const words = gsNorm(text).split(/\s+/).filter(Boolean); if (!words.length) return [];
