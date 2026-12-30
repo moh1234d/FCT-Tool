@@ -435,7 +435,7 @@ th{background:var(--bg)}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.50';
+const VERSION = 'Vr.51';
 const PV = '21.1'; /* version of the contract-line parser: the administrator's page re-publishes the lines for restricted users when it changes */
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
@@ -1401,7 +1401,7 @@ async function stepIpc(id, kind, fd, quiet){
 /* ---- import / export in the KEC tracker layout */
 const normCnt = v => { const m = /CNT\s*[-_ ]?\s*0*(\d+)/i.exec(String(v||'')); return m ? 'CNT-'+m[1].padStart(4,'0') : String(v||'').trim(); };
 const ipcKey = i => [normCnt(i.cnt), String(i.no||'').replace(/\s+/g,' ').trim(), String(i.rev||'').trim()].join('|').toLowerCase();
-/* Vr.50: reads both tracker layouts, shows a preview, skips payments already in the tool and repeated rows */
+/* Vr.51: reads both tracker layouts, shows a preview, skips payments already in the tool and repeated rows */
 const trkTxt = v => { const t = String(v == null ? '' : v).replace(/\s+/g,' ').trim(); return t === '-' ? '' : t; };
 const trkNoKey = s => { const t = String(s || '').toLowerCase().replace(/ipc|payment|#/g,' ').replace(/\s+/g,'').replace(/^0+(?=\d)/,''); return /adv|^0$/.test(String(s||'').toLowerCase().replace(/ipc|\s/g,'')) || /adv/i.test(s) ? 'adv' : t; };
 /* contract numbers may be written with or without spaces and dashes, with a suffix or an OS&E prefix */
@@ -1561,26 +1561,28 @@ async function trkSave(job, done, say){
 }
 function trackerAoa(list){
   const st = D.c.stages, T = [];
-  const head1 = ['Item No.','Doucument Type','Doucument / Payment No','Rev 00','Vendor Type','Vendor Name','Asset Name','Project ID','CNT NO.','Net Amount with VAT','Date','Response Time (Days)','Date','Response Time (Days)','KEC Commercial & Contracts (Delivery Dept.) Received Date','Receiving Reference','IPC Received for Approval','KEC DC Department','CC&P-Department','','','COO Department','','','Finance Department & CFO','','','CEO','','','Finance Department\n(Payment Execution)','','','Current Status','Document Status (Open / Closed)','Final Status\n(Approved / Paid)'];
-  const head2 = head1.map((_,c)=> c>=18 && c<=32 ? ['Submission Date','Return Date','Time Elapsed'][(c-18)%3] : '');
+  const head1 = ['Item No.','Doucument Type','Doucument / Payment No','Rev 00','Vendor Type','Vendor Name','Asset Name','Project ID','CNT NO.','Net Amount with VAT','Certified Amount (excl. VAT)','Date','Response Time (Days)','Date','Response Time (Days)','KEC Commercial & Contracts (Delivery Dept.) Received Date','Receiving Reference','IPC Received for Approval','KEC DC Department','CC&P-Department','','','COO Department','','','Finance Department & CFO','','','CEO','','','Finance Department\n(Payment Execution)','','','Current Status','Document Status (Open / Closed)','Final Status\n(Approved / Paid)','Current Step','Days at Step','Past Target'];
+  const head2 = head1.map((_,c)=> c>=19 && c<=33 ? ['Submission Date','Return Date','Time Elapsed'][(c-19)%3] : '');
   T.push(['KNOWLEDGE ECONOMIC CITY\nPROJECTS COMMERCIAL TRACKER'], [], head1, head2);
   const asDate = s => s ? new Date(s+'T00:00:00') : null;
   list.forEach((i,n) => {
     const E = k => { const e = lastEntry(i,k); return e && !e.pend ? e : {}; };
-    const row = [n+1, i.docType||'Payment', i.no, i.rev||'', i.vendorType||'', i.vendor||i.vend, i.asset||(i.split?'All projects':(i.line?i.line.p:'')), i.pid||(i.line&&!i.split?i.line.pid:'')||'', (i.cno||'').replace('CNT-','CNT '), num(i.netVat)];
+    const row = [n+1, i.docType||'Payment', i.no, i.rev||'', i.vendorType||'', i.vendor||i.vend, i.asset||(i.split?'All projects':(i.line?i.line.p:'')), i.pid||(i.line&&!i.split?i.line.pid:'')||'', (i.cno||'').replace('CNT-','CNT '), num(i.netVat), isAdv(i) ? 0 : isCertd(i) ? num(i.certThis) : null];
     [0,1].forEach(k => { const e=E(k); row.push(asDate(e.in), e.in&&e.out?dd(e.in,e.out):null); });
     row.push(asDate(E(2).in), i.recvRef||'', asDate(E(3).in), asDate(E(4).in));
     [5,6,7,8,9].forEach(k => { const e=E(k); row.push(asDate(e.in), asDate(e.out), e.in&&e.out?dd(e.in,e.out):null); });
-    row.push(i.curStatus || (isPaid(i)?'Paid':i.done?'Closed':i.returned?'Returned to the vendor':i.pend?'To be submitted to '+i.stg.n:'With '+i.stg.n), i.docSt, i.final||'');
+    /* the status text from an imported file is kept only until the payment is moved in the tool */
+    const moved = (i.hist||[]).some(h => h.by) || i.hisPaid;
+    row.push((!moved && i.curStatus) || (isPaid(i)?'Paid':i.done?'Closed':i.returned?'Returned to the vendor':i.pend?'To be submitted to '+i.stg.n:'With '+i.stg.n), i.docSt, i.final||'', isPaid(i) ? 'Paid' : i.done ? 'Closed' : i.returned ? 'Returned to the vendor' : i.stg.n, i.done || i.paidOn ? null : i.days, i.status==='Overdue' ? 'Yes' : 'No');
     T.push(row);
   });
-  const merges = ['A1:AJ2','A3:A4','B3:B4','C3:C4','D3:D4','E3:E4','F3:F4','G3:G4','H3:H4','I3:I4','J3:J4','O3:O4','P3:P4','Q3:Q4','R3:R4','S3:U3','V3:X3','Y3:AA3','AB3:AD3','AE3:AG3','AH3:AH4','AI3:AI4','AJ3:AJ4'];
+  const merges = ['A1:AN2','A3:A4','B3:B4','C3:C4','D3:D4','E3:E4','F3:F4','G3:G4','H3:H4','I3:I4','J3:J4','K3:K4','P3:P4','Q3:Q4','R3:R4','S3:S4','T3:V3','W3:Y3','Z3:AB3','AC3:AE3','AF3:AH3','AI3:AI4','AJ3:AJ4','AK3:AK4','AL3:AL4','AM3:AM4','AN3:AN4'];
   return {T, merges};
 }
 function trackerSheet(X, list){
   const {T, merges} = trackerAoa(list); const sh = X.utils.aoa_to_sheet(T, {cellDates:true, dateNF:'dd-mmm-yy'});
-  sh['!merges'] = merges.map(m => X.utils.decode_range(m)); sh['!cols'] = T[2].map((h,c)=>({wch: c===0?7:c===14||c>=33?22:c===6?24:14}));
-  Object.keys(sh).forEach(k => { const c = sh[k]; if (c && c.t==='d') c.z = 'dd-mmm-yy'; if (c && c.t==='n' && /^J\d+$/.test(k)) c.z = '#,##0.00'; });
+  sh['!merges'] = merges.map(m => X.utils.decode_range(m)); sh['!cols'] = T[2].map((h,c)=>({wch: c===0?7:c===15||c>=34?22:c===6?24:14}));
+  Object.keys(sh).forEach(k => { const c = sh[k]; if (c && c.t==='d') c.z = 'dd-mmm-yy'; if (c && c.t==='n' && /^[JK]\d+$/.test(k)) c.z = '#,##0.00'; });
   return sh;
 }
 document.addEventListener('click', e => { if (e.target.closest('#ugb')) userGuide(); });
@@ -1591,17 +1593,123 @@ function userGuide(){
   const a = document.createElement('a'); a.href = guideLink(); a.target = '_blank'; a.rel = 'noopener noreferrer';
   document.body.appendChild(a); a.click(); a.remove();
 }
+let exP = null;
+function loadEx(){ if (window.ExcelJS) return Promise.resolve(window.ExcelJS); if (!exP) exP = new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js'; s.onload=()=>res(window.ExcelJS); s.onerror=()=>{exP=null;rej(new Error('Could not load the Excel formatter'))}; document.head.appendChild(s); }); return exP; }
+/* Vr.51: the payments tracker is exported with a summary sheet and a designed layout */
+function trackerBook(EX, list){
+  const NAVY='FF1D3F8F', NAVY2='FF2F5AB3', PALE='FFEAF0FB', ZEBRA='FFF7F9FD', LINE='FFD5DDEC', WHITE='FFFFFFFF', INK='FF1B2433', MUTE='FF66718A';
+  const fill = c => ({type:'pattern', pattern:'solid', fgColor:{argb:c}});
+  const thin = {style:'thin', color:{argb:LINE}}, box = {top:thin, left:thin, bottom:thin, right:thin};
+  const font = (o) => Object.assign({name:'Calibri', size:10, color:{argb:INK}}, o||{});
+  const mid = {vertical:'middle', horizontal:'center', wrapText:true}, left = {vertical:'middle', horizontal:'left', indent:1};
+  const MONEY = '#,##0.00;-#,##0.00;"-"', INT = '#,##0;-#,##0;"-"';
+  const paint = (c, o) => { if (o.f) c.fill = fill(o.f); c.font = font(o.font); c.alignment = o.al || mid; if (o.b !== false) c.border = box; if (o.fmt) c.numFmt = o.fmt; };
+  const {T, merges} = trackerAoa(list), W = T[2].length, rows = T.slice(4), N = rows.length, first = 5, last = first + N - 1;
+  const wb = new EX.Workbook(); wb.created = new Date();
+  const sum = wb.addWorksheet('Summary', {views:[{showGridLines:false}], properties:{tabColor:{argb:NAVY}}});
+  const SH = 'Payment Tracker - KEC Internal', ws = wb.addWorksheet(SH, {views:[{state:'frozen', xSplit:3, ySplit:4, showGridLines:false}], properties:{tabColor:{argb:NAVY2}}});
+
+  /* ---- tracker sheet */
+  T.forEach((r, ri) => { for (let c = 0; c < W; c++){ const v = r[c]; if (v === undefined || v === null || v === '') continue;
+    ws.getCell(ri+1, c+1).value = v instanceof Date ? new Date(Date.UTC(v.getFullYear(), v.getMonth(), v.getDate())) : v; } });
+  merges.forEach(m => ws.mergeCells(m));
+  ws.getRow(1).height = 24; ws.getRow(2).height = 24; ws.getRow(3).height = 34; ws.getRow(4).height = 30;
+  paint(ws.getCell('A1'), {f:NAVY, font:{size:16, bold:true, color:{argb:WHITE}}, al:{vertical:'middle', horizontal:'left', wrapText:true, indent:1}});
+  for (let r = 3; r <= 4; r++) for (let c = 1; c <= W; c++){ const step = c >= 20 && c <= 34;
+    paint(ws.getCell(r, c), {f: r === 4 && step ? PALE : step && Math.floor((c-20)/3) % 2 ? NAVY2 : NAVY, font:{bold:true, color:{argb: r === 4 && step ? NAVY : WHITE}}}); }
+  const tone = {Paid:['FFDDF3E6','FF1D7452'], Closed:['FFE9ECF2',MUTE], 'Returned to the vendor':['FFFBE3E0','FFB03A2E']};
+  rows.forEach((r, k) => { const n = first + k, row = ws.getRow(n); row.height = 20;
+    for (let c = 1; c <= W; c++){ const v = r[c-1], money = c === 10 || c === 11;
+      paint(row.getCell(c), {f: k % 2 ? ZEBRA : WHITE, fmt: money ? MONEY : v instanceof Date ? 'dd-mmm-yy' : undefined,
+        al: money ? {vertical:'middle', horizontal:'right'} : c === 6 || c === 7 ? left : {vertical:'middle', horizontal:'center'}}); }
+    const t = tone[r[37]]; if (t){ row.getCell(38).fill = fill(t[0]); row.getCell(38).font = font({bold:true, color:{argb:t[1]}}); }
+    if (r[39] === 'Yes') [39, 40].forEach(c => { row.getCell(c).fill = fill('FFFBE3E0'); row.getCell(c).font = font({bold:true, color:{argb:'FFB03A2E'}}); });
+  });
+  const tot = last + 1, total = c => rows.reduce((a, r) => a + num(r[c]), 0);
+  ws.getRow(tot).height = 22;
+  for (let c = 1; c <= W; c++) paint(ws.getCell(tot, c), {f:PALE, font:{bold:true, color:{argb:NAVY}}});
+  ws.getCell(tot, 9).value = 'TOTAL';
+  [['J',9],['K',10]].forEach(([L,c]) => { const x = ws.getCell(L + tot); x.value = {formula:`SUBTOTAL(109,${L}${first}:${L}${last})`, result: total(c)}; x.numFmt = MONEY; x.alignment = {vertical:'middle', horizontal:'right'}; });
+  ws.autoFilter = {from:{row:4, column:1}, to:{row:last, column:W}};
+  const wid = {1:8, 2:17, 3:15, 4:8, 5:13, 6:28, 7:30, 8:13, 9:14, 10:18, 11:18, 17:18, 18:16, 19:14, 35:24, 36:14, 37:14, 38:26, 39:10, 40:10};
+  for (let c = 1; c <= W; c++) ws.getColumn(c).width = wid[c] || 13;
+  ws.pageSetup = {paperSize:8, orientation:'landscape', fitToPage:true, fitToWidth:1, fitToHeight:0, printTitlesRow:'3:4', margins:{left:.3, right:.3, top:.4, bottom:.5, header:.2, footer:.2}};
+  ws.headerFooter = {oddFooter:'&L&8Payments Monitoring - KEC Internal&R&8Page &P of &N'};
+
+  /* ---- summary sheet: every figure is a formula on the tracker sheet */
+  const rng = L => `'${SH}'!$${L}$${first}:$${L}$${last}`;
+  const PID = rng('C'), PRJ = rng('G'), NET = rng('J'), CERT = rng('K'), STEP = rng('AL'), DAYS = rng('AM'), LATE = rng('AN');
+  const q = t => '"' + String(t).replace(/([~*?])/g,'~$1').replace(/"/g,'""') + '"';
+  const F = (cell, formula, result, o) => { const c = sum.getCell(cell); c.value = {formula, result}; if (o) paint(c, o); return c; };
+  [3, 58, 14, 21, 22, 25, 19, 3].forEach((w, k) => sum.getColumn(k+1).width = w);
+  sum.mergeCells('B2:G2'); sum.getCell('B2').value = 'KNOWLEDGE ECONOMIC CITY · PAYMENTS SUMMARY'; sum.getRow(2).height = 34;
+  paint(sum.getCell('B2'), {f:NAVY, font:{size:18, bold:true, color:{argb:WHITE}}, al:left});
+  sum.mergeCells('B3:G3'); sum.getCell('B3').value = `Status as of ${fD(today())} · ${N} payments in this export`;
+  paint(sum.getCell('B3'), {f:PALE, font:{color:{argb:NAVY}, italic:true}, al:left}); sum.getRow(3).height = 20;
+  const paid = rows.filter(r => r[37] === 'Paid'), open = rows.filter(r => r[37] !== 'Paid' && r[37] !== 'Closed'), late = rows.filter(r => r[39] === 'Yes');
+  const add = (a, c) => a.reduce((t, r) => t + num(r[c]), 0);
+  const card = (r, c1, c2, label, formula, result, fmt, colour) => {
+    const a = `${c1}${r}:${c2}${r}`, b = `${c1}${r+1}:${c2}${r+1}`; if (c1 !== c2){ sum.mergeCells(a); sum.mergeCells(b); }
+    const l = sum.getCell(c1 + r); l.value = label; paint(l, {f:PALE, font:{bold:true, color:{argb:MUTE}}});
+    F(c1 + (r+1), formula, result, {f:WHITE, font:{size:20, bold:true, color:{argb:colour || NAVY}}, fmt}); };
+  sum.getRow(6).height = 36; sum.getRow(9).height = 36;
+  card(5, 'B', 'B', 'Net amount with VAT (SAR)', `SUM(${NET})`, add(rows, 9), MONEY);
+  card(5, 'C', 'D', 'Certified, excl. VAT (SAR)', `SUM(${CERT})`, add(rows, 10), MONEY, 'FF00766B');
+  card(5, 'E', 'E', 'Paid, with VAT (SAR)', `SUMIF(${STEP},"Paid",${NET})`, add(paid, 9), MONEY, 'FF1D7452');
+  card(5, 'F', 'G', 'Still open, with VAT (SAR)', `SUM(${NET})-SUMIF(${STEP},"Paid",${NET})-SUMIF(${STEP},"Closed",${NET})`, add(open, 9), MONEY);
+  card(8, 'B', 'B', 'Payments', `COUNTA(${PID})`, N, INT);
+  card(8, 'C', 'D', 'Open', `COUNTA(${PID})-COUNTIF(${STEP},"Paid")-COUNTIF(${STEP},"Closed")`, open.length, INT);
+  card(8, 'E', 'E', 'Paid', `COUNTIF(${STEP},"Paid")`, paid.length, INT, 'FF1D7452');
+  card(8, 'F', 'G', 'Past target', `COUNTIF(${LATE},"Yes")`, late.length, INT, late.length ? 'FFB03A2E' : NAVY);
+  let at = 11;
+  const table = (title, heads, keys, col, key, cols) => {
+    sum.mergeCells(`B${at}:G${at}`); sum.getCell('B' + at).value = title; paint(sum.getCell('B' + at), {b:false, font:{size:13, bold:true, color:{argb:NAVY}}, al:{vertical:'bottom', horizontal:'left'}}); sum.getRow(at).height = 24; at++;
+    heads.forEach((h, k) => { const c = sum.getCell(at, k+2); c.value = h; paint(c, {f:NAVY, font:{bold:true, color:{argb:WHITE}}, al: k ? mid : left}); }); sum.getRow(at).height = 30; at++;
+    const top = at, end = at + keys.length - 1;
+    keys.forEach((name, j) => { const mine = rows.filter(r => r[key] === name), f = j % 2 ? ZEBRA : WHITE;
+      const c = sum.getCell('B' + at); c.value = name || 'Not set'; paint(c, {f, font:{bold:true}, al:left});
+      const crit = name ? q(name) : '""';
+      cols.forEach((d, k) => { const L = 'CDEFG'[k], x = d(crit, mine, at, top, end); F(L + at, x[0], x[1], {f, fmt:x[2], font:x[3], al: x[2] === MONEY ? {vertical:'middle', horizontal:'right'} : x[4] || mid}); });
+      sum.getRow(at).height = 19; at++; });
+    const c = sum.getCell('B' + at); c.value = 'Total'; paint(c, {f:PALE, font:{bold:true, color:{argb:NAVY}}, al:left});
+    return {top, end};
+  };
+  const foot = (t, letters, results, fmts) => { letters.forEach((L, k) => { if (!L) return; F(L + at, `SUM(${L}${t.top}:${L}${t.end})`, results[k], {f:PALE, fmt:fmts[k], font:{bold:true, color:{argb:NAVY}}, al: fmts[k] === MONEY ? {vertical:'middle', horizontal:'right'} : mid}); }); };
+  const order = D.c.stages.map(x => x.n).concat(['Returned to the vendor','Paid','Closed']);
+  const steps = [...new Set(rows.map(r => r[37]))].sort((a,b) => (order.indexOf(a)+1 || 99) - (order.indexOf(b)+1 || 99));
+  const count = col => (crit, mine) => [`COUNTIF(${col},${crit})`, mine.length, INT];
+  const money = (col, rcol, i) => (crit, mine) => [`SUMIF(${col},${crit},${rcol})`, add(mine, i), MONEY];
+  const t1 = table('Where the payments are', ['Current step','Payments','Net with VAT (SAR)','Certified (SAR)','Past target','Average days at step'], steps, 'AL', 37, [
+    count(STEP), money(STEP, NET, 9), money(STEP, CERT, 10),
+    (crit, mine) => { const n = mine.filter(r => r[39] === 'Yes').length; return [`COUNTIFS(${STEP},${crit},${LATE},"Yes")`, n, INT, n ? {bold:true, color:{argb:'FFB03A2E'}} : undefined]; },
+    (crit, mine) => { const ds = mine.filter(r => typeof r[38] === 'number'); return [`IFERROR(ROUND(AVERAGEIF(${STEP},${crit},${DAYS}),0),"-")`, ds.length ? Math.round(add(ds, 38) / ds.length) : '-', INT]; } ]);
+  foot(t1, ['C','D','E','F'], [N, add(rows, 9), add(rows, 10), late.length], [INT, MONEY, MONEY, INT]); at += 2;
+  const projects = [...new Set(rows.map(r => r[6] || ''))].sort((a,b) => rows.filter(r => (r[6]||'') === b).reduce((t,r) => t + num(r[9]), 0) - rows.filter(r => (r[6]||'') === a).reduce((t,r) => t + num(r[9]), 0));
+  const all = add(rows, 9);
+  const t2 = table('By project', ['Project','Payments','Net with VAT (SAR)','Certified (SAR)','Paid (SAR)','Share of net amount'], projects, 'G', 6, [
+    count(PRJ), money(PRJ, NET, 9), money(PRJ, CERT, 10),
+    (crit, mine) => [`SUMIFS(${NET},${PRJ},${crit},${STEP},"Paid")`, add(mine.filter(r => r[37] === 'Paid'), 9), MONEY],
+    (crit, mine, n) => { const p = all ? add(mine, 9) / all : 0; return [`IFERROR(REPT("█",ROUND(D${n}/SUM(${NET})*14,0))&" "&TEXT(D${n}/SUM(${NET}),"0%"),"-")`, '█'.repeat(Math.max(0, Math.round(p*14))) + ' ' + Math.round(p*100) + '%', undefined, {color:{argb:NAVY2}}, left]; } ]);
+  foot(t2, ['C','D','E','F'], [N, all, add(rows, 10), add(paid, 9)], [INT, MONEY, MONEY, MONEY]); paint(sum.getCell('G' + at), {f:PALE});
+  sum.mergeCells(`B${at+2}:G${at+2}`); sum.getCell('B' + (at+2)).value = 'Certified amounts are the gross value certified in each payment, before VAT. A payment with no certified figure recorded in the tool is left blank.';
+  paint(sum.getCell('B' + (at+2)), {b:false, font:{size:9, italic:true, color:{argb:MUTE}}, al:{vertical:'top', horizontal:'left', wrapText:true}}); sum.getRow(at+2).height = 28;
+  sum.pageSetup = {paperSize:9, orientation:'landscape', fitToPage:true, fitToWidth:1, fitToHeight:0, horizontalCentered:true, margins:{left:.3, right:.3, top:.4, bottom:.4, header:.2, footer:.2}};
+  return wb;
+}
 async function exportTracker(){
-  try{ const X = await loadX(); const wb = X.utils.book_new();
-    const list = D.ipcs.filter(ipcPass).sort((a,b)=>String(a.subOn||'').localeCompare(String(b.subOn||'')));
-    X.utils.book_append_sheet(wb, trackerSheet(X, list), 'Payment Tracker - KEC Internal');
-    await saveWb(X, wb, `Payments_Monitoring_KEC_Internal_${VERSION}_${today()}.xlsx`);
+  if (!can('xl')){ toast('Excel export is not enabled for your user. Ask the administrator.'); return; }
+  try{ const list = D.ipcs.filter(ipcPass).sort((a,b)=>String(a.subOn||'').localeCompare(String(b.subOn||'')));
+    if (!list.length){ toast('No payments to export.'); return; }
+    const EX = await loadEx(), buf = await trackerBook(EX, list).xlsx.writeBuffer();
+    await saveFile(buf, `Payments_Monitoring_KEC_Internal_${VERSION}_${today()}.xlsx`);
   }catch(e){ toast(e.message || 'Export failed'); }
 }
 async function saveWb(X, wb, name){
   if (!can('xl')){ toast('Excel export is not enabled for your user. Ask the administrator.'); return; }
+  await saveFile(X.write(wb, {bookType:'xlsx', type:'array', cellDates:true}), name);
+}
+async function saveFile(buf, name){
   actLog('export', name);
-  const buf = X.write(wb, {bookType:'xlsx', type:'array', cellDates:true});
   const blob = new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
   if (dlc){ try{ await dlc.save({filename:name, data:blob}); toast('Saved '+name); }catch(e){ if (e && e.code!=='declined') toast('Could not save the file: '+(e.message||e.code)); } }
   else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
@@ -2173,7 +2281,7 @@ function awardForm(l){
   $('#awf').onsubmit = async e => { e.preventDefault(); const no = e.target.no.value; if (!no){ toast('Choose the contract.'); return; } try{ await markAwarded(l.potId, no); toast('Linked to '+no); closeDr(); schedule(); }catch(err){} };
 }
 
-/* ---- Vr.50: global search for contracts, payments and variation orders (ignores the page filters) */
+/* ---- Vr.51: global search for contracts, payments and variation orders (ignores the page filters) */
 const gsNorm = t => String(t||'').toLowerCase().replace(/(cnt|ipc|vo)[\s\-_#.:]*(?=\d)/g,'$1').replace(/(^|\D)0+(?=\d)/g,'$1');
 function gsFind(text){
   const words = gsNorm(text).split(/\s+/).filter(Boolean); if (!words.length) return [];
