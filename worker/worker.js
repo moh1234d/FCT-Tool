@@ -596,7 +596,10 @@ async function writeGate(env, me, b) {
     if (!r.flow || !stepOk(cur.stage || 0)) return D('Your user cannot act on this payment at its current step.');
     let start = 0; try { const v = await readRaw(env, 'config'), h = v[0] || [], row = v.find((x, i) => i > 0 && String(x[0]) === 'settings'); if (row) start = Number(JSON.parse(row[h.indexOf('value')] || '{}').startStage) || 0; } catch (e) {}
     const o = Number(cur.stage || 0), n = Number(nw.stage || 0);
-    if (!(n === o || n === o + 1 || n === start)) return D('A payment can only move one approval step at a time.');
+    /* Vr.53: after revision a returned payment goes straight back to the step that returned it */
+    const h = Array.isArray(cur.hist) ? cur.hist : [], e = h[h.length - 1], p = h[h.length - 2];
+    const back = cur.returned && e && p && e.act === 'returned' && p.act === 'returned' ? Number(p.s) : -1;
+    if (!(n === o || n === o + 1 || n === start || n === back)) return D('A payment can only move one approval step at a time.');
   }
   return {};
 }

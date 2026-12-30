@@ -262,6 +262,12 @@ form.f label.chk{display:flex;gap:8px;align-items:center;color:var(--ink)}form.f
 .bbar{position:relative;height:6px;background:var(--track);border-radius:3px;margin-top:4px}.bbar i{position:absolute;left:0;top:0;bottom:0;background:var(--cert);border-radius:3px}.bbar i.late{background:var(--crit)}.bbar em{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
 .bempty{font-size:12px;color:var(--mut);text-align:center;padding:14px 0;border:1.5px dashed var(--line);border-radius:10px}
 .route{display:grid;min-width:640px}
+.arc{position:relative}.arc .lab{position:relative;transform:translateX(-50%);width:max-content;max-width:290px;text-align:center;font-size:11.5px;line-height:1.45;border-radius:10px;padding:5px 10px;border:1.5px solid;z-index:1}
+.arc .lab b{display:block;font-size:12.5px}.arc .line{position:relative;height:26px;border:3px solid}.arc .line i{position:absolute;width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent}
+.arc.up{color:var(--crit);margin-bottom:4px}.arc.up .line{border-bottom:0;border-radius:18px 18px 0 0;margin-top:-1px}.arc.up .line i{left:-8.5px;bottom:-4px;border-top:10px solid var(--crit)}
+.arc.up .lab,.arc.down .lab{background:var(--bg);border-color:currentColor}
+.arc.down{color:var(--ok);margin-top:6px}.arc.down .line{border-top:0;border-radius:0 0 18px 18px;margin-bottom:-1px}.arc.down .line i{right:-8.5px;top:-4px;border-bottom:10px solid var(--ok)}
+.arc.down.wait{color:var(--mut)}.arc.down.wait .line{border-style:dashed}.arc.down.wait .line i{border-bottom-color:var(--mut)}
 .rn{display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 3px}
 .rl{display:flex;align-items:center;width:100%}.rl i{flex:1;height:4px;background:var(--line)}.rl i.on{background:var(--cert)}.rl i.no{background:transparent}
 .rd{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;border:3px solid var(--line);background:var(--bg);color:var(--mut);flex:none}
@@ -435,7 +441,7 @@ th{background:var(--bg)}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.52';
+const VERSION = 'Vr.53';
 const PV = '21.1'; /* version of the contract-line parser: the administrator's page re-publishes the lines for restricted users when it changes */
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
@@ -471,11 +477,11 @@ const mDiff = (a,b) => { const [y1,m1]=a.split('-').map(Number),[y2,m2]=b.split(
 const mLab = m => { const [y,mo] = m.split('-'); return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+mo-1]+'-'+y.slice(2); };
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2));
 const cfg = () => { const c = Object.assign({}, DEF, S.cfg || {}); if (!Array.isArray(c.stages) || !c.stages.length) c.stages = DEF.stages; if (!Array.isArray(c.causes) || !c.causes.length) c.causes = DEF.causes;
-  /* Vr.52: "Work order confirmation" was added after the CEO; settings saved earlier do not have it */
+  /* Vr.53: "Work order confirmation" was added after the CEO; settings saved earlier do not have it */
   if (!c.woStep && woAt(c.stages) < 0){ const a = c.stages.findIndex(x => x.t==='approve'), k = a >= 0 ? a+1 : c.stages.length-1; c.stages = c.stages.slice(); c.stages.splice(k, 0, Object.assign({}, DEF.stages.find(x => /work order/i.test(x.n)))); if (num(c.startStage) >= k) c.startStage = num(c.startStage)+1; }
   return c; };
 const woAt = st => st.findIndex(x => /work order/i.test(x.n));
-/* A payment saved before Vr.52 (no "rt" mark) has step numbers without the new step: move the later ones up by one */
+/* A payment saved before Vr.53 (no "rt" mark) has step numbers without the new step: move the later ones up by one */
 function upRoute(o, st){
   if (!o || num(o.rt) >= 2) return o;
   let w = woAt(st); if (w < 0){ const a = st.findIndex(x => x.t==='approve'); w = a >= 0 ? a+1 : -1; if (w < 0 || !/work order/i.test((st[w]||{}).n||'')) w = -1; }
@@ -675,8 +681,9 @@ function derive(){
     const rawThis = isCertd(i) ? num(i.certCum) - prev : 0; i.prevCert = isAdv(i) ? 0 : prev; i.certAdj = rawThis < 0 ? rawThis : 0; i.certThis = Math.max(0, rawThis); /* below zero = the cumulative amount is under what the database already shows */
     i.net = isAdv(i) ? (i.advAmt != null ? num(i.advAmt) : num(i.netVat) / (1 + num(i.vat ?? c.vat) / 100)) : i.certThis - num(i.adv) - num(i.ret) - num(i.ded); i.vatAmt = i.vatO != null ? num(i.vatO) : i.net * num(i.vat ?? c.vat) / 100;
     const tgt = i.pend ? num(c.subDays ?? 2) : i.stg.d; i.tgt = tgt;
+    i.retFrom = retFrom(i);
     i.status = isPaid(i) ? 'Paid' : i.done ? 'Completed' : i.returned ? 'Returned' : (tgt > 0 && i.days > tgt) ? 'Overdue' : 'On track';
-    i.where = i.paidOn || i.done ? '–' : i.returned ? 'Returned to the vendor' : i.pend ? 'Delivery Dept.: to submit to '+i.stg.n : i.stg.n;
+    i.where = i.paidOn || i.done ? '–' : i.returned ? (i.retFrom >= 0 ? 'Revision at '+i.stg.n : 'Returned to the vendor') : i.pend ? 'Delivery Dept.: to submit to '+i.stg.n : i.stg.n;
     i.final = isPaid(i) ? 'Paid' : i.apprOn ? 'Approved' : '';
     { const lt = i.line && i.line.terms; const rd = num(lt && num(lt.reviewDays) > 0 ? lt.reviewDays : (c.reviewDays ?? 45));
       const vs = i.vendSubOn || (h[0] && h[0].in) || i.subOn || null; i.vSub = vs; i.vSubEst = !i.vendSubOn;
@@ -967,7 +974,7 @@ function vDash(m, al){
   const cos = grp('f').slice(0,6), cts = grp('ct'), ctMax = Math.max(1,...cts.map(x=>x[1].rev));
   // ongoing IPC summary
   const tg = num(c.stages[0] ? 3 : 3);
-  const where = {}; late.forEach(i => { const k = i.pend ? 'Waiting to go to '+i.stg.n : i.returned ? 'Returned to the vendor' : i.stg.n; (where[k]=where[k]||[]).push(i); });
+  const where = {}; late.forEach(i => { const k = i.pend ? 'Waiting to go to '+i.stg.n : i.returned ? i.where : i.stg.n; (where[k]=where[k]||[]).push(i); });
   const wl = Object.entries(where).sort((a,b)=>b[1].length-a[1].length), wmx = Math.max(1,...wl.map(x=>x[1].length));
   const bk = [['Up to 7 days', i=>i.days<=7], ['8–14 days', i=>i.days>=8&&i.days<=14], ['15 days or more', i=>i.days>=15]].map(([l,f])=>[l, late.filter(f)]), bmx = Math.max(1,...bk.map(x=>x[1].length));
   const bp = {}; open.forEach(i => { const sh = i.shares.length ? i.shares : [{p:i.proj||'Not linked', lk:null, pct:100}];
@@ -1267,8 +1274,9 @@ function boardCols(open){
   const st = D.c.stages, start = Math.min(num(D.c.startStage), st.length-1), cols = [];
   st.forEach((s,k) => { const wait = open.filter(i=>!i.returned&&i.pend&&num(i.stage)===k), at = open.filter(i=>!i.returned&&!i.pend&&num(i.stage)===k);
     if (wait.length) cols.push({n:'Returned, waiting to go to '+s.n, it:wait, wait:true});
+    if (k===start){ const rv = open.filter(i=>i.returned && i.retFrom>=0); if (rv.length) cols.push({n:'Returned: in revision at '+s.n, it:rv, wait:true}); }
     if (k>=start || at.length) cols.push({n:s.n, it:at}); });
-  const ret = open.filter(i=>i.returned); if (ret.length) cols.push({n:'Returned to the vendor', it:ret, wait:true});
+  const ret = open.filter(i=>i.returned && !(i.retFrom>=0)); if (ret.length) cols.push({n:'Returned to the vendor', it:ret, wait:true});
   return cols;
 }
 function boardHtml(open){
@@ -1280,6 +1288,12 @@ function boardHtml(open){
 }
 /* Vr.38: payments paid long ago are recorded without the approval route. Needs the import right, because the steps are skipped. */
 const payIdx = () => { const k = D.c.stages.findIndex(x => x.t==='pay'); return k < 0 ? D.c.stages.length-1 : k; };
+/* Vr.53: a payment returned after step 3 is revised at step 3, then goes straight back to the step that returned it */
+function retFrom(i){ if (!i.returned) return -1; const h = i.hist || [], e = h[h.length-1], p = h[h.length-2];
+  return e && p && e.act==='returned' && p.act==='returned' && num(p.s) > num(e.s) ? num(p.s) : -1; }
+/* every return of a payment, oldest first; "rev" = revised at step 3, otherwise sent to the vendor */
+function returnsOf(h, today_){ const out = []; (h||[]).forEach((e, n) => { const p = h[n-1];
+  if (p && p.act==='returned' && e.act==='returned' && e.in) out.push({from:p.s, at:e.s, rev:num(p.s) > num(e.s), on:e.in, held:p.in ? dd(p.in, p.out || e.in) : null, back:e.out || null, days:dd(e.in, e.out || today_), note:p.note || ''}); }); return out; }
 function isPaid(i){ return !!(i.paidOn || i.hisPaid); }
 function typeName(t){ t = String(t || '').trim(); return /^advance/i.test(t) ? 'Advance' : /^final/i.test(t) ? 'Final' : (!t || /^(payment|interim)( payment)?$/i.test(t)) ? 'Interim' : t; }
 function typeOpts(cur, list){ const by = new Map([['Advance','Advance payment'],['Interim','Payment'],['Final','Final account']]);
@@ -1303,14 +1317,15 @@ function routeHtml(i, mid=''){
   const reached = k => h.some(x => x.s===k && x.in && !x.pend);
   const pendHere = !closed && i.pend;
   const nodes = ks.map((k, n) => { const s = st[k], e = (()=>{ const es = h.filter(x=>x.s===k && x.in && !x.pend); return es[es.length-1]; })();
-    const isNow = !closed && !i.returned && !i.pend && k===cur, done = e && (e.out || closed);
+    const rf = i.returned ? retFrom(i) : -1, gave = rf===k;
+    const isNow = !closed && (!i.returned || rf>=0) && !i.pend && k===cur, done = e && (e.out || closed) && !gave && !isNow;
     const days = e ? dd(e.in, e.out || (closed ? (i.paidOn||e.in) : td)) : null; const late = days!=null && s.d>0 && days>s.d;
     const cls = done ? 'done' : isNow ? (late?'now late':'now') : (pendHere && k===cur) ? 'late' : '';
     const lineL = n===0 ? 'no' : (pendHere && k===cur) ? 'on hatch' : reached(k) ? 'on' : '';
     const lineR = n===ks.length-1 ? 'no' : (pendHere && ks[n+1]===cur) ? 'on hatch' : reached(ks[n+1]) ? 'on' : '';
     const dates = e ? 'Received ' + fD(e.in).slice(0,6) + '\n' + (e.out ? 'Sent ' + fD(e.out).slice(0,6) : closed ? '' : 'Still here') : (pendHere && k===cur) ? 'Not submitted' : '–';
     const dv = days!=null ? days+(days===1?' day':' days') : (pendHere && k===cur) ? 'waiting' : s.d+' d target';
-    const note = done ? (late?'over target':'within target') : isNow ? (late?'over target':'so far') : (pendHere && k===cur) ? 'not started' : '';
+    const note = gave ? 'returned it' : done ? (late?'over target':'within target') : isNow ? (late?'over target':'so far') : (pendHere && k===cur) ? 'not started' : '';
     return `<div class="rn ${cls}"><div class="rl"><i class="${lineL}"></i><span class="rd">${k+1}</span><i class="${lineR}"></i></div><b>${esc(s.n)}</b><span class="dt" style="white-space:pre-line">${esc(dates)}</span><span class="dv" style="color:${(late||(pendHere&&k===cur))?'var(--crit)':done||isNow?'var(--cert)':'var(--mut)'}">${esc(dv)}</span><span class="dn">${esc(note)}</span></div>`; }).join('');
   // where the days went
   const bars = []; const seq = h.slice();
@@ -1323,14 +1338,22 @@ function routeHtml(i, mid=''){
   });
   const bm = Math.max(1, ...bars.map(b=>Math.max(b.d,b.t||0))); const tot = bars.reduce((a,b)=>a+b.d,0);
   const done = ks.filter(k => { const e = h.filter(x=>x.s===k && x.in && !x.pend).pop(); return e && (e.out || closed); }).length;
-  let rem = 0; if (!closed){ rem = (i.pend ? Math.max(0, sub - i.days) + num(st[cur].d) : Math.max(0, num(st[cur].d) - i.days)); for (let k=cur+1;k<st.length;k++) rem += num(st[k].d); }
+  let rem = 0; if (!closed){ rem = (i.pend ? Math.max(0, sub - i.days) + num(st[cur].d) : Math.max(0, num(st[cur].d) - i.days)); for (let k=(retFrom(i)>=0 ? retFrom(i) : cur+1);k<st.length;k++) rem += num(st[k].d); }
   const eta = (()=>{ const t = new Date(td+'T00:00:00'); t.setDate(t.getDate()+rem); return t.toISOString().slice(0,10); })();
   const prevName = (() => { const ps = h.filter(x=>x.out && !x.pend); const p = ps[ps.length-1]; return p && st[p.s] ? st[p.s].n : 'the last department'; })();
-  const head = i.paidOn ? `Paid on ${fD(i.paidOn)}, ${dd(i.subOn||i.paidOn, i.paidOn)} days after receipt` : i.done ? 'Closed' : i.returned ? `Returned to the vendor on ${fD(i.since)}: ${i.days} days ago` : i.pend ? `Returned by ${prevName} on ${fD(i.since)}, not yet sent to ${st[cur].n}: waiting ${i.days} days` : `With ${st[cur].n} for ${i.days} days (target ${st[cur].d})`;
+  const head = i.paidOn ? `Paid on ${fD(i.paidOn)}, ${dd(i.subOn||i.paidOn, i.paidOn)} days after receipt` : i.done ? 'Closed' : i.returned ? (retFrom(i)>=0 ? `Returned by ${st[retFrom(i)].n} on ${fD(i.since)}: in revision at ${st[cur].n} for ${i.days} days` : `Returned to the vendor on ${fD(i.since)}: ${i.days} days ago`) : i.pend ? `Returned by ${prevName} on ${fD(i.since)}, not yet sent to ${st[cur].n}: waiting ${i.days} days` : `With ${st[cur].n} for ${i.days} days (target ${st[cur].d})`;
   const kp = (cls,l,v,s2) => `<div class="kpi ${cls}"><div class="l">${esc(l)}</div><div class="v" style="font-size:clamp(20px,2.4vw,24px);white-space:normal">${esc(v)}</div><div class="s">${esc(s2)}</div></div>`;
+  const rets = returnsOf(h, td), nm = k => (st[k]||{}).n || 'Step', dy = n => n+(n===1?' day':' days');
+  const last = closed ? rets.filter(r=>r.rev && r.back).pop() : rets.filter(r=>r.rev).pop();
+  let top = '', bot = '';
+  if (last){ const a = ks.indexOf(num(last.at)), b = ks.indexOf(num(last.from)), n = ks.length;
+    if (a >= 0 && b > a){ const pos = `left:${(a+.5)/n*100}%;width:${(b-a)/n*100}%`, mid_ = `left:${((a+b)/2+.5)/n*100}%`;
+      top = `<div class="arc up"><div class="lab" style="${mid_}"><b>① Returned on ${fD(last.on)}</b>${esc(nm(last.from))} → step ${num(last.at)+1}${last.held!=null?' · held '+dy(last.held):''}</div><div class="line" style="${pos}"><i></i></div></div>`;
+      bot = `<div class="arc down ${last.back?'':'wait'}"><div class="line" style="${pos}"><i></i></div><div class="lab" style="${mid_}"><b>② ${last.back?'Sent back on '+fD(last.back):'To be sent back'}</b>Step ${num(last.at)+1} → ${esc(nm(last.from))} · ${dy(last.days)} ${last.back?'for revision':'in revision so far'}</div></div>`; } }
+  const retTbl = rets.length ? `<div class="scroll" style="margin-top:12px"><table><caption style="text-align:start;font-weight:700;padding-bottom:4px">Returns of this payment (${rets.length})</caption><thead><tr><th>Returned by</th><th>Return date</th><th class="num">Held there</th><th>Sent back</th><th class="num">Days in revision</th><th>Comment</th></tr></thead><tbody>${rets.map(r=>`<tr><td>${esc(nm(r.from))}${r.rev?'':' (to the vendor)'}</td><td>${fD(r.on)}</td><td class="num">${r.held!=null?r.held:'–'}</td><td>${r.back?fD(r.back):'Not yet'}</td><td class="num">${r.days}</td><td>${esc(r.note||'–')}</td></tr>`).join('')}</tbody></table></div>` : '';
   return `<h2 style="font-size:24px;margin:4px 0 14px">${esc(head)}</h2>
-   <div class="kpis" style="margin-bottom:16px">${kp('','In KEC route',dd(i.subOn||td, i.paidOn||td)+' days','since received on '+fD(i.subOn))}${kp('','Steps done',done+' of '+ks.length,tot+' days recorded below')}${closed?kp('p','Final status',i.final||'Closed',i.paidOn?'SAR '+fF(i.paidAmt):''):kp(i.status==='Overdue'?'o':'',i.pend?'Waiting to be submitted':i.returned?'With the vendor':'At current step',i.days+' days',(i.pend?'allowance '+sub:'target '+num(st[cur].d))+' days')}${closed?'':kp('c','Paid by, if every step meets its target',fD(eta),rem+' target days left from today')}</div>
-   <section class="card"><h3>Approval route</h3><div class="scroll"><div class="route" style="grid-template-columns:repeat(${ks.length},minmax(0,1fr))">${nodes}</div></div>
+   <div class="kpis" style="margin-bottom:16px">${kp('','In KEC route',dd(i.subOn||td, i.paidOn||td)+' days','since received on '+fD(i.subOn))}${kp('','Steps done',done+' of '+ks.length,tot+' days recorded below')}${closed?kp('p','Final status',i.final||'Closed',i.paidOn?'SAR '+fF(i.paidAmt):''):kp(i.status==='Overdue'?'o':'',i.pend?'Waiting to be submitted':i.returned?(retFrom(i)>=0?'In revision':'With the vendor'):'At current step',i.days+' days',(i.pend?'allowance '+sub:'target '+num(st[cur].d))+' days')}${closed?'':kp('c','Paid by, if every step meets its target',fD(eta),rem+' target days left from today')}</div>
+   <section class="card"><h3>Approval route</h3><div class="scroll"><div style="min-width:640px">${top}<div class="route" style="grid-template-columns:repeat(${ks.length},minmax(0,1fr))">${nodes}</div>${bot}</div></div>${retTbl}
    ${pendHere?`<div class="waitbox"><b>Between ${esc(prevName)} and ${esc(st[cur].n)}</b> · with the Delivery Department since ${fD(i.since)} · ${i.days} days</div>`:''}</section>
    ${mid}<section class="card"><h3>Where the ${tot} days went</h3>${bars.length?bars.map(b=>`<div class="dwb"><span>${esc(b.n)}</span><span class="tr"><i class="${b.w?'hatch':b.t&&b.d>b.t?'late':''}" style="width:${Math.max(0.8,b.d/bm*100)}%"></i>${b.t?`<em style="left:${b.t/bm*100}%"></em>`:''}</span><b class="num" style="color:${b.w||(b.t&&b.d>b.t)?'var(--crit)':'inherit'}">${b.d} ${b.d===1?'day':'days'}</b></div>`).join(''):'<p class="mut">No steps recorded yet.</p>'}
    <p class="note">Black tick = target. Hatched = time between departments, when nobody is reviewing the payment.</p></section>`;
@@ -1346,13 +1369,13 @@ function openIpc(id){
       <div class="sm">${e&&e.pend?`<span class="tag ${i.status==='Overdue'?'crit':'warn'}">Not submitted yet</span> waiting since ${fD(e.since)} (${dd(e.since,today())} days)`:e?`Submitted ${fD(e.in)} · returned ${e.out?fD(e.out):'–'} · ${days} days${e.out?'':' so far'}${late?' <span class="tag crit">over target</span>':''}`:'<span class="mut">Not reached</span>'}${es.length>1?` · passed ${es.length} times`:''}</div>
       ${es.filter(x=>x.note).map(x=>`<div class="sm mut">“${esc(x.note)}”${x.act==='returned'?' (returned)':''}</div>`).join('')}</div></li>`; }).join('');
   const t = st[cur] || {};
-  const acts = !canStep(cur) || i.done || i.paidOn ? '' : `<div class="box"><h3>${i.returned?'Returned to the vendor: record the resubmission':'Move this payment on'}</h3>
+  const acts = !canStep(cur) || i.done || i.paidOn ? '' : `<div class="box"><h3>${i.retFrom>=0?'Returned by '+esc(st[i.retFrom].n)+': send the revised payment back':i.returned?'Returned to the vendor: record the resubmission':'Move this payment on'}</h3>
     <form class="f" id="adf">
       <label>${i.pend?'Submitted to '+esc(t.n)+' on':'Date'}<input type="date" name="d" required value="${today()}"></label>
       ${t.t==='certify' && !isAdv(i) && !i.returned && !i.pend?`<label>Certified cumulative (SAR, gross, optional)<input type="number" step="0.01" name="certCum" value="${esc(i.claimCum??'')}" placeholder="Previous: ${esc(fF(i.prevCert))}"></label>`:''}
       ${t.t==='pay' && !i.returned && !i.pend?`<label>Paid amount (SAR)<input type="number" step="0.01" name="paid" required value="${num(i.netVat).toFixed(2)}"></label>`:''}
       <label class="w">Comment<input name="note" placeholder="Optional"></label>
-      <div class="w acts"><button class="btn pri" type="submit">${i.returned?'Resubmitted: back to '+esc(st[num(D.c.startStage)]?st[num(D.c.startStage)].n:'first stage'):i.pend?'Submitted to '+esc(t.n):t.t==='pay'?'Record payment':t.t==='approve'?'Approved by '+esc(t.n)+(nextName?' (returned on this date)':''):nextName?(D.c.oneMove!==false?'Send to next department: '+esc(nextName):t.sub?'Returned from '+esc(t.n):'Done at '+esc(t.n)+': next '+esc(nextName)):'Close'}</button>
+      <div class="w acts"><button class="btn pri" type="submit">${i.retFrom>=0?'Send back to '+esc(st[i.retFrom].n):i.returned?'Resubmitted: back to '+esc(t.n):i.pend?'Submitted to '+esc(t.n):t.t==='pay'?'Record payment':t.t==='approve'?'Approved by '+esc(t.n)+(nextName?' (returned on this date)':''):nextName?(D.c.oneMove!==false?'Send to next department: '+esc(nextName):t.sub?'Returned from '+esc(t.n):'Done at '+esc(t.n)+': next '+esc(nextName)):'Close'}</button>
       ${!i.returned?'<button class="btn dng" type="button" id="rtn">Return for correction</button>':''}</div>
     </form></div>`;
   const l = i.line;
@@ -1387,7 +1410,7 @@ function openIpc(id){
   if (af) af.onsubmit = async e => { e.preventDefault(); const fd = Object.fromEntries(new FormData(af));
     if (fd.certCum && num(fd.certCum) < i.prevCert && !(await ask(`Certified cumulative SAR ${fF(fd.certCum)} is below the previous certified total SAR ${fF(i.prevCert)}. Record it anyway?`,'Record'))) return;
     await stepIpc(id, 'next', fd); };
-  const rt = b.querySelector('#rtn'); if (rt) rt.onclick = async () => { const fd = Object.fromEntries(new FormData(af)); if (await ask('Return '+i.no+' to the vendor for correction?','Return')) await stepIpc(id,'return',fd); };
+  const rt = b.querySelector('#rtn'); if (rt) rt.onclick = async () => { const fd = Object.fromEntries(new FormData(af)); if (await ask((i.pend ? num((h[h.length-2]||{}).s) : cur) > num(D.c.startStage) ? 'Return '+i.no+' to '+st[Math.min(num(D.c.startStage), st.length-1)].n+' for revision?' : 'Return '+i.no+' to the vendor for correction?','Return')) await stepIpc(id,'return',fd); };
 }
 async function stepIpc(id, kind, fd, quiet){
   const st = D.c.stages, base = S.ipcs[id]; if (!base) return false;
@@ -1398,8 +1421,10 @@ async function stepIpc(id, kind, fd, quiet){
   if (last && last.pend){ h.pop(); }
   else if (last && !last.out){ last.out = date; last.by = S.uid; if (fd.note) last.note = fd.note; if (kind==='return') last.act='returned'; }
   const start = Math.min(num(D.c.startStage), st.length-1);
-  if (kind==='return'){ o.returned = true; o.stage = start; h.push({s:start, in:date, act:'returned'}); }
-  else if (o.returned){ o.returned = false; o.stage = start; h.push({s:start, in:date}); }
+  if (kind==='return'){ const p = h[h.length-1], from = p ? num(p.s) : cur; /* if it was waiting to be submitted, the step before it is the one returning */
+    if (p){ p.act = 'returned'; if (fd.note) p.note = fd.note; } else h.push({s:from, in:o.subOn||date, out:date, act:'returned', note:fd.note||''});
+    o.returned = true; o.stage = from > start ? start : from; h.push({s:o.stage, in:date, act:'returned'}); }
+  else if (o.returned){ const from = retFrom(o); o.returned = false; o.stage = from >= 0 ? from : cur; h.push({s:o.stage, in:date}); }
   else {
     const s = st[cur] || {};
     if (s.t==='certify' && isAdv(o)){ o.certOn = date; if (o.vat==null) o.vat = D.c.vat; }
@@ -1410,13 +1435,13 @@ async function stepIpc(id, kind, fd, quiet){
     else { o.stage = cur+1; h.push(st[o.stage].sub && D.c.oneMove===false ? {s:o.stage, pend:true, since:date} : {s:o.stage, in:date}); }
   }
   o.upd = new Date().toISOString();
-  try{ await put('ipcs', id, o); if (S.mode!=='online') S.ipcs[id] = Object.assign({}, o, {id}); toast(kind==='return'?'Returned for correction':o.done?(o.paidOn?'Payment recorded':'Closed'):(st[o.stage].sub && D.c.oneMove===false?'Returned; next: submit to ':'Now with ')+st[o.stage].n); if (quiet) return true; openIpc(id); return true; }catch(e){ return false; }
+  try{ await put('ipcs', id, o); if (S.mode!=='online') S.ipcs[id] = Object.assign({}, o, {id}); toast(kind==='return'?(retFrom(o)>=0?'Returned: now with '+st[o.stage].n+' for revision':'Returned to the vendor'):o.done?(o.paidOn?'Payment recorded':'Closed'):(st[o.stage].sub && D.c.oneMove===false?'Returned; next: submit to ':'Now with ')+st[o.stage].n); if (quiet) return true; openIpc(id); return true; }catch(e){ return false; }
 }
 
 /* ---- import / export in the KEC tracker layout */
 const normCnt = v => { const m = /CNT\s*[-_ ]?\s*0*(\d+)/i.exec(String(v||'')); return m ? 'CNT-'+m[1].padStart(4,'0') : String(v||'').trim(); };
 const ipcKey = i => [normCnt(i.cnt), String(i.no||'').replace(/\s+/g,' ').trim(), String(i.rev||'').trim()].join('|').toLowerCase();
-/* Vr.52: reads both tracker layouts, shows a preview, skips payments already in the tool and repeated rows */
+/* Vr.53: reads both tracker layouts, shows a preview, skips payments already in the tool and repeated rows */
 const trkTxt = v => { const t = String(v == null ? '' : v).replace(/\s+/g,' ').trim(); return t === '-' ? '' : t; };
 const trkNoKey = s => { const t = String(s || '').toLowerCase().replace(/ipc|payment|#/g,' ').replace(/\s+/g,'').replace(/^0+(?=\d)/,''); return /adv|^0$/.test(String(s||'').toLowerCase().replace(/ipc|\s/g,'')) || /adv/i.test(s) ? 'adv' : t; };
 /* contract numbers may be written with or without spaces and dashes, with a suffix or an OS&E prefix */
@@ -1588,7 +1613,7 @@ function trackerAoa(list){
     [5,6,7,8,woAt(st),payIdx()].forEach(k => { const e=E(k); row.push(asDate(e.in), asDate(e.out), e.in&&e.out?dd(e.in,e.out):null); });
     /* the status text from an imported file is kept only until the payment is moved in the tool */
     const moved = (i.hist||[]).some(h => h.by) || i.hisPaid;
-    row.push((!moved && i.curStatus) || (isPaid(i)?'Paid':i.done?'Closed':i.returned?'Returned to the vendor':i.pend?'To be submitted to '+i.stg.n:'With '+i.stg.n), i.docSt, i.final||'', isPaid(i) ? 'Paid' : i.done ? 'Closed' : i.returned ? 'Returned to the vendor' : i.stg.n, i.done || i.paidOn ? null : i.days, i.status==='Overdue' ? 'Yes' : 'No');
+    row.push((!moved && i.curStatus) || (isPaid(i)?'Paid':i.done?'Closed':i.returned?(i.retFrom>=0?'Returned by '+D.c.stages[i.retFrom].n+': under revision':'Returned to the vendor'):i.pend?'To be submitted to '+i.stg.n:'With '+i.stg.n), i.docSt, i.final||'', isPaid(i) ? 'Paid' : i.done ? 'Closed' : i.returned ? (i.retFrom >= 0 ? 'In revision (returned)' : 'Returned to the vendor') : i.stg.n, i.done || i.paidOn ? null : i.days, i.status==='Overdue' ? 'Yes' : 'No');
     T.push(row);
   });
   const merges = ['A1:AQ2','A3:A4','B3:B4','C3:C4','D3:D4','E3:E4','F3:F4','G3:G4','H3:H4','I3:I4','J3:J4','K3:K4','P3:P4','Q3:Q4','R3:R4','S3:S4','T3:V3','W3:Y3','Z3:AB3','AC3:AE3','AF3:AH3','AI3:AK3','AL3:AL4','AM3:AM4','AN3:AN4','AO3:AO4','AP3:AP4','AQ3:AQ4'];
@@ -1610,7 +1635,7 @@ function userGuide(){
 }
 let exP = null;
 function loadEx(){ if (window.ExcelJS) return Promise.resolve(window.ExcelJS); if (!exP) exP = new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js'; s.onload=()=>res(window.ExcelJS); s.onerror=()=>{exP=null;rej(new Error('Could not load the Excel formatter'))}; document.head.appendChild(s); }); return exP; }
-/* Vr.52: the payments tracker is exported with a summary sheet and a designed layout */
+/* Vr.53: the payments tracker is exported with a summary sheet and a designed layout */
 function trackerBook(EX, list){
   const NAVY='FF1D3F8F', NAVY2='FF2F5AB3', PALE='FFEAF0FB', ZEBRA='FFF7F9FD', LINE='FFD5DDEC', WHITE='FFFFFFFF', INK='FF1B2433', MUTE='FF66718A';
   const fill = c => ({type:'pattern', pattern:'solid', fgColor:{argb:c}});
@@ -1690,7 +1715,7 @@ function trackerBook(EX, list){
     return {top, end};
   };
   const foot = (t, letters, results, fmts) => { letters.forEach((L, k) => { if (!L) return; F(L + at, `SUM(${L}${t.top}:${L}${t.end})`, results[k], {f:PALE, fmt:fmts[k], font:{bold:true, color:{argb:NAVY}}, al: fmts[k] === MONEY ? {vertical:'middle', horizontal:'right'} : mid}); }); };
-  const order = D.c.stages.map(x => x.n).concat(['Returned to the vendor','Paid','Closed']);
+  const order = D.c.stages.map(x => x.n).concat(['In revision (returned)','Returned to the vendor','Paid','Closed']);
   const steps = [...new Set(rows.map(r => r[40]))].sort((a,b) => (order.indexOf(a)+1 || 99) - (order.indexOf(b)+1 || 99));
   const count = col => (crit, mine) => [`COUNTIF(${col},${crit})`, mine.length, INT];
   const money = (col, rcol, i) => (crit, mine) => [`SUMIF(${col},${crit},${rcol})`, add(mine, i), MONEY];
@@ -2296,7 +2321,7 @@ function awardForm(l){
   $('#awf').onsubmit = async e => { e.preventDefault(); const no = e.target.no.value; if (!no){ toast('Choose the contract.'); return; } try{ await markAwarded(l.potId, no); toast('Linked to '+no); closeDr(); schedule(); }catch(err){} };
 }
 
-/* ---- Vr.52: global search for contracts, payments and variation orders (ignores the page filters) */
+/* ---- Vr.53: global search for contracts, payments and variation orders (ignores the page filters) */
 const gsNorm = t => String(t||'').toLowerCase().replace(/(cnt|ipc|vo)[\s\-_#.:]*(?=\d)/g,'$1').replace(/(^|\D)0+(?=\d)/g,'$1');
 function gsFind(text){
   const words = gsNorm(text).split(/\s+/).filter(Boolean); if (!words.length) return [];
@@ -2465,7 +2490,7 @@ function buildAlerts(){
   D.ipcs.filter(ipcPass).forEach(i => {
     if (i.payLate) add('crit','Approved but not paid within the payment term', `${i.no} · ${i.cno} · ${i.proj} · approved ${fD(i.apprOn||i.certOn)} (${dd(i.apprOn||i.certOn,today())} days)`, ['ipc',i.id]);
     if (i.status==='Overdue') add('crit','Payment held past the department target', `${i.no} · ${i.cno} · ${i.vend} · with ${i.stg.n} for ${i.days} days (target ${i.stg.d})`, ['ipc',i.id]);
-    if (i.returned && !i.paidOn) add('warn','Payment returned to the vendor', `${i.no} · ${i.cno} · since ${fD(i.since)}`, ['ipc',i.id]);
+    if (i.returned && !i.paidOn) add('warn', i.retFrom >= 0 ? 'Payment returned for revision' : 'Payment returned to the vendor', `${i.no} · ${i.cno} · since ${fD(i.since)}`, ['ipc',i.id]);
     if (i.revSt==='Beyond period') add('crit','IPC beyond the contractual review period', `${i.no} · ${i.cno} · ${i.vend} · ${i.revUsed-i.revDays} days over (due ${fD(i.revDue)})`, ['ipc',i.id]);
     else if (i.revSt==='Due soon') add('warn','IPC review period ends within 7 days', `${i.no} · ${i.cno} · ${i.vend} · due ${fD(i.revDue)}`, ['ipc',i.id]); });
   const ls = D.lines.filter(pass);
