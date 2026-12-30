@@ -12,6 +12,8 @@ Front end of the Delivery Financial Control Tool, served by GitHub Pages.
 
 ## Release note
 
+**Vr.44** (30 Dec 2026): imports the new payments tracker layout with a check list before saving.
+
 **Vr.43** (30 Dec 2026): search box for contract, IPC and VO numbers.
 
 **Vr.42** Record old invoices from the edit form; Source data links to the FCT Database.
