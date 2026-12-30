@@ -12,6 +12,7 @@ Front end of the Delivery Financial Control Tool, served by GitHub Pages.
 
 ## Release note
 
+- Vr.54: the payments board shows exactly the route's steps; returned and unsubmitted payments are marked inside their step.
 - Vr.53: returned payments are revised at step 3 and sent straight back, with arrows, dates and days on the route. The worker rule for this is not deployed yet.
 - Vr.52: new approval step "Work order confirmation" after the CEO.
 - Vr.51: redesigned payments tracker export with a Summary sheet and a certified amount column.

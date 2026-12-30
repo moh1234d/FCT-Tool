@@ -253,6 +253,9 @@ form.f label.chk{display:flex;gap:8px;align-items:center;color:var(--ink)}form.f
 .bh.stc .late.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--bg))}.bh.stc .late.none{color:var(--mut);background:var(--sf2)}
 .bcol{background:var(--sf);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:200px;border:1.5px solid transparent}
 .bcol.wait{background:color-mix(in srgb,var(--crit) 7%,var(--bg));border:1.5px dashed var(--crit)}
+.bh.stc .l small{display:block;font-size:10.5px;font-weight:600;opacity:.75;margin-bottom:3px}
+.bh.stc .rflag{display:block;font-size:11.5px;font-weight:700;color:var(--crit);padding:3px 11px 0;min-height:2.8em;line-height:1.35}
+.bcard.ret{border:1.5px dashed var(--crit);background:color-mix(in srgb,var(--crit) 6%,var(--bg))}.btag{font-size:11.5px;font-weight:700;color:var(--crit);line-height:1.35}
 .bh b{font-size:13px;display:block;min-height:34px;line-height:1.25}
 .bcard{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:3px;background:var(--bg);border-radius:10px;padding:9px 10px;box-shadow:0 1px 3px #0f3d3e2e;cursor:pointer;text-align:left;font-size:14px}
 .bcard:hover{box-shadow:0 2px 8px #0f3d3e40}.bcard:focus-visible{outline:2px solid var(--ring)}
@@ -441,7 +444,7 @@ th{background:var(--bg)}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.53';
+const VERSION = 'Vr.54';
 const PV = '21.1'; /* version of the contract-line parser: the administrator's page re-publishes the lines for restricted users when it changes */
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
@@ -477,11 +480,11 @@ const mDiff = (a,b) => { const [y1,m1]=a.split('-').map(Number),[y2,m2]=b.split(
 const mLab = m => { const [y,mo] = m.split('-'); return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+mo-1]+'-'+y.slice(2); };
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2));
 const cfg = () => { const c = Object.assign({}, DEF, S.cfg || {}); if (!Array.isArray(c.stages) || !c.stages.length) c.stages = DEF.stages; if (!Array.isArray(c.causes) || !c.causes.length) c.causes = DEF.causes;
-  /* Vr.53: "Work order confirmation" was added after the CEO; settings saved earlier do not have it */
+  /* Vr.54: "Work order confirmation" was added after the CEO; settings saved earlier do not have it */
   if (!c.woStep && woAt(c.stages) < 0){ const a = c.stages.findIndex(x => x.t==='approve'), k = a >= 0 ? a+1 : c.stages.length-1; c.stages = c.stages.slice(); c.stages.splice(k, 0, Object.assign({}, DEF.stages.find(x => /work order/i.test(x.n)))); if (num(c.startStage) >= k) c.startStage = num(c.startStage)+1; }
   return c; };
 const woAt = st => st.findIndex(x => /work order/i.test(x.n));
-/* A payment saved before Vr.53 (no "rt" mark) has step numbers without the new step: move the later ones up by one */
+/* A payment saved before Vr.54 (no "rt" mark) has step numbers without the new step: move the later ones up by one */
 function upRoute(o, st){
   if (!o || num(o.rt) >= 2) return o;
   let w = woAt(st); if (w < 0){ const a = st.findIndex(x => x.t==='approve'); w = a >= 0 ? a+1 : -1; if (w < 0 || !/work order/i.test((st[w]||{}).n||'')) w = -1; }
@@ -1270,25 +1273,24 @@ function splitEditor(i){
     <div class="acts"><button class="btn" type="button" id="splreset">Reset to contract shares</button></div></div>`
     .replace(/data-split="([^"]*)" value="([^"]*)"/g, (m0,a,b) => { const d = (x.defShares.find(q=>esc(q.pid)===a)||{}).pct || 0; return `data-split="${a}" data-def="${d.toFixed(1)}" value="${b}"`; });
 }
+/* Vr.54: the board has exactly the columns of the approval route; returned payments are marked inside their step */
 function boardCols(open){
-  const st = D.c.stages, start = Math.min(num(D.c.startStage), st.length-1), cols = [];
-  st.forEach((s,k) => { const wait = open.filter(i=>!i.returned&&i.pend&&num(i.stage)===k), at = open.filter(i=>!i.returned&&!i.pend&&num(i.stage)===k);
-    if (wait.length) cols.push({n:'Returned, waiting to go to '+s.n, it:wait, wait:true});
-    if (k===start){ const rv = open.filter(i=>i.returned && i.retFrom>=0); if (rv.length) cols.push({n:'Returned: in revision at '+s.n, it:rv, wait:true}); }
-    if (k>=start || at.length) cols.push({n:s.n, it:at}); });
-  const ret = open.filter(i=>i.returned && !(i.retFrom>=0)); if (ret.length) cols.push({n:'Returned to the vendor', it:ret, wait:true});
-  return cols;
+  const st = D.c.stages, at = i => Math.max(0, Math.min(st.length-1, num(i.stage)));
+  return st.map((x,k) => ({n:x.n, no:k+1, it:open.filter(i=>at(i)===k)}));
 }
+function boardTag(i){ const st = D.c.stages; return i.retFrom>=0 ? 'In revision, returned by '+st[i.retFrom].n : i.returned ? 'Returned to the vendor' : i.pend ? 'Not submitted yet' : ''; }
 function boardHtml(open){
   const cols = boardCols(open);
   const mx = Math.max(1, ...open.map(i=>Math.max(i.days, i.tgt||0)));
-  return `<div class="board" style="grid-template-columns:repeat(${cols.length},minmax(150px,1fr));min-width:${cols.length*158}px">` + cols.map(c => { const n = c.it.length, od = c.it.filter(i=>i.status==='Overdue').length; return `<div class="bcol ${c.wait?'wait':''}"><div class="bh stc${c.wait?' ret':''}${n?'':' nil'}"><span class="l">${esc(c.n)}</span><b>${n}</b><span class="amt">${n?'SAR '+fmt(sum(c.it,'sv')):'–'}</span><span class="s">${n?'avg '+(sum(c.it,'days')/n).toFixed(1)+' days':'no payments'}</span><span class="late${od?'':n?' ok':' none'}">${od?od+' past target':n?'On target':'Empty'}</span></div>`
+  return `<div class="board" style="grid-template-columns:repeat(${cols.length},minmax(150px,1fr));min-width:${cols.length*158}px">` + cols.map(c => { const n = c.it.length, od = c.it.filter(i=>i.status==='Overdue').length; const flags = [[c.it.filter(i=>i.retFrom>=0).length,'in revision'],[c.it.filter(i=>i.returned&&!(i.retFrom>=0)).length,'with vendor'],[c.it.filter(i=>!i.returned&&i.pend).length,'not submitted']].filter(x=>x[0]).map(x=>x[0]+' '+x[1]).join(' · ');
+    return `<div class="bcol"><div class="bh stc${n?'':' nil'}"><span class="l"><small>Step ${c.no}</small>${esc(c.n)}</span><b>${n}</b><span class="amt">${n?'SAR '+fmt(sum(c.it,'sv')):'–'}</span><span class="s">${n?'avg '+(sum(c.it,'days')/n).toFixed(1)+' days':'no payments'}</span><span class="rflag">${flags}</span><span class="late${od?'':n?' ok':' none'}">${od?od+' past target':n?'On target':'Empty'}</span></div>`
     + (c.it.length ? c.it.slice().sort((a,b)=>b.days-a.days).map(i => { const late = i.status==='Overdue';
-      return `<button class="bcard" data-ipc="${esc(i.id)}" type="button" data-tip="${esc(i.no+' · '+i.cno+'\n'+i.vend+' · '+i.proj+'\nSAR '+fF(i.val)+'\n'+i.days+' days here, target '+(i.tgt||0))}"><span class="bt"><b>${esc(i.no)}</b><span class="dchip ${late?'late':''}">${i.days} d</span></span><span class="sm mut">${esc(i.cno)} · ${esc(i.vend)}</span><span class="bamt">SAR ${fmt(i.val)}</span><span class="bbar"><i class="${late?'late':''}" style="width:${Math.min(100,i.days/mx*100)}%"></i>${i.tgt?`<em style="left:${Math.min(100,i.tgt/mx*100)}%"></em>`:''}</span></button>`; }).join('') : '<div class="bempty">Empty</div>') + '</div>'; }).join('') + '</div>';
+      const tag = boardTag(i);
+      return `<button class="bcard${tag?' ret':''}" data-ipc="${esc(i.id)}" type="button" data-tip="${esc((tag?tag+'\n':'')+i.no+' · '+i.cno+'\n'+i.vend+' · '+i.proj+'\nSAR '+fF(i.val)+'\n'+i.days+' days here, target '+(i.tgt||0))}"><span class="bt"><b>${esc(i.no)}</b><span class="dchip ${late?'late':''}">${i.days} d</span></span><span class="sm mut">${esc(i.cno)} · ${esc(i.vend)}</span><span class="bamt">SAR ${fmt(i.val)}</span>${tag?`<span class="btag">${esc(tag)}</span>`:''}<span class="bbar"><i class="${late?'late':''}" style="width:${Math.min(100,i.days/mx*100)}%"></i>${i.tgt?`<em style="left:${Math.min(100,i.tgt/mx*100)}%"></em>`:''}</span></button>`; }).join('') : '<div class="bempty">Empty</div>') + '</div>'; }).join('') + '</div>';
 }
 /* Vr.38: payments paid long ago are recorded without the approval route. Needs the import right, because the steps are skipped. */
 const payIdx = () => { const k = D.c.stages.findIndex(x => x.t==='pay'); return k < 0 ? D.c.stages.length-1 : k; };
-/* Vr.53: a payment returned after step 3 is revised at step 3, then goes straight back to the step that returned it */
+/* Vr.54: a payment returned after step 3 is revised at step 3, then goes straight back to the step that returned it */
 function retFrom(i){ if (!i.returned) return -1; const h = i.hist || [], e = h[h.length-1], p = h[h.length-2];
   return e && p && e.act==='returned' && p.act==='returned' && num(p.s) > num(e.s) ? num(p.s) : -1; }
 /* every return of a payment, oldest first; "rev" = revised at step 3, otherwise sent to the vendor */
@@ -1441,7 +1443,7 @@ async function stepIpc(id, kind, fd, quiet){
 /* ---- import / export in the KEC tracker layout */
 const normCnt = v => { const m = /CNT\s*[-_ ]?\s*0*(\d+)/i.exec(String(v||'')); return m ? 'CNT-'+m[1].padStart(4,'0') : String(v||'').trim(); };
 const ipcKey = i => [normCnt(i.cnt), String(i.no||'').replace(/\s+/g,' ').trim(), String(i.rev||'').trim()].join('|').toLowerCase();
-/* Vr.53: reads both tracker layouts, shows a preview, skips payments already in the tool and repeated rows */
+/* Vr.54: reads both tracker layouts, shows a preview, skips payments already in the tool and repeated rows */
 const trkTxt = v => { const t = String(v == null ? '' : v).replace(/\s+/g,' ').trim(); return t === '-' ? '' : t; };
 const trkNoKey = s => { const t = String(s || '').toLowerCase().replace(/ipc|payment|#/g,' ').replace(/\s+/g,'').replace(/^0+(?=\d)/,''); return /adv|^0$/.test(String(s||'').toLowerCase().replace(/ipc|\s/g,'')) || /adv/i.test(s) ? 'adv' : t; };
 /* contract numbers may be written with or without spaces and dashes, with a suffix or an OS&E prefix */
@@ -1635,7 +1637,7 @@ function userGuide(){
 }
 let exP = null;
 function loadEx(){ if (window.ExcelJS) return Promise.resolve(window.ExcelJS); if (!exP) exP = new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js'; s.onload=()=>res(window.ExcelJS); s.onerror=()=>{exP=null;rej(new Error('Could not load the Excel formatter'))}; document.head.appendChild(s); }); return exP; }
-/* Vr.53: the payments tracker is exported with a summary sheet and a designed layout */
+/* Vr.54: the payments tracker is exported with a summary sheet and a designed layout */
 function trackerBook(EX, list){
   const NAVY='FF1D3F8F', NAVY2='FF2F5AB3', PALE='FFEAF0FB', ZEBRA='FFF7F9FD', LINE='FFD5DDEC', WHITE='FFFFFFFF', INK='FF1B2433', MUTE='FF66718A';
   const fill = c => ({type:'pattern', pattern:'solid', fgColor:{argb:c}});
@@ -2321,7 +2323,7 @@ function awardForm(l){
   $('#awf').onsubmit = async e => { e.preventDefault(); const no = e.target.no.value; if (!no){ toast('Choose the contract.'); return; } try{ await markAwarded(l.potId, no); toast('Linked to '+no); closeDr(); schedule(); }catch(err){} };
 }
 
-/* ---- Vr.53: global search for contracts, payments and variation orders (ignores the page filters) */
+/* ---- Vr.54: global search for contracts, payments and variation orders (ignores the page filters) */
 const gsNorm = t => String(t||'').toLowerCase().replace(/(cnt|ipc|vo)[\s\-_#.:]*(?=\d)/g,'$1').replace(/(^|\D)0+(?=\d)/g,'$1');
 function gsFind(text){
   const words = gsNorm(text).split(/\s+/).filter(Boolean); if (!words.length) return [];
