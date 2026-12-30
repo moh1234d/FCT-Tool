@@ -7,7 +7,7 @@
 // Vr.23: the administrator's page can write contracts added in the tool back into the contracts file (POST /api/contracts). Needs a refresh token with the full Drive scope.
 // The activity log lives in its own Google Sheet "FCT Activity Log" (created next to the FCT Database on first use).
 
-const VER = 'Vr.23';
+const VER = 'Vr.45';
 const TABS = { cnew: 'Contracts added', ipcs: 'IPCs', vos: 'VOs', config: 'Config', users: 'Users', log: 'Change log', snap: 'Lines cache' };
 const ACT_TAB = 'Activity log', ACT_NAME = 'FCT Activity Log', ACT_HEAD = ['when', 'user', 'action', 'page', 'details', 'device'];
 let actRef = null, actP = null;
@@ -101,6 +101,9 @@ export default {
         await logChange(env, me.user, b.data === null ? 'delete' : 'save', b.coll, b.id, b.data);
         return json({ ok: true, h: nh });
       }
+      if (p === '/api/docs' && req.method === 'POST') {
+        const r = await addMany(env, me, await req.json()); return json(r, r.error ? 403 : 200);
+      }
       if (p === '/api/users') {
         if (!me.admin) return json({ error: 'Administrators only' }, 403);
         if (req.method === 'GET') return json({ users: (await readUsers(env, true)).map(pub) });
@@ -113,6 +116,39 @@ export default {
     }
   }
 };
+
+/* Vr.45: add many new payments in one go (tracker import). One read and one append instead of several calls per record.
+   Records that already exist are left alone, so sending the same batch again is safe. */
+async function addMany(env, me, b) {
+  const NOP = 'Your user is not allowed to import payments. Ask the administrator.';
+  if (b.coll !== 'ipcs') return { error: 'Only payments can be added in bulk' };
+  const pg = me.pages === '*' ? null : new Set(me.pages || []);
+  if (!me.admin && !((me.rights || {}).imp && (!pg || pg.has('invoices')))) return { error: NOP };
+  const items = Array.isArray(b.items) ? b.items : [];
+  if (!items.length || items.length > 200) return { error: 'Send between 1 and 200 records' };
+  if (items.some(x => !x || typeof x.id !== 'string' || !x.id || x.id.length > 80 || !x.data || typeof x.data !== 'object')) return { error: 'A record in the batch is not valid. Nothing was saved.' };
+  if (restricted(me)) {
+    const M = await scopeMaps(env, me, await readTab(env, 'cnew'));
+    if (items.some(x => lkAccess(x.data.lk, M) === 'none')) return { error: 'The batch has a payment of a project your user cannot access. Nothing was saved.' };
+    items.forEach(x => { if (/\|\*$/.test(String(x.data.lk || ''))) delete x.data.alloc; });
+  }
+  const v = await readRaw(env, 'ipcs'), h = (v[0] || ['id', 'updated', 'by']).slice(), have = new Map();
+  v.forEach((r, i) => { if (i > 0 && r[0] !== undefined && r[0] !== '') have.set(String(r[0]), r); });
+  const seen = new Set(), fresh = items.filter(x => !have.has(x.id) && !seen.has(x.id) && seen.add(x.id));
+  const used = new Set(); fresh.forEach(x => Object.keys(x.data).forEach(k => { if (!['id', 'updated', 'by'].includes(k) && k[0] !== '_') used.add(k); }));
+  (FIRST.ipcs || []).filter(k => used.has(k)).concat([...used].sort()).forEach(k => { if (!h.includes(k)) h.push(k); });
+  if (h.length !== (v[0] || []).length) await gfetch(env, S_API(env) + '/values/' + RG(TABS.ipcs, '!A1') + '?valueInputOption=RAW', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values: [h] }) });
+  const now = new Date().toISOString(), hashes = {};
+  const rows = fresh.map(x => { const row = h.map(k => k === 'id' ? x.id : k === 'updated' ? now : k === 'by' ? me.user : toCell(x.data[k])); hashes[x.id] = hashRow(row); return row; });
+  if (rows.length) {
+    await gfetch(env, S_API(env) + '/values/' + RG(TABS.ipcs, '!A1') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values: rows }) });
+    try {
+      await gfetch(env, S_API(env) + '/values/' + RG(TABS.log, '!A1') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values: fresh.map(x => [now, me.user, 'save', 'ipcs', x.id, JSON.stringify(x.data).slice(0, 2000)]) }) });
+    } catch (e) {}
+  }
+  items.forEach(x => { const r = have.get(x.id); if (r) hashes[x.id] = hashRow(r); });
+  return { ok: true, added: rows.length, existed: items.length - rows.length, h: hashes };
+}
 
 /* ---------------- auth ---------------- */
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -215,7 +251,9 @@ async function gtoken(env) {
   return tokCache.t;
 }
 async function gfetch(env, url, opt = {}) {
-  const r = await fetch(url, { ...opt, headers: { ...(opt.headers || {}), Authorization: 'Bearer ' + await gtoken(env) } });
+  const send = async () => fetch(url, { ...opt, headers: { ...(opt.headers || {}), Authorization: 'Bearer ' + await gtoken(env) } });
+  let r = await send();
+  for (let t = 0; t < 3 && (r.status === 429 || (r.status >= 500 && (!opt.method || opt.method === 'GET'))); t++) { await new Promise(res => setTimeout(res, env.RETRY_MS ?? 1500 * (t + 1))); r = await send(); }
   if (!r.ok) { const t = await r.text(); throw new Error('Google ' + r.status + ': ' + t.slice(0, 300)); }
   return r;
 }

@@ -12,6 +12,8 @@ Front end of the Delivery Financial Control Tool, served by GitHub Pages.
 
 ## Release note
 
+**Vr.45** (30 Dec 2026): faster tracker import (batch saving, server Vr.45) with retry and clearer errors.
+
 **Vr.44** (30 Dec 2026): imports the new payments tracker layout with a check list before saving.
 
 **Vr.43** (30 Dec 2026): search box for contract, IPC and VO numbers.
