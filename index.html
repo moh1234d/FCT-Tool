@@ -243,10 +243,14 @@ form.f label.chk{display:flex;gap:8px;align-items:center;color:var(--ink)}form.f
 .fcv{font-size:clamp(20px,1.8vw,25px);font-weight:700;margin-top:10px;font-variant-numeric:tabular-nums;line-height:1.15}
 .fcx{font-size:12.5px;color:var(--mut);margin-top:5px;line-height:1.4}
 .board{display:grid;gap:8px}
-.bh.stc{display:flex;flex-direction:column;gap:2px;min-height:194px;box-sizing:border-box;background:var(--sf);border:1px solid rgba(127,127,127,.22);border-radius:10px;padding:10px 11px}
-.bh.stc .l{font-size:12.5px;font-weight:700;line-height:1.3;min-height:3.9em} .bh.stc b{font-size:28px;min-height:0;line-height:1.1;font-variant-numeric:tabular-nums}
-.bh.stc .s{font-size:12px;color:var(--mut);line-height:1.35;min-height:2.7em} .bh.stc .late{font-size:12px;font-weight:700;color:var(--crit)}
-.bcol.wait .bh.stc{border:1px dashed var(--crit)}
+.bh.stc{display:flex;flex-direction:column;background:var(--bg);border-radius:14px;overflow:hidden;box-shadow:0 5px 14px rgba(15,30,60,.16);border:1px solid rgba(127,127,127,.18)}
+.bh.stc .l{display:block;background:var(--deep);color:#fff;font-size:12.5px;font-weight:700;line-height:1.3;height:6.5em;box-sizing:content-box;padding:11px 11px 4px;overflow:hidden}
+.bh.stc.ret .l{background:#a8322b}.bh.stc.nil .l{background:var(--sf2);color:var(--ink)}
+.bh.stc b{display:block;font-size:44px;font-weight:800;min-height:0;line-height:1;padding:12px 11px 6px;color:var(--cert);font-variant-numeric:tabular-nums}
+.bh.stc.ret b{color:var(--crit)}.bh.stc.nil b{color:var(--mut)}
+.bh.stc .amt{font-size:14px;font-weight:700;padding:0 11px}.bh.stc .s{font-size:12px;color:var(--mut);padding:3px 11px 0}
+.bh.stc .late{margin:12px 9px 10px;border-radius:8px;padding:7px 4px;text-align:center;font-size:12px;font-weight:700;color:var(--crit);background:color-mix(in srgb,var(--crit) 14%,var(--bg))}
+.bh.stc .late.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--bg))}.bh.stc .late.none{color:var(--mut);background:var(--sf2)}
 .bcol{background:var(--sf);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:200px;border:1.5px solid transparent}
 .bcol.wait{background:color-mix(in srgb,var(--crit) 7%,var(--bg));border:1.5px dashed var(--crit)}
 .bh b{font-size:13px;display:block;min-height:34px;line-height:1.25}
@@ -431,7 +435,7 @@ th{background:var(--bg)}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.49';
+const VERSION = 'Vr.50';
 const PV = '21.1'; /* version of the contract-line parser: the administrator's page re-publishes the lines for restricted users when it changes */
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
@@ -1255,9 +1259,9 @@ function boardCols(open){
 function boardHtml(open){
   const cols = boardCols(open);
   const mx = Math.max(1, ...open.map(i=>Math.max(i.days, i.tgt||0)));
-  return `<div class="board" style="grid-template-columns:repeat(${cols.length},minmax(150px,1fr));min-width:${cols.length*158}px">` + cols.map(c => `<div class="bcol ${c.wait?'wait':''}"><div class="bh stc"><span class="l">${esc(c.n)}</span><b>${c.it.length}</b><span class="s">${c.it.length?`SAR ${fmt(sum(c.it,'sv'))} · avg ${(sum(c.it,'days')/c.it.length).toFixed(1)} d`:'none'}</span><span class="late">${c.it.filter(i=>i.status==='Overdue').length?c.it.filter(i=>i.status==='Overdue').length+' past target':'&nbsp;'}</span></div>`
+  return `<div class="board" style="grid-template-columns:repeat(${cols.length},minmax(150px,1fr));min-width:${cols.length*158}px">` + cols.map(c => { const n = c.it.length, od = c.it.filter(i=>i.status==='Overdue').length; return `<div class="bcol ${c.wait?'wait':''}"><div class="bh stc${c.wait?' ret':''}${n?'':' nil'}"><span class="l">${esc(c.n)}</span><b>${n}</b><span class="amt">${n?'SAR '+fmt(sum(c.it,'sv')):'–'}</span><span class="s">${n?'avg '+(sum(c.it,'days')/n).toFixed(1)+' days':'no payments'}</span><span class="late${od?'':n?' ok':' none'}">${od?od+' past target':n?'On target':'Empty'}</span></div>`
     + (c.it.length ? c.it.slice().sort((a,b)=>b.days-a.days).map(i => { const late = i.status==='Overdue';
-      return `<button class="bcard" data-ipc="${esc(i.id)}" type="button" data-tip="${esc(i.no+' · '+i.cno+'\n'+i.vend+' · '+i.proj+'\nSAR '+fF(i.val)+'\n'+i.days+' days here, target '+(i.tgt||0))}"><span class="bt"><b>${esc(i.no)}</b><span class="dchip ${late?'late':''}">${i.days} d</span></span><span class="sm mut">${esc(i.cno)} · ${esc(i.vend)}</span><span class="bamt">SAR ${fmt(i.val)}</span><span class="bbar"><i class="${late?'late':''}" style="width:${Math.min(100,i.days/mx*100)}%"></i>${i.tgt?`<em style="left:${Math.min(100,i.tgt/mx*100)}%"></em>`:''}</span></button>`; }).join('') : '<div class="bempty">Empty</div>') + '</div>').join('') + '</div>';
+      return `<button class="bcard" data-ipc="${esc(i.id)}" type="button" data-tip="${esc(i.no+' · '+i.cno+'\n'+i.vend+' · '+i.proj+'\nSAR '+fF(i.val)+'\n'+i.days+' days here, target '+(i.tgt||0))}"><span class="bt"><b>${esc(i.no)}</b><span class="dchip ${late?'late':''}">${i.days} d</span></span><span class="sm mut">${esc(i.cno)} · ${esc(i.vend)}</span><span class="bamt">SAR ${fmt(i.val)}</span><span class="bbar"><i class="${late?'late':''}" style="width:${Math.min(100,i.days/mx*100)}%"></i>${i.tgt?`<em style="left:${Math.min(100,i.tgt/mx*100)}%"></em>`:''}</span></button>`; }).join('') : '<div class="bempty">Empty</div>') + '</div>'; }).join('') + '</div>';
 }
 /* Vr.38: payments paid long ago are recorded without the approval route. Needs the import right, because the steps are skipped. */
 const payIdx = () => { const k = D.c.stages.findIndex(x => x.t==='pay'); return k < 0 ? D.c.stages.length-1 : k; };
@@ -1397,7 +1401,7 @@ async function stepIpc(id, kind, fd, quiet){
 /* ---- import / export in the KEC tracker layout */
 const normCnt = v => { const m = /CNT\s*[-_ ]?\s*0*(\d+)/i.exec(String(v||'')); return m ? 'CNT-'+m[1].padStart(4,'0') : String(v||'').trim(); };
 const ipcKey = i => [normCnt(i.cnt), String(i.no||'').replace(/\s+/g,' ').trim(), String(i.rev||'').trim()].join('|').toLowerCase();
-/* Vr.49: reads both tracker layouts, shows a preview, skips payments already in the tool and repeated rows */
+/* Vr.50: reads both tracker layouts, shows a preview, skips payments already in the tool and repeated rows */
 const trkTxt = v => { const t = String(v == null ? '' : v).replace(/\s+/g,' ').trim(); return t === '-' ? '' : t; };
 const trkNoKey = s => { const t = String(s || '').toLowerCase().replace(/ipc|payment|#/g,' ').replace(/\s+/g,'').replace(/^0+(?=\d)/,''); return /adv|^0$/.test(String(s||'').toLowerCase().replace(/ipc|\s/g,'')) || /adv/i.test(s) ? 'adv' : t; };
 /* contract numbers may be written with or without spaces and dashes, with a suffix or an OS&E prefix */
@@ -2169,7 +2173,7 @@ function awardForm(l){
   $('#awf').onsubmit = async e => { e.preventDefault(); const no = e.target.no.value; if (!no){ toast('Choose the contract.'); return; } try{ await markAwarded(l.potId, no); toast('Linked to '+no); closeDr(); schedule(); }catch(err){} };
 }
 
-/* ---- Vr.49: global search for contracts, payments and variation orders (ignores the page filters) */
+/* ---- Vr.50: global search for contracts, payments and variation orders (ignores the page filters) */
 const gsNorm = t => String(t||'').toLowerCase().replace(/(cnt|ipc|vo)[\s\-_#.:]*(?=\d)/g,'$1').replace(/(^|\D)0+(?=\d)/g,'$1');
 function gsFind(text){
   const words = gsNorm(text).split(/\s+/).filter(Boolean); if (!words.length) return [];
