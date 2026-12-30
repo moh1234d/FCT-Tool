@@ -144,7 +144,7 @@ body.online [data-sample],body.online #clrs,body.online label:has(> input[data-i
 .exfc{display:flex;align-items:flex-end;gap:6px;height:112px;margin-top:12px}.exfc>div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px}.exfc i{display:block;width:100%;background:var(--cert);border-radius:4px 4px 0 0}.exfc i.dim{background:color-mix(in srgb,var(--cert) 35%,var(--bg))}.exfc span{font-size:11px;color:var(--mut)}
 .exsec{padding:22px 24px;margin-bottom:22px;scroll-margin-top:12px}
 .exfl{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
-.exfl>div{background:var(--sf);border-radius:12px;padding:12px 14px}.exfl .v{font-family:var(--serif);font-size:28px;font-weight:600;line-height:1.15}
+.exfl>button{all:unset;box-sizing:border-box;display:block;cursor:pointer;background:var(--sf);border-radius:12px;padding:12px 14px;border:1.5px solid transparent}.exfl>button:hover{border-color:var(--cert)}.exfl>button:focus-visible{outline:2px solid var(--ring)}.exfl>button::after{content:'View details ›';display:block;margin-top:4px;font-size:11.5px;font-weight:700;color:var(--cert)}.exfl .v{font-family:var(--serif);font-size:28px;font-weight:600;line-height:1.15}
 .exfl .bad{background:color-mix(in srgb,var(--crit) 12%,var(--bg))}.exfl .bad .v{color:var(--crit)}.exfl .wn{background:color-mix(in srgb,var(--warn) 14%,var(--bg))}.exfl .wn .v{color:var(--warn)}.exfl .gd{background:color-mix(in srgb,var(--cert) 12%,var(--bg))}.exfl .gd .v{color:var(--cert)}
 .extr{overflow-x:auto;margin-top:20px}.extr>div{min-width:980px}
 .exph,.exst{display:grid;gap:0 8px}
@@ -455,7 +455,7 @@ th{background:var(--bg)}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.61';
+const VERSION = 'Vr.62';
 const PV = '21.1'; /* version of the contract-line parser: the administrator's page re-publishes the lines for restricted users when it changes */
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
@@ -491,11 +491,11 @@ const mDiff = (a,b) => { const [y1,m1]=a.split('-').map(Number),[y2,m2]=b.split(
 const mLab = m => { const [y,mo] = m.split('-'); return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+mo-1]+'-'+y.slice(2); };
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2));
 const cfg = () => { const c = Object.assign({}, DEF, S.cfg || {}); if (!Array.isArray(c.stages) || !c.stages.length) c.stages = DEF.stages; if (!Array.isArray(c.causes) || !c.causes.length) c.causes = DEF.causes;
-  /* Vr.61: "Work order confirmation" was added after the CEO; settings saved earlier do not have it */
+  /* Vr.62: "Work order confirmation" was added after the CEO; settings saved earlier do not have it */
   if (!c.woStep && woAt(c.stages) < 0){ const a = c.stages.findIndex(x => x.t==='approve'), k = a >= 0 ? a+1 : c.stages.length-1; c.stages = c.stages.slice(); c.stages.splice(k, 0, Object.assign({}, DEF.stages.find(x => /work order/i.test(x.n)))); if (num(c.startStage) >= k) c.startStage = num(c.startStage)+1; }
   return c; };
 const woAt = st => st.findIndex(x => /work order/i.test(x.n));
-/* A payment saved before Vr.61 (no "rt" mark) has step numbers without the new step: move the later ones up by one */
+/* A payment saved before Vr.62 (no "rt" mark) has step numbers without the new step: move the later ones up by one */
 function upRoute(o, st){
   if (!o || num(o.rt) >= 2) return o;
   let w = woAt(st); if (w < 0){ const a = st.findIndex(x => x.t==='approve'); w = a >= 0 ? a+1 : -1; if (w < 0 || !/work order/i.test((st[w]||{}).n||'')) w = -1; }
@@ -806,6 +806,21 @@ const voG = ls => { const v = sum(ls,'val'); return v > 0 ? sum(ls, l => num(l.v
 const voTag = (g, c) => `<span class="tag ${g>=c.voRed?'crit':g>=c.voAmber?'warn':'ok'}">${g>0?'+':''}${g.toFixed(1)}%</span>`;
 const dM = (a,b) => Math.max(0, dd(a, b));
 
+/* Vr.62: each tracker card opens the list of payments behind its figure */
+function tileLists(ipcs){
+  const td = today(), open = ipcs.filter(i=>!i.done&&!i.paidOn);
+  return {open, late: open.filter(i=>i.status==='Overdue'), ret: open.filter(i=>i.returned), appr: open.filter(i=>i.final==='Approved'),
+    beyond: open.filter(i=>i.revSt==='Beyond period'), paid: ipcs.filter(i => i.paidOn && i.paidOn.slice(0,7)===td.slice(0,7))};
+}
+function tileDetails(key, title, ipcs){
+  const paid = key==='paid', amt = i => paid ? num(i.paidAmt) || i.sv : i.sv;
+  const list = tileLists(ipcs)[key].slice().sort((a,b) => paid ? String(b.paidOn).localeCompare(String(a.paidOn)) : b.days - a.days);
+  const rows = list.map(i => `<tr data-ipc="${esc(i.id)}" tabindex="0" style="cursor:pointer"><td><b>${esc(i.no)}</b><div class="mut sm">${esc(i.cno)}</div></td><td>${esc(i.vend)}<div class="mut sm">${esc(i.proj||'')}</div></td>
+    <td>${paid ? 'Paid '+fD(i.paidOn) : esc(i.where)}</td>${paid?'':`<td class="num"><b${i.status==='Overdue'?' style="color:var(--crit)"':''}>${i.days}</b></td>`}<td class="num">${fF(amt(i))}</td></tr>`).join('');
+  drawer(`<h2 style="margin:0">${esc(title)}</h2><p class="mut sm" style="margin:4px 0 0">${list.length} payment${list.length===1?'':'s'} · SAR ${fF(sum(list, amt))} net · click one to open it</p>`,
+    list.length ? `<div class="scroll"><table><thead><tr><th>Payment</th><th>Vendor and project</th><th>${paid?'Paid on':'Where it is'}</th>${paid?'':'<th class="num">Days</th>'}<th class="num">Net (SAR)</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="mut">No payments here.</p>', true);
+  $('#dbody').querySelectorAll('tr[data-ipc]').forEach(r => { r.onclick = () => openIpc(r.dataset.ipc); r.onkeydown = e => { if (e.key==='Enter') openIpc(r.dataset.ipc); }; });
+}
 function ipcTrackerHtml(ipcs){
   const c = D.c, td = today(), open = ipcs.filter(i=>!i.done&&!i.paidOn), late = open.filter(i=>i.status==='Overdue'), ret = open.filter(i=>i.returned), appr = open.filter(i=>i.final==='Approved');
   const paidM = ipcs.filter(i => i.paidOn && i.paidOn.slice(0,7)===td.slice(0,7));
@@ -814,14 +829,14 @@ function ipcTrackerHtml(ipcs){
   const phs = []; steps.forEach(x => { const last = phs[phs.length-1]; if (last && last.n===x.ph){ last.span++; last.c += x.a.length; last.l += x.l.length; } else phs.push({n:x.ph, span:1, c:x.a.length, l:x.l.length}); });
   const hot = steps.filter(x=>x.l.length).sort((a,b)=>b.l.length-a.l.length || b.avg-a.avg)[0];
   const n = c.stages.length, gc = `grid-template-columns:repeat(${n},minmax(0,1fr))`;
-  const tile = (cls, l, v, s) => `<div class="${cls}"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`;
+  const tile = (key, cls, l, v, s) => `<button type="button" class="${cls}" data-tile="${key}" data-title="${esc(l)}"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></button>`;
   return `<div class="exfl">
-      ${tile('', 'Open in the route', String(open.length), 'SAR '+fM1(sum(open,'sv'))+' M net')}
-      ${tile(late.length?'bad':'', 'Past target now', String(late.length), open.length ? fP(pc(late.length,open.length))+' of open payments' : 'none open')}
-      ${tile(ret.length?'wn':'', 'Returned to the vendor', String(ret.length), 'for correction')}
-      ${tile('', 'Approved, not paid', String(appr.length), 'SAR '+fM1(sum(appr,'sv'))+' M with Finance')}
-      ${(() => { const bp = open.filter(x=>x.revSt==='Beyond period'), ds = open.filter(x=>x.revSt==='Due soon'); return tile(bp.length?'bad':ds.length?'wn':'', 'Beyond '+(c.reviewDays??45)+'-day review period', String(bp.length), ds.length+' more due within 7 days'); })()}
-      ${tile('gd', 'Paid this month', String(paidM.length), 'SAR '+fM1(sum(paidM, i => num(i.paidAmt) || i.sv))+' M')}
+      ${tile('open', '', 'Open in the route', String(open.length), 'SAR '+fM1(sum(open,'sv'))+' M net')}
+      ${tile('late', late.length?'bad':'', 'Past target now', String(late.length), open.length ? fP(pc(late.length,open.length))+' of open payments' : 'none open')}
+      ${tile('ret', ret.length?'wn':'', 'Returned', String(ret.length), ret.filter(i=>i.retFrom>=0).length+' in revision · '+ret.filter(i=>!(i.retFrom>=0)).length+' with vendor')}
+      ${tile('appr', '', 'Approved, not paid', String(appr.length), 'SAR '+fM1(sum(appr,'sv'))+' M with Finance')}
+      ${(() => { const bp = open.filter(x=>x.revSt==='Beyond period'), ds = open.filter(x=>x.revSt==='Due soon'); return tile('beyond', bp.length?'bad':ds.length?'wn':'', 'Beyond '+(c.reviewDays??45)+'-day review period', String(bp.length), ds.length+' more due within 7 days'); })()}
+      ${tile('paid', 'gd', 'Paid this month', String(paidM.length), 'SAR '+fM1(sum(paidM, i => num(i.paidAmt) || i.sv))+' M')}
     </div>
     <div class="extr"><div>
       <div class="exph" style="${gc}">${phs.map(p=>`<div class="${p.l?'bad':''}" style="grid-column:span ${p.span}"><b>${esc(p.n)}</b><span>${p.c}${p.l?' · '+p.l+' late':''}</span></div>`).join('')}</div>
@@ -926,6 +941,7 @@ function vExec(m, al){
   </div>`;
   m.querySelectorAll('.exnav a').forEach(a => a.onclick = e => { e.preventDefault(); const el = m.querySelector(a.getAttribute('href')); if (el) el.scrollIntoView({behavior:'smooth', block:'start'}); });
   m.querySelector('#exprint').onclick = () => window.print();
+  m.querySelectorAll('[data-tile]').forEach(x => x.onclick = () => tileDetails(x.dataset.tile, x.dataset.title, ipcs));
   const ea = m.querySelector('#exall'); if (ea) ea.onclick = () => { pref('exAll', !pref('exAll')); schedule(); };
   m.querySelectorAll('.exp tr[data-p]').forEach(r => r.onclick = () => { pref('exProj', r.dataset.p); if (F.pr && F.pr!==r.dataset.p){ F.pr=''; pref('f',F); } schedule(); setTimeout(() => { const el = $('#exs3'); if (el) el.scrollIntoView({behavior:'smooth'}); }, 80); });
   bindProjCard(m);
@@ -1281,12 +1297,12 @@ function splitEditor(i){
     <div class="acts"><button class="btn" type="button" id="splreset">Reset to contract shares</button></div></div>`
     .replace(/data-split="([^"]*)" value="([^"]*)"/g, (m0,a,b) => { const d = (x.defShares.find(q=>esc(q.pid)===a)||{}).pct || 0; return `data-split="${a}" data-def="${d.toFixed(1)}" value="${b}"`; });
 }
-/* Vr.61: the board has exactly the columns of the approval route; returned payments are marked inside their step */
+/* Vr.62: the board has exactly the columns of the approval route; returned payments are marked inside their step */
 function boardCols(open){
   const st = D.c.stages, at = i => Math.max(0, Math.min(st.length-1, num(i.stage)));
   return st.map((x,k) => ({n:x.n, no:k+1, it:open.filter(i=>at(i)===k)}));
 }
-/* Vr.61: only a recorded return is marked as returned; a payment not yet sent on just gets a plain note */
+/* Vr.62: only a recorded return is marked as returned; a payment not yet sent on just gets a plain note */
 function boardTag(i){ const st = D.c.stages; return i.retFrom>=0 ? 'In revision, returned by '+st[i.retFrom].n : i.returned ? 'Returned to the vendor' : ''; }
 function waitNote(i){ if (i.returned || !i.pend) return ''; const moved = (i.hist||[]).some(h => h.by); return !moved && /^\s*a?waiting/i.test(i.curStatus||'') ? (/waiting for ipc/i.test(i.curStatus) ? 'Waiting for IPC' : String(i.curStatus).trim()) : 'Not submitted yet'; }
 function boardHtml(open){
@@ -1300,7 +1316,7 @@ function boardHtml(open){
 }
 /* Vr.38: payments paid long ago are recorded without the approval route. Needs the import right, because the steps are skipped. */
 const payIdx = () => { const k = D.c.stages.findIndex(x => x.t==='pay'); return k < 0 ? D.c.stages.length-1 : k; };
-/* Vr.61: a payment returned after step 3 is revised at step 3, then goes straight back to the step that returned it */
+/* Vr.62: a payment returned after step 3 is revised at step 3, then goes straight back to the step that returned it */
 function retFrom(i){ if (!i.returned) return -1; const h = i.hist || [], e = h[h.length-1], p = h[h.length-2];
   return e && p && e.act==='returned' && p.act==='returned' && num(p.s) > num(e.s) ? num(p.s) : -1; }
 /* every return of a payment, oldest first; "rev" = revised at step 3, otherwise sent to the vendor */
@@ -1453,7 +1469,7 @@ async function stepIpc(id, kind, fd, quiet){
 /* ---- import / export in the KEC tracker layout */
 const normCnt = v => { const m = /CNT\s*[-_ ]?\s*0*(\d+)/i.exec(String(v||'')); return m ? 'CNT-'+m[1].padStart(4,'0') : String(v||'').trim(); };
 const ipcKey = i => [normCnt(i.cnt), String(i.no||'').replace(/\s+/g,' ').trim(), String(i.rev||'').trim()].join('|').toLowerCase();
-/* Vr.61: reads both tracker layouts, shows a preview, skips payments already in the tool and repeated rows */
+/* Vr.62: reads both tracker layouts, shows a preview, skips payments already in the tool and repeated rows */
 const trkTxt = v => { const t = String(v == null ? '' : v).replace(/\s+/g,' ').trim(); return t === '-' ? '' : t; };
 const trkNoKey = s => { const t = String(s || '').toLowerCase().replace(/ipc|payment|#/g,' ').replace(/\s+/g,'').replace(/^0+(?=\d)/,''); return /adv|^0$/.test(String(s||'').toLowerCase().replace(/ipc|\s/g,'')) || /adv/i.test(s) ? 'adv' : t; };
 /* contract numbers may be written with or without spaces and dashes, with a suffix or an OS&E prefix */
@@ -1490,7 +1506,7 @@ function trkRead(X, wb){
   const ipaC = col(/ipa received from consultant/), ipaK = col(/ipa received from kec/);
   if (ipaC >= 0 || ipaK >= 0){ const c1 = sub(ipaC, /^date/), k1 = sub(ipaK, /date received/), k2 = sub(ipaK, /date responded/);
     steps.push([0, c1, k1], [1, k1, k2]); }
-  else { const ds = []; for (let c = 0; c < W; c++) if (H[c] === 'date' || H2[c] === 'date') ds.push(c); /* Vr.61: the date columns may sit under a department heading */ ds.slice(0,2).forEach((c,k) => steps.push([k, c, -1, c+1])); }
+  else { const ds = []; for (let c = 0; c < W; c++) if (H[c] === 'date' || H2[c] === 'date') ds.push(c); /* Vr.62: the date columns may sit under a department heading */ ds.slice(0,2).forEach((c,k) => steps.push([k, c, -1, c+1])); }
   steps.push([2, C.recv, -1], [3, C.appr, -1], [4, C.dc, -1]);
   [/^cc&p/, /^coo/, /cfo/, /^ceo$/, /work order/, /payment execution/].forEach((re,g) => { const p = col(re), k = g === 4 ? woAt(D.c.stages) : g === 5 ? payIdx() : 5+g; if (p < 0 || k < 0) return; let a = sub(p, /submission date/); if (a < 0) a = p; steps.push([k, a, a+1]); });
   const rows = [], bad = [];
@@ -1647,7 +1663,7 @@ function userGuide(){
 }
 let exP = null;
 function loadEx(){ if (window.ExcelJS) return Promise.resolve(window.ExcelJS); if (!exP) exP = new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js'; s.onload=()=>res(window.ExcelJS); s.onerror=()=>{exP=null;rej(new Error('Could not load the Excel formatter'))}; document.head.appendChild(s); }); return exP; }
-/* Vr.61: the payments tracker is exported with a summary sheet and a designed layout */
+/* Vr.62: the payments tracker is exported with a summary sheet and a designed layout */
 function trackerBook(EX, list){
   const NAVY='FF1D3F8F', NAVY2='FF2F5AB3', PALE='FFEAF0FB', ZEBRA='FFF7F9FD', LINE='FFD5DDEC', WHITE='FFFFFFFF', INK='FF1B2433', MUTE='FF66718A';
   const fill = c => ({type:'pattern', pattern:'solid', fgColor:{argb:c}});
@@ -2333,7 +2349,7 @@ function awardForm(l){
   $('#awf').onsubmit = async e => { e.preventDefault(); const no = e.target.no.value; if (!no){ toast('Choose the contract.'); return; } try{ await markAwarded(l.potId, no); toast('Linked to '+no); closeDr(); schedule(); }catch(err){} };
 }
 
-/* ---- Vr.61: global search for contracts, payments and variation orders (ignores the page filters) */
+/* ---- Vr.62: global search for contracts, payments and variation orders (ignores the page filters) */
 const gsNorm = t => String(t||'').toLowerCase().replace(/(cnt|ipc|vo)[\s\-_#.:]*(?=\d)/g,'$1').replace(/(^|\D)0+(?=\d)/g,'$1');
 function gsFind(text){
   const words = gsNorm(text).split(/\s+/).filter(Boolean); if (!words.length) return [];
