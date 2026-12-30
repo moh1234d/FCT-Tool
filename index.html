@@ -455,7 +455,7 @@ th{background:var(--bg)}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.60';
+const VERSION = 'Vr.61';
 const PV = '21.1'; /* version of the contract-line parser: the administrator's page re-publishes the lines for restricted users when it changes */
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
@@ -491,11 +491,11 @@ const mDiff = (a,b) => { const [y1,m1]=a.split('-').map(Number),[y2,m2]=b.split(
 const mLab = m => { const [y,mo] = m.split('-'); return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+mo-1]+'-'+y.slice(2); };
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2));
 const cfg = () => { const c = Object.assign({}, DEF, S.cfg || {}); if (!Array.isArray(c.stages) || !c.stages.length) c.stages = DEF.stages; if (!Array.isArray(c.causes) || !c.causes.length) c.causes = DEF.causes;
-  /* Vr.60: "Work order confirmation" was added after the CEO; settings saved earlier do not have it */
+  /* Vr.61: "Work order confirmation" was added after the CEO; settings saved earlier do not have it */
   if (!c.woStep && woAt(c.stages) < 0){ const a = c.stages.findIndex(x => x.t==='approve'), k = a >= 0 ? a+1 : c.stages.length-1; c.stages = c.stages.slice(); c.stages.splice(k, 0, Object.assign({}, DEF.stages.find(x => /work order/i.test(x.n)))); if (num(c.startStage) >= k) c.startStage = num(c.startStage)+1; }
   return c; };
 const woAt = st => st.findIndex(x => /work order/i.test(x.n));
-/* A payment saved before Vr.60 (no "rt" mark) has step numbers without the new step: move the later ones up by one */
+/* A payment saved before Vr.61 (no "rt" mark) has step numbers without the new step: move the later ones up by one */
 function upRoute(o, st){
   if (!o || num(o.rt) >= 2) return o;
   let w = woAt(st); if (w < 0){ const a = st.findIndex(x => x.t==='approve'); w = a >= 0 ? a+1 : -1; if (w < 0 || !/work order/i.test((st[w]||{}).n||'')) w = -1; }
@@ -918,9 +918,6 @@ function vExec(m, al){
       </tbody></table></div><p class="mut sm" style="margin:8px 0 0">Click a project to see its status below.</p></section>
     <div style="display:grid;gap:18px">
       <section class="exc"><h2>By company</h2>${col.map(([n,x])=>`<div class="exco"><b>${esc(n)}</b><span class="exbar"><i style="width:${Math.min(100,pc(x.cert,x.rev))}%"></i></span><span class="mut sm">${Math.round(pc(x.cert,x.rev))}% of ${fM0(x.rev)}</span></div>`).join('')}</section>
-      <section class="exc"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2>Certification outlook</h2><span class="mut sm">${fM0(f12)} in 12 months</span></div>
-        <div class="exfc">${fc.map((x,i)=>`<div data-tip="${esc(mLab(x.m)+': SAR '+fF(x.v))}"><i class="${i<3?'':'dim'}" style="height:${x.v/fmx*90}px"></i><span>${mLab(x.m).slice(0,1)}</span></div>`).join('')}</div>
-        <p class="mut sm" style="margin:8px 0 0">SAR ${fM0(f3)} M due in the next 3 months (darker bars).</p></section>
     </div>
   </div>
   <section class="exc exsec" id="exs2"><h2 class="exh2">Contractor payments (IPCs) · process tracker</h2>${ipcTrackerHtml(ipcs)}</section>
@@ -1284,12 +1281,12 @@ function splitEditor(i){
     <div class="acts"><button class="btn" type="button" id="splreset">Reset to contract shares</button></div></div>`
     .replace(/data-split="([^"]*)" value="([^"]*)"/g, (m0,a,b) => { const d = (x.defShares.find(q=>esc(q.pid)===a)||{}).pct || 0; return `data-split="${a}" data-def="${d.toFixed(1)}" value="${b}"`; });
 }
-/* Vr.60: the board has exactly the columns of the approval route; returned payments are marked inside their step */
+/* Vr.61: the board has exactly the columns of the approval route; returned payments are marked inside their step */
 function boardCols(open){
   const st = D.c.stages, at = i => Math.max(0, Math.min(st.length-1, num(i.stage)));
   return st.map((x,k) => ({n:x.n, no:k+1, it:open.filter(i=>at(i)===k)}));
 }
-/* Vr.60: only a recorded return is marked as returned; a payment not yet sent on just gets a plain note */
+/* Vr.61: only a recorded return is marked as returned; a payment not yet sent on just gets a plain note */
 function boardTag(i){ const st = D.c.stages; return i.retFrom>=0 ? 'In revision, returned by '+st[i.retFrom].n : i.returned ? 'Returned to the vendor' : ''; }
 function waitNote(i){ if (i.returned || !i.pend) return ''; const moved = (i.hist||[]).some(h => h.by); return !moved && /^\s*a?waiting/i.test(i.curStatus||'') ? (/waiting for ipc/i.test(i.curStatus) ? 'Waiting for IPC' : String(i.curStatus).trim()) : 'Not submitted yet'; }
 function boardHtml(open){
@@ -1303,7 +1300,7 @@ function boardHtml(open){
 }
 /* Vr.38: payments paid long ago are recorded without the approval route. Needs the import right, because the steps are skipped. */
 const payIdx = () => { const k = D.c.stages.findIndex(x => x.t==='pay'); return k < 0 ? D.c.stages.length-1 : k; };
-/* Vr.60: a payment returned after step 3 is revised at step 3, then goes straight back to the step that returned it */
+/* Vr.61: a payment returned after step 3 is revised at step 3, then goes straight back to the step that returned it */
 function retFrom(i){ if (!i.returned) return -1; const h = i.hist || [], e = h[h.length-1], p = h[h.length-2];
   return e && p && e.act==='returned' && p.act==='returned' && num(p.s) > num(e.s) ? num(p.s) : -1; }
 /* every return of a payment, oldest first; "rev" = revised at step 3, otherwise sent to the vendor */
@@ -1456,7 +1453,7 @@ async function stepIpc(id, kind, fd, quiet){
 /* ---- import / export in the KEC tracker layout */
 const normCnt = v => { const m = /CNT\s*[-_ ]?\s*0*(\d+)/i.exec(String(v||'')); return m ? 'CNT-'+m[1].padStart(4,'0') : String(v||'').trim(); };
 const ipcKey = i => [normCnt(i.cnt), String(i.no||'').replace(/\s+/g,' ').trim(), String(i.rev||'').trim()].join('|').toLowerCase();
-/* Vr.60: reads both tracker layouts, shows a preview, skips payments already in the tool and repeated rows */
+/* Vr.61: reads both tracker layouts, shows a preview, skips payments already in the tool and repeated rows */
 const trkTxt = v => { const t = String(v == null ? '' : v).replace(/\s+/g,' ').trim(); return t === '-' ? '' : t; };
 const trkNoKey = s => { const t = String(s || '').toLowerCase().replace(/ipc|payment|#/g,' ').replace(/\s+/g,'').replace(/^0+(?=\d)/,''); return /adv|^0$/.test(String(s||'').toLowerCase().replace(/ipc|\s/g,'')) || /adv/i.test(s) ? 'adv' : t; };
 /* contract numbers may be written with or without spaces and dashes, with a suffix or an OS&E prefix */
@@ -1493,7 +1490,7 @@ function trkRead(X, wb){
   const ipaC = col(/ipa received from consultant/), ipaK = col(/ipa received from kec/);
   if (ipaC >= 0 || ipaK >= 0){ const c1 = sub(ipaC, /^date/), k1 = sub(ipaK, /date received/), k2 = sub(ipaK, /date responded/);
     steps.push([0, c1, k1], [1, k1, k2]); }
-  else { const ds = []; for (let c = 0; c < W; c++) if (H[c] === 'date' || H2[c] === 'date') ds.push(c); /* Vr.60: the date columns may sit under a department heading */ ds.slice(0,2).forEach((c,k) => steps.push([k, c, -1, c+1])); }
+  else { const ds = []; for (let c = 0; c < W; c++) if (H[c] === 'date' || H2[c] === 'date') ds.push(c); /* Vr.61: the date columns may sit under a department heading */ ds.slice(0,2).forEach((c,k) => steps.push([k, c, -1, c+1])); }
   steps.push([2, C.recv, -1], [3, C.appr, -1], [4, C.dc, -1]);
   [/^cc&p/, /^coo/, /cfo/, /^ceo$/, /work order/, /payment execution/].forEach((re,g) => { const p = col(re), k = g === 4 ? woAt(D.c.stages) : g === 5 ? payIdx() : 5+g; if (p < 0 || k < 0) return; let a = sub(p, /submission date/); if (a < 0) a = p; steps.push([k, a, a+1]); });
   const rows = [], bad = [];
@@ -1650,7 +1647,7 @@ function userGuide(){
 }
 let exP = null;
 function loadEx(){ if (window.ExcelJS) return Promise.resolve(window.ExcelJS); if (!exP) exP = new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js'; s.onload=()=>res(window.ExcelJS); s.onerror=()=>{exP=null;rej(new Error('Could not load the Excel formatter'))}; document.head.appendChild(s); }); return exP; }
-/* Vr.60: the payments tracker is exported with a summary sheet and a designed layout */
+/* Vr.61: the payments tracker is exported with a summary sheet and a designed layout */
 function trackerBook(EX, list){
   const NAVY='FF1D3F8F', NAVY2='FF2F5AB3', PALE='FFEAF0FB', ZEBRA='FFF7F9FD', LINE='FFD5DDEC', WHITE='FFFFFFFF', INK='FF1B2433', MUTE='FF66718A';
   const fill = c => ({type:'pattern', pattern:'solid', fgColor:{argb:c}});
@@ -2336,7 +2333,7 @@ function awardForm(l){
   $('#awf').onsubmit = async e => { e.preventDefault(); const no = e.target.no.value; if (!no){ toast('Choose the contract.'); return; } try{ await markAwarded(l.potId, no); toast('Linked to '+no); closeDr(); schedule(); }catch(err){} };
 }
 
-/* ---- Vr.60: global search for contracts, payments and variation orders (ignores the page filters) */
+/* ---- Vr.61: global search for contracts, payments and variation orders (ignores the page filters) */
 const gsNorm = t => String(t||'').toLowerCase().replace(/(cnt|ipc|vo)[\s\-_#.:]*(?=\d)/g,'$1').replace(/(^|\D)0+(?=\d)/g,'$1');
 function gsFind(text){
   const words = gsNorm(text).split(/\s+/).filter(Boolean); if (!words.length) return [];
