@@ -12,6 +12,8 @@ Front end of the Delivery Financial Control Tool, served by GitHub Pages.
 
 ## Release note
 
+**Vr.49** (30 Dec 2026): more detailed user guide (57 slides).
+
 **Vr.48** (30 Dec 2026): new card layout on the Contracts page.
 
 **Vr.47** (30 Dec 2026): each step card sits on top of its board column.

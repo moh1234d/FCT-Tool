@@ -431,7 +431,7 @@ th{background:var(--bg)}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.48';
+const VERSION = 'Vr.49';
 const PV = '21.1'; /* version of the contract-line parser: the administrator's page re-publishes the lines for restricted users when it changes */
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
@@ -1397,7 +1397,7 @@ async function stepIpc(id, kind, fd, quiet){
 /* ---- import / export in the KEC tracker layout */
 const normCnt = v => { const m = /CNT\s*[-_ ]?\s*0*(\d+)/i.exec(String(v||'')); return m ? 'CNT-'+m[1].padStart(4,'0') : String(v||'').trim(); };
 const ipcKey = i => [normCnt(i.cnt), String(i.no||'').replace(/\s+/g,' ').trim(), String(i.rev||'').trim()].join('|').toLowerCase();
-/* Vr.48: reads both tracker layouts, shows a preview, skips payments already in the tool and repeated rows */
+/* Vr.49: reads both tracker layouts, shows a preview, skips payments already in the tool and repeated rows */
 const trkTxt = v => { const t = String(v == null ? '' : v).replace(/\s+/g,' ').trim(); return t === '-' ? '' : t; };
 const trkNoKey = s => { const t = String(s || '').toLowerCase().replace(/ipc|payment|#/g,' ').replace(/\s+/g,'').replace(/^0+(?=\d)/,''); return /adv|^0$/.test(String(s||'').toLowerCase().replace(/ipc|\s/g,'')) || /adv/i.test(s) ? 'adv' : t; };
 /* contract numbers may be written with or without spaces and dashes, with a suffix or an OS&E prefix */
@@ -2169,7 +2169,7 @@ function awardForm(l){
   $('#awf').onsubmit = async e => { e.preventDefault(); const no = e.target.no.value; if (!no){ toast('Choose the contract.'); return; } try{ await markAwarded(l.potId, no); toast('Linked to '+no); closeDr(); schedule(); }catch(err){} };
 }
 
-/* ---- Vr.48: global search for contracts, payments and variation orders (ignores the page filters) */
+/* ---- Vr.49: global search for contracts, payments and variation orders (ignores the page filters) */
 const gsNorm = t => String(t||'').toLowerCase().replace(/(cnt|ipc|vo)[\s\-_#.:]*(?=\d)/g,'$1').replace(/(^|\D)0+(?=\d)/g,'$1');
 function gsFind(text){
   const words = gsNorm(text).split(/\s+/).filter(Boolean); if (!words.length) return [];
