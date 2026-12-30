@@ -12,6 +12,8 @@ Front end of the Delivery Financial Control Tool, served by GitHub Pages.
 
 ## Release note
 
+**Vr.47** (30 Dec 2026): each step card sits on top of its board column.
+
 **Vr.46** (30 Dec 2026): cards counting IPCs under each workflow step on the Payments page.
 
 **Vr.45** (30 Dec 2026): faster tracker import (batch saving, server Vr.45) with retry and clearer errors.
