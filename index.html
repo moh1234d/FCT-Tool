@@ -435,7 +435,7 @@ th{background:var(--bg)}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.51';
+const VERSION = 'Vr.52';
 const PV = '21.1'; /* version of the contract-line parser: the administrator's page re-publishes the lines for restricted users when it changes */
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
@@ -447,7 +447,7 @@ const DEF = {
     {n:'Consultant review',g:'Technical review',o:'Supervision consultant',d:3,t:''},{n:'PMC review',g:'Technical review',o:'PMC',d:3,t:'certify'},
     {n:'Commercial & Contracts received',g:'Commercial & DC',o:'KEC Delivery Dept.',d:3,t:''},{n:'Received for approval',g:'Commercial & DC',o:'KEC Delivery Dept.',d:3,t:''},
     {n:'DC Department',g:'Commercial & DC',o:'KEC Document Control',d:3,t:''},{n:'CC&P Department',g:'Commercial & DC',o:'CC&P',d:3,t:'',sub:1},{n:'COO Department',g:'Management approval',o:'COO',d:3,t:'',sub:1},
-    {n:'Finance & CFO',g:'Management approval',o:'Finance Department / CFO',d:3,t:'',sub:1},{n:'CEO',g:'Management approval',o:'CEO',d:3,t:'approve',sub:1},{n:'Payment execution',g:'Payment',o:'Finance Department',d:3,t:'pay',sub:1}],
+    {n:'Finance & CFO',g:'Management approval',o:'Finance Department / CFO',d:3,t:'',sub:1},{n:'CEO',g:'Management approval',o:'CEO',d:3,t:'approve',sub:1},{n:'Work order confirmation',g:'Payment',o:'',d:3,t:'',sub:1},{n:'Payment execution',g:'Payment',o:'Finance Department',d:3,t:'pay',sub:1}],
   startStage:2, subDays:2, docTypes:['Payment','Advance payment','Retention release','Final account'], vendorTypes:['Contractor','CSC','LEED CSC','PMC','Consultant','Supplier'],
   causes:['Client change','Design development','Authority requirement','Site condition','Scope omission','Other']
 };
@@ -470,7 +470,20 @@ const addM = (m,k) => { let [y,mo] = m.split('-').map(Number); mo += k; y += Mat
 const mDiff = (a,b) => { const [y1,m1]=a.split('-').map(Number),[y2,m2]=b.split('-').map(Number); return (y2-y1)*12+(m2-m1); };
 const mLab = m => { const [y,mo] = m.split('-'); return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+mo-1]+'-'+y.slice(2); };
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2));
-const cfg = () => { const c = Object.assign({}, DEF, S.cfg || {}); if (!Array.isArray(c.stages) || !c.stages.length) c.stages = DEF.stages; if (!Array.isArray(c.causes) || !c.causes.length) c.causes = DEF.causes; return c; };
+const cfg = () => { const c = Object.assign({}, DEF, S.cfg || {}); if (!Array.isArray(c.stages) || !c.stages.length) c.stages = DEF.stages; if (!Array.isArray(c.causes) || !c.causes.length) c.causes = DEF.causes;
+  /* Vr.52: "Work order confirmation" was added after the CEO; settings saved earlier do not have it */
+  if (!c.woStep && woAt(c.stages) < 0){ const a = c.stages.findIndex(x => x.t==='approve'), k = a >= 0 ? a+1 : c.stages.length-1; c.stages = c.stages.slice(); c.stages.splice(k, 0, Object.assign({}, DEF.stages.find(x => /work order/i.test(x.n)))); if (num(c.startStage) >= k) c.startStage = num(c.startStage)+1; }
+  return c; };
+const woAt = st => st.findIndex(x => /work order/i.test(x.n));
+/* A payment saved before Vr.52 (no "rt" mark) has step numbers without the new step: move the later ones up by one */
+function upRoute(o, st){
+  if (!o || num(o.rt) >= 2) return o;
+  let w = woAt(st); if (w < 0){ const a = st.findIndex(x => x.t==='approve'); w = a >= 0 ? a+1 : -1; if (w < 0 || !/work order/i.test((st[w]||{}).n||'')) w = -1; }
+  if (w >= 0){ const up = k => num(k) >= w ? num(k)+1 : num(k), hist = h => (h||[]).map(x => Object.assign({}, x, {s: up(x.s)}));
+    if (o.stage != null && o.stage !== '') o.stage = up(o.stage); if (o.hist) o.hist = hist(o.hist);
+    if (o.prevTrack) o.prevTrack = Object.assign({}, o.prevTrack, o.prevTrack.stage != null ? {stage: up(o.prevTrack.stage)} : {}, o.prevTrack.hist ? {hist: hist(o.prevTrack.hist)} : {}); }
+  o.rt = 2; return o;
+}
 /* Contract filter (Settings): stages and cost types that are left out of the tool. Stored as the unticked values. */
 /* Vr.25: one spelling per program ("Al ALIYA" and "AlAliya" are the same), and a record without a program takes it from its project */
 let PG_SAMPLE = null, BC_SAMPLE = null;
@@ -531,6 +544,7 @@ function pref(k,v){ try{ const o=JSON.parse(localStorage.getItem(LS+'_p')||'{}')
 /* ------------------------------------------------------------ storage */
 function saveLocal(){ if(S.mode!=='local') return; try{ localStorage.setItem(LS, JSON.stringify({rows:S.rows,cnew:S.cnew,ipcs:S.ipcs,vos:S.vos,cfg:S.cfg,meta:S.meta})); }catch(e){ toast('Could not save in this browser: '+e.message); } }
 async function put(coll, id, obj){
+  if (coll === 'ipcs') obj.rt = 2;
   if (coll === 'ipcs') wbAutoSoon();
   if (S.mode==='online'){ try{ await onlinePut(coll, id, obj); }catch(e){ toast('Could not save: '+e.message); throw e; } return; }
   if (S.mode==='shared'){ try{ await db.collection(coll).doc(id).set(obj); }catch(e){ handleWriteErr(e); throw e; } }
@@ -589,6 +603,7 @@ function netChain(list){
 }
 function derive(){
   const c = cfg(), td = today();
+  Object.values(S.ipcs).forEach(o => upRoute(o, c.stages));
   const all = rawLines().map(r => { const no = r.c2 || r.c1 || ''; return Object.assign({}, r, {no, lk:(no||'?')+'|'+(r.pid||r.p||'')}); });
   setPrograms(all);
   setCompanies(all, c);
@@ -762,7 +777,7 @@ function fcNext12(ls){
   const out = []; for (let k=0;k<12;k++){ const key=addM(st,k); out.push({m:key, v:fc[key]||0}); } return out;
 }
 /* ------------------------------------------------------------ executive view + project card (Vr.09) */
-const PH_DEF = {'Consultant review':'Technical review','PMC review':'Technical review','Commercial & Contracts received':'Commercial & DC','Received for approval':'Commercial & DC','DC Department':'Commercial & DC','CC&P Department':'Commercial & DC','COO Department':'Management approval','Finance & CFO':'Management approval','CEO':'Management approval','Payment execution':'Payment'};
+const PH_DEF = {'Consultant review':'Technical review','PMC review':'Technical review','Commercial & Contracts received':'Commercial & DC','Received for approval':'Commercial & DC','DC Department':'Commercial & DC','CC&P Department':'Commercial & DC','COO Department':'Management approval','Finance & CFO':'Management approval','CEO':'Management approval','Work order confirmation':'Payment','Payment execution':'Payment'};
 const phaseOf = s => (s.g || PH_DEF[s.n] || 'Approval route');
 const fBn = n => (num(n)/1e9).toFixed(2);
 const passNP = l => l && (!F.co || l.f===F.co) && (!F.pg || l.pg===F.pg) && (!F.ct || (l.ct||'')===F.ct) && (!F.st || (l.st||'')===F.st);
@@ -1401,7 +1416,7 @@ async function stepIpc(id, kind, fd, quiet){
 /* ---- import / export in the KEC tracker layout */
 const normCnt = v => { const m = /CNT\s*[-_ ]?\s*0*(\d+)/i.exec(String(v||'')); return m ? 'CNT-'+m[1].padStart(4,'0') : String(v||'').trim(); };
 const ipcKey = i => [normCnt(i.cnt), String(i.no||'').replace(/\s+/g,' ').trim(), String(i.rev||'').trim()].join('|').toLowerCase();
-/* Vr.51: reads both tracker layouts, shows a preview, skips payments already in the tool and repeated rows */
+/* Vr.52: reads both tracker layouts, shows a preview, skips payments already in the tool and repeated rows */
 const trkTxt = v => { const t = String(v == null ? '' : v).replace(/\s+/g,' ').trim(); return t === '-' ? '' : t; };
 const trkNoKey = s => { const t = String(s || '').toLowerCase().replace(/ipc|payment|#/g,' ').replace(/\s+/g,'').replace(/^0+(?=\d)/,''); return /adv|^0$/.test(String(s||'').toLowerCase().replace(/ipc|\s/g,'')) || /adv/i.test(s) ? 'adv' : t; };
 /* contract numbers may be written with or without spaces and dashes, with a suffix or an OS&E prefix */
@@ -1440,7 +1455,7 @@ function trkRead(X, wb){
     steps.push([0, c1, k1], [1, k1, k2]); }
   else { const ds = []; H.forEach((h,c) => { if (h === 'date') ds.push(c); }); ds.slice(0,2).forEach((c,k) => steps.push([k, c, -1, c+1])); }
   steps.push([2, C.recv, -1], [3, C.appr, -1], [4, C.dc, -1]);
-  [/^cc&p/, /^coo/, /cfo/, /^ceo$/, /payment execution/].forEach((re,g) => { const p = col(re); if (p < 0) return; let a = sub(p, /submission date/); if (a < 0) a = p; steps.push([5+g, a, a+1]); });
+  [/^cc&p/, /^coo/, /cfo/, /^ceo$/, /work order/, /payment execution/].forEach((re,g) => { const p = col(re), k = g === 4 ? woAt(D.c.stages) : g === 5 ? payIdx() : 5+g; if (p < 0 || k < 0) return; let a = sub(p, /submission date/); if (a < 0) a = p; steps.push([k, a, a+1]); });
   const rows = [], bad = [];
   aoa.slice(hr+2).forEach((r,n) => {
     if (!r) return; const no = trkTxt(r[C.no]), cnt = trkTxt(r[C.cnt]); if (!no || !cnt) return;
@@ -1456,7 +1471,7 @@ function trkRecord(x, lines, file){
   const m = trkMatch(lines, x.cnt, x.pid), adv = /adv/i.test(x.no), cnt = m ? m.l.no : normCnt(x.cnt);
   const no = adv ? 'IPC 00' : /^\d+[A-Z]?$/i.test(x.no) ? 'IPC ' + x.no : x.no;
   const o = {lk: m ? m.lk : cnt + '|?', cnt, pid: m && !/\|\*$/.test(m.lk) ? m.l.pid || '' : x.pid, docType: adv ? 'Advance payment' : /^(payment)?$/i.test(x.type) ? 'Payment' : x.type, no, rev: x.rev && !/^0+$/.test(x.rev) ? x.rev : 'Rev 00',
-    vendorType:x.vtype, vendor:x.vendor, asset:x.asset, netVat:x.net, recvRef:x.ref, curStatus:x.cur, notes:x.rem, hist:E, vat:D.c.vat, upd:new Date().toISOString(), created:new Date().toISOString(), src:file};
+    vendorType:x.vtype, vendor:x.vendor, asset:x.asset, netVat:x.net, recvRef:x.ref, curStatus:x.cur, notes:x.rem, hist:E, vat:D.c.vat, upd:new Date().toISOString(), created:new Date().toISOString(), src:file, rt:2};
   const recv = E.find(e => e.s === 2) || E[0]; o.subOn = recv ? recv.in : today(); o.vendSubOn = E[0] ? E[0].in : null;
   const at = s => E.filter(e => e.s === s).pop(), ceo = at(st.findIndex(s => s.t === 'approve')), pay = at(st.findIndex(s => s.t === 'pay'));
   if (ceo && ceo.out) o.apprOn = ceo.out;
@@ -1561,8 +1576,8 @@ async function trkSave(job, done, say){
 }
 function trackerAoa(list){
   const st = D.c.stages, T = [];
-  const head1 = ['Item No.','Doucument Type','Doucument / Payment No','Rev 00','Vendor Type','Vendor Name','Asset Name','Project ID','CNT NO.','Net Amount with VAT','Certified Amount (excl. VAT)','Date','Response Time (Days)','Date','Response Time (Days)','KEC Commercial & Contracts (Delivery Dept.) Received Date','Receiving Reference','IPC Received for Approval','KEC DC Department','CC&P-Department','','','COO Department','','','Finance Department & CFO','','','CEO','','','Finance Department\n(Payment Execution)','','','Current Status','Document Status (Open / Closed)','Final Status\n(Approved / Paid)','Current Step','Days at Step','Past Target'];
-  const head2 = head1.map((_,c)=> c>=19 && c<=33 ? ['Submission Date','Return Date','Time Elapsed'][(c-19)%3] : '');
+  const head1 = ['Item No.','Doucument Type','Doucument / Payment No','Rev 00','Vendor Type','Vendor Name','Asset Name','Project ID','CNT NO.','Net Amount with VAT','Certified Amount (excl. VAT)','Date','Response Time (Days)','Date','Response Time (Days)','KEC Commercial & Contracts (Delivery Dept.) Received Date','Receiving Reference','IPC Received for Approval','KEC DC Department','CC&P-Department','','','COO Department','','','Finance Department & CFO','','','CEO','','','Work Order Confirmation','','','Finance Department\n(Payment Execution)','','','Current Status','Document Status (Open / Closed)','Final Status\n(Approved / Paid)','Current Step','Days at Step','Past Target'];
+  const head2 = head1.map((_,c)=> c>=19 && c<=36 ? ['Submission Date','Return Date','Time Elapsed'][(c-19)%3] : '');
   T.push(['KNOWLEDGE ECONOMIC CITY\nPROJECTS COMMERCIAL TRACKER'], [], head1, head2);
   const asDate = s => s ? new Date(s+'T00:00:00') : null;
   list.forEach((i,n) => {
@@ -1570,18 +1585,18 @@ function trackerAoa(list){
     const row = [n+1, i.docType||'Payment', i.no, i.rev||'', i.vendorType||'', i.vendor||i.vend, i.asset||(i.split?'All projects':(i.line?i.line.p:'')), i.pid||(i.line&&!i.split?i.line.pid:'')||'', (i.cno||'').replace('CNT-','CNT '), num(i.netVat), isAdv(i) ? 0 : isCertd(i) ? num(i.certThis) : null];
     [0,1].forEach(k => { const e=E(k); row.push(asDate(e.in), e.in&&e.out?dd(e.in,e.out):null); });
     row.push(asDate(E(2).in), i.recvRef||'', asDate(E(3).in), asDate(E(4).in));
-    [5,6,7,8,9].forEach(k => { const e=E(k); row.push(asDate(e.in), asDate(e.out), e.in&&e.out?dd(e.in,e.out):null); });
+    [5,6,7,8,woAt(st),payIdx()].forEach(k => { const e=E(k); row.push(asDate(e.in), asDate(e.out), e.in&&e.out?dd(e.in,e.out):null); });
     /* the status text from an imported file is kept only until the payment is moved in the tool */
     const moved = (i.hist||[]).some(h => h.by) || i.hisPaid;
     row.push((!moved && i.curStatus) || (isPaid(i)?'Paid':i.done?'Closed':i.returned?'Returned to the vendor':i.pend?'To be submitted to '+i.stg.n:'With '+i.stg.n), i.docSt, i.final||'', isPaid(i) ? 'Paid' : i.done ? 'Closed' : i.returned ? 'Returned to the vendor' : i.stg.n, i.done || i.paidOn ? null : i.days, i.status==='Overdue' ? 'Yes' : 'No');
     T.push(row);
   });
-  const merges = ['A1:AN2','A3:A4','B3:B4','C3:C4','D3:D4','E3:E4','F3:F4','G3:G4','H3:H4','I3:I4','J3:J4','K3:K4','P3:P4','Q3:Q4','R3:R4','S3:S4','T3:V3','W3:Y3','Z3:AB3','AC3:AE3','AF3:AH3','AI3:AI4','AJ3:AJ4','AK3:AK4','AL3:AL4','AM3:AM4','AN3:AN4'];
+  const merges = ['A1:AQ2','A3:A4','B3:B4','C3:C4','D3:D4','E3:E4','F3:F4','G3:G4','H3:H4','I3:I4','J3:J4','K3:K4','P3:P4','Q3:Q4','R3:R4','S3:S4','T3:V3','W3:Y3','Z3:AB3','AC3:AE3','AF3:AH3','AI3:AK3','AL3:AL4','AM3:AM4','AN3:AN4','AO3:AO4','AP3:AP4','AQ3:AQ4'];
   return {T, merges};
 }
 function trackerSheet(X, list){
   const {T, merges} = trackerAoa(list); const sh = X.utils.aoa_to_sheet(T, {cellDates:true, dateNF:'dd-mmm-yy'});
-  sh['!merges'] = merges.map(m => X.utils.decode_range(m)); sh['!cols'] = T[2].map((h,c)=>({wch: c===0?7:c===15||c>=34?22:c===6?24:14}));
+  sh['!merges'] = merges.map(m => X.utils.decode_range(m)); sh['!cols'] = T[2].map((h,c)=>({wch: c===0?7:c===15||c>=37?22:c===6?24:14}));
   Object.keys(sh).forEach(k => { const c = sh[k]; if (c && c.t==='d') c.z = 'dd-mmm-yy'; if (c && c.t==='n' && /^[JK]\d+$/.test(k)) c.z = '#,##0.00'; });
   return sh;
 }
@@ -1595,7 +1610,7 @@ function userGuide(){
 }
 let exP = null;
 function loadEx(){ if (window.ExcelJS) return Promise.resolve(window.ExcelJS); if (!exP) exP = new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js'; s.onload=()=>res(window.ExcelJS); s.onerror=()=>{exP=null;rej(new Error('Could not load the Excel formatter'))}; document.head.appendChild(s); }); return exP; }
-/* Vr.51: the payments tracker is exported with a summary sheet and a designed layout */
+/* Vr.52: the payments tracker is exported with a summary sheet and a designed layout */
 function trackerBook(EX, list){
   const NAVY='FF1D3F8F', NAVY2='FF2F5AB3', PALE='FFEAF0FB', ZEBRA='FFF7F9FD', LINE='FFD5DDEC', WHITE='FFFFFFFF', INK='FF1B2433', MUTE='FF66718A';
   const fill = c => ({type:'pattern', pattern:'solid', fgColor:{argb:c}});
@@ -1615,15 +1630,15 @@ function trackerBook(EX, list){
   merges.forEach(m => ws.mergeCells(m));
   ws.getRow(1).height = 24; ws.getRow(2).height = 24; ws.getRow(3).height = 34; ws.getRow(4).height = 30;
   paint(ws.getCell('A1'), {f:NAVY, font:{size:16, bold:true, color:{argb:WHITE}}, al:{vertical:'middle', horizontal:'left', wrapText:true, indent:1}});
-  for (let r = 3; r <= 4; r++) for (let c = 1; c <= W; c++){ const step = c >= 20 && c <= 34;
+  for (let r = 3; r <= 4; r++) for (let c = 1; c <= W; c++){ const step = c >= 20 && c <= 37;
     paint(ws.getCell(r, c), {f: r === 4 && step ? PALE : step && Math.floor((c-20)/3) % 2 ? NAVY2 : NAVY, font:{bold:true, color:{argb: r === 4 && step ? NAVY : WHITE}}}); }
   const tone = {Paid:['FFDDF3E6','FF1D7452'], Closed:['FFE9ECF2',MUTE], 'Returned to the vendor':['FFFBE3E0','FFB03A2E']};
   rows.forEach((r, k) => { const n = first + k, row = ws.getRow(n); row.height = 20;
     for (let c = 1; c <= W; c++){ const v = r[c-1], money = c === 10 || c === 11;
       paint(row.getCell(c), {f: k % 2 ? ZEBRA : WHITE, fmt: money ? MONEY : v instanceof Date ? 'dd-mmm-yy' : undefined,
         al: money ? {vertical:'middle', horizontal:'right'} : c === 6 || c === 7 ? left : {vertical:'middle', horizontal:'center'}}); }
-    const t = tone[r[37]]; if (t){ row.getCell(38).fill = fill(t[0]); row.getCell(38).font = font({bold:true, color:{argb:t[1]}}); }
-    if (r[39] === 'Yes') [39, 40].forEach(c => { row.getCell(c).fill = fill('FFFBE3E0'); row.getCell(c).font = font({bold:true, color:{argb:'FFB03A2E'}}); });
+    const t = tone[r[40]]; if (t){ row.getCell(41).fill = fill(t[0]); row.getCell(41).font = font({bold:true, color:{argb:t[1]}}); }
+    if (r[42] === 'Yes') [42, 43].forEach(c => { row.getCell(c).fill = fill('FFFBE3E0'); row.getCell(c).font = font({bold:true, color:{argb:'FFB03A2E'}}); });
   });
   const tot = last + 1, total = c => rows.reduce((a, r) => a + num(r[c]), 0);
   ws.getRow(tot).height = 22;
@@ -1631,14 +1646,14 @@ function trackerBook(EX, list){
   ws.getCell(tot, 9).value = 'TOTAL';
   [['J',9],['K',10]].forEach(([L,c]) => { const x = ws.getCell(L + tot); x.value = {formula:`SUBTOTAL(109,${L}${first}:${L}${last})`, result: total(c)}; x.numFmt = MONEY; x.alignment = {vertical:'middle', horizontal:'right'}; });
   ws.autoFilter = {from:{row:4, column:1}, to:{row:last, column:W}};
-  const wid = {1:8, 2:17, 3:15, 4:8, 5:13, 6:28, 7:30, 8:13, 9:14, 10:18, 11:18, 17:18, 18:16, 19:14, 35:24, 36:14, 37:14, 38:26, 39:10, 40:10};
+  const wid = {1:8, 2:17, 3:15, 4:8, 5:13, 6:28, 7:30, 8:13, 9:14, 10:18, 11:18, 17:18, 18:16, 19:14, 38:24, 39:14, 40:14, 41:26, 42:10, 43:10};
   for (let c = 1; c <= W; c++) ws.getColumn(c).width = wid[c] || 13;
   ws.pageSetup = {paperSize:8, orientation:'landscape', fitToPage:true, fitToWidth:1, fitToHeight:0, printTitlesRow:'3:4', margins:{left:.3, right:.3, top:.4, bottom:.5, header:.2, footer:.2}};
   ws.headerFooter = {oddFooter:'&L&8Payments Monitoring - KEC Internal&R&8Page &P of &N'};
 
   /* ---- summary sheet: every figure is a formula on the tracker sheet */
   const rng = L => `'${SH}'!$${L}$${first}:$${L}$${last}`;
-  const PID = rng('C'), PRJ = rng('G'), NET = rng('J'), CERT = rng('K'), STEP = rng('AL'), DAYS = rng('AM'), LATE = rng('AN');
+  const PID = rng('C'), PRJ = rng('G'), NET = rng('J'), CERT = rng('K'), STEP = rng('AO'), DAYS = rng('AP'), LATE = rng('AQ');
   const q = t => '"' + String(t).replace(/([~*?])/g,'~$1').replace(/"/g,'""') + '"';
   const F = (cell, formula, result, o) => { const c = sum.getCell(cell); c.value = {formula, result}; if (o) paint(c, o); return c; };
   [3, 58, 14, 21, 22, 25, 19, 3].forEach((w, k) => sum.getColumn(k+1).width = w);
@@ -1646,7 +1661,7 @@ function trackerBook(EX, list){
   paint(sum.getCell('B2'), {f:NAVY, font:{size:18, bold:true, color:{argb:WHITE}}, al:left});
   sum.mergeCells('B3:G3'); sum.getCell('B3').value = `Status as of ${fD(today())} · ${N} payments in this export`;
   paint(sum.getCell('B3'), {f:PALE, font:{color:{argb:NAVY}, italic:true}, al:left}); sum.getRow(3).height = 20;
-  const paid = rows.filter(r => r[37] === 'Paid'), open = rows.filter(r => r[37] !== 'Paid' && r[37] !== 'Closed'), late = rows.filter(r => r[39] === 'Yes');
+  const paid = rows.filter(r => r[40] === 'Paid'), open = rows.filter(r => r[40] !== 'Paid' && r[40] !== 'Closed'), late = rows.filter(r => r[42] === 'Yes');
   const add = (a, c) => a.reduce((t, r) => t + num(r[c]), 0);
   const card = (r, c1, c2, label, formula, result, fmt, colour) => {
     const a = `${c1}${r}:${c2}${r}`, b = `${c1}${r+1}:${c2}${r+1}`; if (c1 !== c2){ sum.mergeCells(a); sum.mergeCells(b); }
@@ -1676,19 +1691,19 @@ function trackerBook(EX, list){
   };
   const foot = (t, letters, results, fmts) => { letters.forEach((L, k) => { if (!L) return; F(L + at, `SUM(${L}${t.top}:${L}${t.end})`, results[k], {f:PALE, fmt:fmts[k], font:{bold:true, color:{argb:NAVY}}, al: fmts[k] === MONEY ? {vertical:'middle', horizontal:'right'} : mid}); }); };
   const order = D.c.stages.map(x => x.n).concat(['Returned to the vendor','Paid','Closed']);
-  const steps = [...new Set(rows.map(r => r[37]))].sort((a,b) => (order.indexOf(a)+1 || 99) - (order.indexOf(b)+1 || 99));
+  const steps = [...new Set(rows.map(r => r[40]))].sort((a,b) => (order.indexOf(a)+1 || 99) - (order.indexOf(b)+1 || 99));
   const count = col => (crit, mine) => [`COUNTIF(${col},${crit})`, mine.length, INT];
   const money = (col, rcol, i) => (crit, mine) => [`SUMIF(${col},${crit},${rcol})`, add(mine, i), MONEY];
-  const t1 = table('Where the payments are', ['Current step','Payments','Net with VAT (SAR)','Certified (SAR)','Past target','Average days at step'], steps, 'AL', 37, [
+  const t1 = table('Where the payments are', ['Current step','Payments','Net with VAT (SAR)','Certified (SAR)','Past target','Average days at step'], steps, 'AO', 40, [
     count(STEP), money(STEP, NET, 9), money(STEP, CERT, 10),
-    (crit, mine) => { const n = mine.filter(r => r[39] === 'Yes').length; return [`COUNTIFS(${STEP},${crit},${LATE},"Yes")`, n, INT, n ? {bold:true, color:{argb:'FFB03A2E'}} : undefined]; },
-    (crit, mine) => { const ds = mine.filter(r => typeof r[38] === 'number'); return [`IFERROR(ROUND(AVERAGEIF(${STEP},${crit},${DAYS}),0),"-")`, ds.length ? Math.round(add(ds, 38) / ds.length) : '-', INT]; } ]);
+    (crit, mine) => { const n = mine.filter(r => r[42] === 'Yes').length; return [`COUNTIFS(${STEP},${crit},${LATE},"Yes")`, n, INT, n ? {bold:true, color:{argb:'FFB03A2E'}} : undefined]; },
+    (crit, mine) => { const ds = mine.filter(r => typeof r[41] === 'number'); return [`IFERROR(ROUND(AVERAGEIF(${STEP},${crit},${DAYS}),0),"-")`, ds.length ? Math.round(add(ds, 41) / ds.length) : '-', INT]; } ]);
   foot(t1, ['C','D','E','F'], [N, add(rows, 9), add(rows, 10), late.length], [INT, MONEY, MONEY, INT]); at += 2;
   const projects = [...new Set(rows.map(r => r[6] || ''))].sort((a,b) => rows.filter(r => (r[6]||'') === b).reduce((t,r) => t + num(r[9]), 0) - rows.filter(r => (r[6]||'') === a).reduce((t,r) => t + num(r[9]), 0));
   const all = add(rows, 9);
   const t2 = table('By project', ['Project','Payments','Net with VAT (SAR)','Certified (SAR)','Paid (SAR)','Share of net amount'], projects, 'G', 6, [
     count(PRJ), money(PRJ, NET, 9), money(PRJ, CERT, 10),
-    (crit, mine) => [`SUMIFS(${NET},${PRJ},${crit},${STEP},"Paid")`, add(mine.filter(r => r[37] === 'Paid'), 9), MONEY],
+    (crit, mine) => [`SUMIFS(${NET},${PRJ},${crit},${STEP},"Paid")`, add(mine.filter(r => r[40] === 'Paid'), 9), MONEY],
     (crit, mine, n) => { const p = all ? add(mine, 9) / all : 0; return [`IFERROR(REPT("█",ROUND(D${n}/SUM(${NET})*14,0))&" "&TEXT(D${n}/SUM(${NET}),"0%"),"-")`, '█'.repeat(Math.max(0, Math.round(p*14))) + ' ' + Math.round(p*100) + '%', undefined, {color:{argb:NAVY2}}, left]; } ]);
   foot(t2, ['C','D','E','F'], [N, all, add(rows, 10), add(paid, 9)], [INT, MONEY, MONEY, MONEY]); paint(sum.getCell('G' + at), {f:PALE});
   sum.mergeCells(`B${at+2}:G${at+2}`); sum.getCell('B' + (at+2)).value = 'Certified amounts are the gross value certified in each payment, before VAT. A payment with no certified figure recorded in the tool is left blank.';
@@ -2281,7 +2296,7 @@ function awardForm(l){
   $('#awf').onsubmit = async e => { e.preventDefault(); const no = e.target.no.value; if (!no){ toast('Choose the contract.'); return; } try{ await markAwarded(l.potId, no); toast('Linked to '+no); closeDr(); schedule(); }catch(err){} };
 }
 
-/* ---- Vr.51: global search for contracts, payments and variation orders (ignores the page filters) */
+/* ---- Vr.52: global search for contracts, payments and variation orders (ignores the page filters) */
 const gsNorm = t => String(t||'').toLowerCase().replace(/(cnt|ipc|vo)[\s\-_#.:]*(?=\d)/g,'$1').replace(/(^|\D)0+(?=\d)/g,'$1');
 function gsFind(text){
   const words = gsNorm(text).split(/\s+/).filter(Boolean); if (!words.length) return [];
@@ -2947,7 +2962,7 @@ function vSetup(m){
   m.querySelector('#ssave').onclick = async () => { const fd = Object.fromEntries(new FormData(m.querySelector('#rf'))); stages = readStages();
     if (stages.filter(s=>s.t==='pay').length!==1 || stages.filter(s=>s.t==='certify').length>1 || stages.filter(s=>s.t==='approve').length>1){ toast('Set one Payment stage, and at most one Certification and one Final approval stage.'); return; }
     const pI = stages.findIndex(s=>s.t==='pay'); if (stages.some((s,k)=>(s.t==='certify'||s.t==='approve') && k>pI)){ toast('Certification and Final approval must come before Payment.'); return; }
-    const o = {paidBasis:fd.paidBasis, capCert:fd.capCert==='1', payTerm:num(fd.payTerm), reviewDays:Math.max(1,num(fd.reviewDays)||45), reviewEnd:fd.reviewEnd||'pay', vat:num(fd.vat), voAmber:num(fd.voAmber), voRed:num(fd.voRed), lowDone:Math.min(100,Math.max(0,num(fd.lowDone))), lowDoneMin:Math.max(0,num(fd.lowDoneMin)), dupDec:c.dupDec||{}, potInEac:fd.potInEac==='1', fcMin:Math.max(1,num(fd.fcMin)), fcUnd:Math.max(1,num(fd.fcUnd)), subDays:num(fd.subDays), startStage:Math.min(stages.length-1,Math.max(0,num(fd.startStage)-1)), docTypes:c.docTypes||DEF.docTypes, vendorTypes:c.vendorTypes||DEF.vendorTypes, stages, guideUrl:m.querySelector('#gurl').value.trim(), costCats:m.querySelector('#ccats').value.split('\n').map(x=>x.trim()).filter(Boolean), causes:m.querySelector('#causes').value.split('\n').map(x=>x.trim()).filter(Boolean), upd:new Date().toISOString()};
+    const o = {woStep:1, paidBasis:fd.paidBasis, capCert:fd.capCert==='1', payTerm:num(fd.payTerm), reviewDays:Math.max(1,num(fd.reviewDays)||45), reviewEnd:fd.reviewEnd||'pay', vat:num(fd.vat), voAmber:num(fd.voAmber), voRed:num(fd.voRed), lowDone:Math.min(100,Math.max(0,num(fd.lowDone))), lowDoneMin:Math.max(0,num(fd.lowDoneMin)), dupDec:c.dupDec||{}, potInEac:fd.potInEac==='1', fcMin:Math.max(1,num(fd.fcMin)), fcUnd:Math.max(1,num(fd.fcUnd)), subDays:num(fd.subDays), startStage:Math.min(stages.length-1,Math.max(0,num(fd.startStage)-1)), docTypes:c.docTypes||DEF.docTypes, vendorTypes:c.vendorTypes||DEF.vendorTypes, stages, guideUrl:m.querySelector('#gurl').value.trim(), costCats:m.querySelector('#ccats').value.split('\n').map(x=>x.trim()).filter(Boolean), causes:m.querySelector('#causes').value.split('\n').map(x=>x.trim()).filter(Boolean), upd:new Date().toISOString()};
     o.verMin = fd.verMin === undefined || fd.verMin === '' ? 10 : Math.min(1440, Math.max(0, num(fd.verMin)));
     o.cxStage = cxUn('st'); o.cxCost = cxUn('ct'); o.cxStat = cxUn('cs');
     { const sf = m.querySelector('[name=srcFolder]'), sp = m.querySelector('[name=srcPrefix]'); o.srcFolder = sf ? ((/\/folders\/([\w-]+)/.exec(sf.value) || [])[1] || sf.value.trim()) : (c.srcFolder || ''); o.srcPrefix = sp ? sp.value.trim() : (c.srcPrefix || ''); } o.writeBack = c.writeBack !== false; o.srcFileId = c.srcFileId || ''; o.srcHist = c.srcHist || []; o.chkOff = [...m.querySelectorAll('input[data-chk]')].filter(x => !x.checked).map(x => x.dataset.chk);
@@ -3426,7 +3441,7 @@ async function loadSample(auto){
   try{
     await saveRows(d.rows, {source:'Built-in sample data', snapshot:d.base, at:new Date().toISOString(), rows:d.rows.length, sample:true});
     const now = new Date().toISOString(); let k = 0;
-    for (const o of ipcs){ k++; const id = 'sample-ipc-'+String(k).padStart(2,'0'); const x = Object.assign({}, o, {created:now, upd:now}); if (S.mode==='shared' && k%5===0) toast(`Saving payment ${k} of ${ipcs.length}…`); await put('ipcs', id, x); if (S.mode!=='online') S.ipcs[id] = Object.assign({}, x, {id}); }
+    for (const o of ipcs){ k++; const id = 'sample-ipc-'+String(k).padStart(2,'0'); const x = upRoute(Object.assign({}, o, {created:now, upd:now}), cfg().stages); if (S.mode==='shared' && k%5===0) toast(`Saving payment ${k} of ${ipcs.length}…`); await put('ipcs', id, x); if (S.mode!=='online') S.ipcs[id] = Object.assign({}, x, {id}); }
     k = 0; for (const o of vos){ k++; const id = 'sample-vo-'+String(k).padStart(2,'0'); const x = Object.assign({}, o, {created:now, upd:now}); await put('vos', id, x); if (S.mode!=='online') S.vos[id] = Object.assign({}, x, {id}); }
     if (!auto) toast('Sample data loaded'); schedule();
   }catch(e){ handleWriteErr(e); }

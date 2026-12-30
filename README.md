@@ -12,6 +12,7 @@ Front end of the Delivery Financial Control Tool, served by GitHub Pages.
 
 ## Release note
 
+- Vr.52: new approval step "Work order confirmation" after the CEO.
 - Vr.51: redesigned payments tracker export with a Summary sheet and a certified amount column.
 **Vr.50** (30 Dec 2026): new step cards on the payments board.
 
