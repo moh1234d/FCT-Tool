@@ -256,9 +256,10 @@ form.f label.chk{display:flex;gap:8px;align-items:center;color:var(--ink)}form.f
 .bh.stc .l small{display:block;font-size:10.5px;font-weight:600;opacity:.75;margin-bottom:3px}
 .bh.stc .rflag{display:block;font-size:11.5px;font-weight:700;color:var(--crit);padding:3px 11px 0;min-height:2.8em;line-height:1.35}
 .bcard.ret{border:1.5px dashed var(--crit);background:color-mix(in srgb,var(--crit) 6%,var(--bg))}.btag{font-size:11.5px;font-weight:700;color:var(--crit);line-height:1.35}
-.bsep{display:block;height:3px;margin:8px -15px;background:color-mix(in srgb,var(--ink) 38%,transparent)}
+.bsep{display:block;position:relative;height:6px;border-radius:3px;margin:10px 2px 14px;background:currentColor;color:var(--line)}
+.bsep.ok{color:var(--ok)}.bsep.late{color:var(--crit)}
+.bsep::after{content:'';position:absolute;left:50%;top:5px;margin-left:-8px;border-left:8px solid transparent;border-right:8px solid transparent;border-top:8px solid currentColor}
 .board{gap:5px;overflow:hidden}.board .bcol{padding:5px;min-width:0;overflow-wrap:break-word}
-.board .bsep{margin:8px -9px}
 .board .bh.stc .l{font-size:11.5px;padding:9px 7px 4px}.board .bh.stc b{font-size:36px;padding:10px 7px 4px}
 .board .bh.stc .amt{font-size:13px;padding:0 7px}.board .bh.stc .s,.board .bh.stc .rflag{font-size:11px;padding-left:7px;padding-right:5px}
 .board .bh.stc .late{margin:10px 5px 8px;font-size:11px}
@@ -451,7 +452,7 @@ th{background:var(--bg)}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.56';
+const VERSION = 'Vr.57';
 const PV = '21.1'; /* version of the contract-line parser: the administrator's page re-publishes the lines for restricted users when it changes */
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
@@ -487,11 +488,11 @@ const mDiff = (a,b) => { const [y1,m1]=a.split('-').map(Number),[y2,m2]=b.split(
 const mLab = m => { const [y,mo] = m.split('-'); return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+mo-1]+'-'+y.slice(2); };
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2));
 const cfg = () => { const c = Object.assign({}, DEF, S.cfg || {}); if (!Array.isArray(c.stages) || !c.stages.length) c.stages = DEF.stages; if (!Array.isArray(c.causes) || !c.causes.length) c.causes = DEF.causes;
-  /* Vr.56: "Work order confirmation" was added after the CEO; settings saved earlier do not have it */
+  /* Vr.57: "Work order confirmation" was added after the CEO; settings saved earlier do not have it */
   if (!c.woStep && woAt(c.stages) < 0){ const a = c.stages.findIndex(x => x.t==='approve'), k = a >= 0 ? a+1 : c.stages.length-1; c.stages = c.stages.slice(); c.stages.splice(k, 0, Object.assign({}, DEF.stages.find(x => /work order/i.test(x.n)))); if (num(c.startStage) >= k) c.startStage = num(c.startStage)+1; }
   return c; };
 const woAt = st => st.findIndex(x => /work order/i.test(x.n));
-/* A payment saved before Vr.56 (no "rt" mark) has step numbers without the new step: move the later ones up by one */
+/* A payment saved before Vr.57 (no "rt" mark) has step numbers without the new step: move the later ones up by one */
 function upRoute(o, st){
   if (!o || num(o.rt) >= 2) return o;
   let w = woAt(st); if (w < 0){ const a = st.findIndex(x => x.t==='approve'); w = a >= 0 ? a+1 : -1; if (w < 0 || !/work order/i.test((st[w]||{}).n||'')) w = -1; }
@@ -1252,7 +1253,7 @@ function vIpcs(m){
   m.innerHTML = `<div class="head"><div><h1>${open.length} payments in the approval route, SAR ${fmt(sum(open,'sv'))}</h1><p class="mut">${esc(scopeText())} · net amounts with VAT · ${all.filter(flt.over).length} overdue or paid late</p></div>
     <div class="acts" style="margin:0">${can('ipcAdd')?'<button class="btn pri" id="nipc" type="button">New payment</button>':''}${S.canWrite&&can('flow')&&open.length?'<button class="btn" id="bmv" type="button">Move several</button>':''}${can('imp')?'<label class="btn" style="display:inline-flex;align-items:center">Import payments tracker<input type="file" accept=".xlsx,.xlsm,.xls" id="impT" hidden></label>':''}${can('xl')?'<button class="btn" id="expT" type="button">Export payments tracker</button>':''}</div></div>
   <div class="kpis">${kpi('','In the approval route','SAR '+fmt(sum(open,'sv')),open.length+' payments')}${kpi('c','Approved by CEO, awaiting payment','SAR '+fmt(sum(appr,'sv')),appr.length+' payments')}${kpi('p','Paid','SAR '+fmt(sum(paid,i=>i.sv)),paid.length+' payments')}${kpi('o','Held past the department target',String(open.filter(i=>i.status==='Overdue').length),'payments · '+all.filter(i=>i.payLate).length+' approved but unpaid past '+D.c.payTerm+' days')}</div>
-  <section class="card" style="margin-bottom:18px"><h2>Where each payment is today, and for how long</h2><div class="legend"><span>One column per step of the KEC route, left to right, with its number of IPCs on top. Days at that step against its target; black tick = target. Click a card for its route.</span></div>
+  <section class="card" style="margin-bottom:18px"><h2>Where each payment is today, and for how long</h2><div class="legend"><span>One column per step of the KEC route, left to right, with its number of IPCs on top. Days at that step against its target; black tick = target. The bar under each step is green on target, red past target, grey empty. Click a card for its route.</span></div>
    ${open.length?`<div class="scroll">${boardHtml(open)}</div>`:'<p class="mut">No open payments.</p>'}</section>
   <section class="card" style="margin-bottom:18px"><h2>Time elapsed by department</h2><div class="scroll"><table><thead><tr><th>Department</th><th class="num">Target</th><th class="num">Average</th><th class="num">Longest</th><th class="num">Within target</th></tr></thead><tbody>
    ${ds.filter(x=>x.n||x.held).map(x=>`<tr><td>${esc(x.s.n)}</td><td class="num">${x.s.d}</td><td class="num" style="${x.avg!=null&&x.s.d&&x.avg>x.s.d?'color:var(--crit);font-weight:700':''}">${x.avg==null?'–':x.avg.toFixed(1)}</td><td class="num">${x.max==null?'–':x.max}</td><td class="num">${x.pct==null?'–':fP(x.pct)}</td></tr>`).join('') || '<tr><td colspan="5" class="mut">No completed department steps yet.</td></tr>'}
@@ -1280,7 +1281,7 @@ function splitEditor(i){
     <div class="acts"><button class="btn" type="button" id="splreset">Reset to contract shares</button></div></div>`
     .replace(/data-split="([^"]*)" value="([^"]*)"/g, (m0,a,b) => { const d = (x.defShares.find(q=>esc(q.pid)===a)||{}).pct || 0; return `data-split="${a}" data-def="${d.toFixed(1)}" value="${b}"`; });
 }
-/* Vr.56: the board has exactly the columns of the approval route; returned payments are marked inside their step */
+/* Vr.57: the board has exactly the columns of the approval route; returned payments are marked inside their step */
 function boardCols(open){
   const st = D.c.stages, at = i => Math.max(0, Math.min(st.length-1, num(i.stage)));
   return st.map((x,k) => ({n:x.n, no:k+1, it:open.filter(i=>at(i)===k)}));
@@ -1290,14 +1291,14 @@ function boardHtml(open){
   const cols = boardCols(open);
   const mx = Math.max(1, ...open.map(i=>Math.max(i.days, i.tgt||0)));
   return `<div class="board" style="grid-template-columns:repeat(${cols.length},minmax(0,1fr));min-width:${cols.length*104}px">` + cols.map(c => { const n = c.it.length, od = c.it.filter(i=>i.status==='Overdue').length; const flags = [[c.it.filter(i=>i.retFrom>=0).length,'in revision'],[c.it.filter(i=>i.returned&&!(i.retFrom>=0)).length,'with vendor'],[c.it.filter(i=>!i.returned&&i.pend).length,'not submitted']].filter(x=>x[0]).map(x=>x[0]+' '+x[1]).join(' · ');
-    return `<div class="bcol"><div class="bh stc${n?'':' nil'}"><span class="l"><small>Step ${c.no}</small>${esc(c.n)}</span><b>${n}</b><span class="amt">${n?'SAR '+fmt(sum(c.it,'sv')):'–'}</span><span class="s">${n?'avg '+(sum(c.it,'days')/n).toFixed(1)+' days':'no payments'}</span><span class="rflag">${flags}</span><span class="late${od?'':n?' ok':' none'}">${od?od+' past target':n?'On target':'Empty'}</span></div><i class="bsep"></i>`
+    return `<div class="bcol"><div class="bh stc${n?'':' nil'}"><span class="l"><small>Step ${c.no}</small>${esc(c.n)}</span><b>${n}</b><span class="amt">${n?'SAR '+fmt(sum(c.it,'sv')):'–'}</span><span class="s">${n?'avg '+(sum(c.it,'days')/n).toFixed(1)+' days':'no payments'}</span><span class="rflag">${flags}</span><span class="late${od?'':n?' ok':' none'}">${od?od+' past target':n?'On target':'Empty'}</span></div><i class="bsep ${od?'late':n?'ok':'none'}"></i>`
     + (c.it.length ? c.it.slice().sort((a,b)=>b.days-a.days).map(i => { const late = i.status==='Overdue';
       const tag = boardTag(i);
       return `<button class="bcard${tag?' ret':''}" data-ipc="${esc(i.id)}" type="button" data-tip="${esc((tag?tag+'\n':'')+i.no+' · '+i.cno+'\n'+i.vend+' · '+i.proj+'\nSAR '+fF(i.val)+'\n'+i.days+' days here, target '+(i.tgt||0))}"><span class="bt"><b>${esc(i.no)}</b><span class="dchip ${late?'late':''}">${i.days} d</span></span><span class="sm mut">${esc(i.cno)} · ${esc(i.vend)}</span><span class="bamt">SAR ${fmt(i.val)}</span>${tag?`<span class="btag">${esc(tag)}</span>`:''}<span class="bbar"><i class="${late?'late':''}" style="width:${Math.min(100,i.days/mx*100)}%"></i>${i.tgt?`<em style="left:${Math.min(100,i.tgt/mx*100)}%"></em>`:''}</span></button>`; }).join('') : '<div class="bempty">Empty</div>') + '</div>'; }).join('') + '</div>';
 }
 /* Vr.38: payments paid long ago are recorded without the approval route. Needs the import right, because the steps are skipped. */
 const payIdx = () => { const k = D.c.stages.findIndex(x => x.t==='pay'); return k < 0 ? D.c.stages.length-1 : k; };
-/* Vr.56: a payment returned after step 3 is revised at step 3, then goes straight back to the step that returned it */
+/* Vr.57: a payment returned after step 3 is revised at step 3, then goes straight back to the step that returned it */
 function retFrom(i){ if (!i.returned) return -1; const h = i.hist || [], e = h[h.length-1], p = h[h.length-2];
   return e && p && e.act==='returned' && p.act==='returned' && num(p.s) > num(e.s) ? num(p.s) : -1; }
 /* every return of a payment, oldest first; "rev" = revised at step 3, otherwise sent to the vendor */
@@ -1450,7 +1451,7 @@ async function stepIpc(id, kind, fd, quiet){
 /* ---- import / export in the KEC tracker layout */
 const normCnt = v => { const m = /CNT\s*[-_ ]?\s*0*(\d+)/i.exec(String(v||'')); return m ? 'CNT-'+m[1].padStart(4,'0') : String(v||'').trim(); };
 const ipcKey = i => [normCnt(i.cnt), String(i.no||'').replace(/\s+/g,' ').trim(), String(i.rev||'').trim()].join('|').toLowerCase();
-/* Vr.56: reads both tracker layouts, shows a preview, skips payments already in the tool and repeated rows */
+/* Vr.57: reads both tracker layouts, shows a preview, skips payments already in the tool and repeated rows */
 const trkTxt = v => { const t = String(v == null ? '' : v).replace(/\s+/g,' ').trim(); return t === '-' ? '' : t; };
 const trkNoKey = s => { const t = String(s || '').toLowerCase().replace(/ipc|payment|#/g,' ').replace(/\s+/g,'').replace(/^0+(?=\d)/,''); return /adv|^0$/.test(String(s||'').toLowerCase().replace(/ipc|\s/g,'')) || /adv/i.test(s) ? 'adv' : t; };
 /* contract numbers may be written with or without spaces and dashes, with a suffix or an OS&E prefix */
@@ -1644,7 +1645,7 @@ function userGuide(){
 }
 let exP = null;
 function loadEx(){ if (window.ExcelJS) return Promise.resolve(window.ExcelJS); if (!exP) exP = new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js'; s.onload=()=>res(window.ExcelJS); s.onerror=()=>{exP=null;rej(new Error('Could not load the Excel formatter'))}; document.head.appendChild(s); }); return exP; }
-/* Vr.56: the payments tracker is exported with a summary sheet and a designed layout */
+/* Vr.57: the payments tracker is exported with a summary sheet and a designed layout */
 function trackerBook(EX, list){
   const NAVY='FF1D3F8F', NAVY2='FF2F5AB3', PALE='FFEAF0FB', ZEBRA='FFF7F9FD', LINE='FFD5DDEC', WHITE='FFFFFFFF', INK='FF1B2433', MUTE='FF66718A';
   const fill = c => ({type:'pattern', pattern:'solid', fgColor:{argb:c}});
@@ -2330,7 +2331,7 @@ function awardForm(l){
   $('#awf').onsubmit = async e => { e.preventDefault(); const no = e.target.no.value; if (!no){ toast('Choose the contract.'); return; } try{ await markAwarded(l.potId, no); toast('Linked to '+no); closeDr(); schedule(); }catch(err){} };
 }
 
-/* ---- Vr.56: global search for contracts, payments and variation orders (ignores the page filters) */
+/* ---- Vr.57: global search for contracts, payments and variation orders (ignores the page filters) */
 const gsNorm = t => String(t||'').toLowerCase().replace(/(cnt|ipc|vo)[\s\-_#.:]*(?=\d)/g,'$1').replace(/(^|\D)0+(?=\d)/g,'$1');
 function gsFind(text){
   const words = gsNorm(text).split(/\s+/).filter(Boolean); if (!words.length) return [];
