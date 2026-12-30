@@ -12,6 +12,7 @@ Front end of the Delivery Financial Control Tool, served by GitHub Pages.
 
 ## Release note
 
+- Vr.63: the payments import reads a "Gross Certified" column (that invoice only) and builds certified to date.
 - Vr.62: the payment tracker cards on the Executive page open the list of payments behind them.
 - Vr.61: certification outlook card removed from the Executive page.
 - Vr.60: only recorded returns are marked as returned; payments waiting to be sent on show a plain note.
