@@ -12,6 +12,7 @@ Front end of the Delivery Financial Control Tool, served by GitHub Pages.
 
 ## Release note
 
+- Vr.58: returned payments have an orange "Returned" header on their board card.
 - Vr.57: status bar under each step card on the payments board (green on target, red past target, grey empty).
 - Vr.56: all route steps fit across the payments board.
 - Vr.55: separator line between the step cards and the IPC cards on the payments board.
