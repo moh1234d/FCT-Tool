@@ -336,6 +336,13 @@ form.f .w{grid-column:1/-1}
 @media(max-width:700px){.stg{grid-template-columns:1fr 1fr}}
 .modal{position:fixed;inset:0;display:none;place-items:center;z-index:80;background:#0007}
 .modal.on{display:grid}.modal>div{background:var(--bg);border-radius:14px;padding:20px;max-width:420px;width:92vw}
+.ipf{align-items:flex-end}.ipf label{display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--mut)}.ipf select{min-width:190px;max-width:300px}
+tr.grp td{padding:0;background:var(--line)}tr.grp button{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;width:100%;padding:10px 12px;border:0;background:transparent;color:var(--ink);font:inherit;text-align:start;cursor:pointer}tr.grp button span:last-child{margin-inline-start:auto;font-weight:700}
+tr td>span.ml.ml{display:none}
+tr.sub td,tr.tot td{background:var(--card,var(--bg));border-top:2px solid var(--line);font-size:13px}tr.sub td>span,tr.tot td>span{display:inline-block;margin-inline-end:18px}
+tr.tot td{position:sticky;bottom:0;z-index:1;background:var(--line);font-size:14px}
+@media(max-width:600px){.stack tfoot,.stack tr.sub,.stack tr.tot{display:block}.stack tr.sub td,.stack tr.tot td{display:block;position:static;padding:6px 12px;text-align:start}.stack tr.sub td::before,.stack tr.tot td::before{content:none}.stack tr.sub td>span.ml.ml,.stack tr.tot td>span.ml.ml{display:inline}}
+@media(max-width:600px){.ipf label{width:100%}.ipf select{max-width:none}.stack tr.grp{display:block;padding:0}.stack tr.grp td{display:block;padding:0}.stack tr.grp td::before{content:none}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8em;margin-inline-start:-8.5em;white-space:normal;color:var(--mut);font-size:12px}.stack td:empty{display:none}.tbl{max-height:none}}
 
 /* Vr.22: top-menu design with light and dark themes */
@@ -465,7 +472,7 @@ th{background:var(--bg)}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.71';
+const VERSION = 'Vr.74';
 const PV = '21.1'; /* version of the contract-line parser: the administrator's page re-publishes the lines for restricted users when it changes */
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
@@ -1268,7 +1275,8 @@ $('#dx').onclick = closeDr; $('#ov').onclick = closeDr;
 document.addEventListener('keydown', e => { if (e.key==='Escape'){ if($('#mdl').classList.contains('on')) $('#mno').click(); else closeDr(); } });
 
 /* ------------------------------------------------------------ IPCs (KEC internal payments tracker) */
-const IS = Object.assign({s:'open',q:''}, pref('is')||{});
+const IS = Object.assign({s:'open',q:'',g:'',fv:'',fc:''}, pref('is')||{});
+const IS_SHUT = new Set(); /* Vr.72: groups closed on the payments list */
 const revTag = i => !i.revSt ? '<span class="mut">–</span>' : `<span class="tag ${/Beyond|late/.test(i.revSt)?'crit':i.revSt==='Due soon'?'warn':'ok'}" title="${esc('Contractor submitted '+fD(i.vSub)+(i.vSubEst?' (taken from the first tracker date)':'')+' · due '+fD(i.revDue))}">${i.revEnd ? (i.revUsed > i.revDays ? '+'+(i.revUsed-i.revDays)+' d over' : 'in '+i.revUsed+' d') : i.revUsed > i.revDays ? '+'+(i.revUsed-i.revDays)+' d over' : 'day '+i.revUsed+' / '+i.revDays}</span>`;
 const stTag = i => { const s=i.status; const cls = s==='Paid'?'paid':s==='Overdue'?'crit':s==='Returned'?'warn':s==='Completed'?'cert':'ok';
   return `<span class="tag ${cls}">${esc(s)}</span>`+(i.final==='Approved'?' <span class="tag cert">Approved</span>':'')+(i.payLate?' <span class="tag crit">Payment late</span>':''); };
@@ -1294,12 +1302,34 @@ function payStats(open, appr, ds){
     {cls:'c', l:'Approved, awaiting payment (SAR)', v:fmt(sum(appr,'sv')), a:appr.length+' payment'+one(appr.length), b:unpaid?unpaid+' unpaid past '+D.c.payTerm+' days':'None past '+D.c.payTerm+' days', list:appr}];
 }
 const payCards = PC => PC.map((c,n) => `<button type="button" class="kpi ${c.cls}" data-pk="${n}"><div class="l">${esc(c.l)}</div><div class="v">${esc(c.v)}</div><div class="s">${esc(c.a)}</div><div class="s">${esc(c.b)}</div><div class="go">View details ›</div></button>`).join('');
+/* Vr.73: subtotal and total rows of the payments list */
+function totRow(cls, label, t, span, count){
+  const n = count == null ? t.count : count;
+  return `<tr class="${cls}"><td colspan="5"><b>${esc(label)}</b> <span class="mut">${n} payment${n===1?'':'s'}</span></td><td class="num"><span class="ml">Net with VAT SAR </span><b>${fF(t.net)}</b></td><td colspan="${span-6}"><span>Net without VAT <b>SAR ${fF(t.ex)}</b></span><span>Certified, without VAT <b>${t.n?'SAR '+fF(t.cert):'–'}</b>${t.n<t.count?` <span class="mut">(${t.n} of ${t.count} certified)</span>`:''}</span></td></tr>`;
+}
 function vIpcs(m){
   const all = D.ipcs.filter(ipcPass);
   const flt = {open:i=>!i.done&&!i.paidOn, over:i=>i.status==='Overdue'||i.payLate, appr:i=>i.final==='Approved', ret:i=>i.returned&&!i.paidOn, paid:i=>!!i.paidOn||i.done, all:()=>true};
   let ls = all.filter(flt[IS.s]||flt.open);
   if (IS.q){ const q=IS.q.toLowerCase(); ls = ls.filter(i => [i.no,i.cno,i.proj,i.vend,i.pid,i.recvRef,i.curStatus].some(x=>String(x||'').toLowerCase().includes(q))); }
-  ls.sort((a,b)=>String(b.subOn||'').localeCompare(String(a.subOn||'')));
+  const nat = (a,b) => String(a||'').localeCompare(String(b||''), undefined, {numeric:true, sensitivity:'base'});
+  const vKey = i => String(i.vend||'').trim() || 'No vendor', cKey = i => String(i.cno||'').trim() || 'No contract number';
+  const uniq = a => [...new Set(a)].sort(nat);
+  const vends = uniq(all.map(vKey)); if (IS.fv && !vends.includes(IS.fv)) IS.fv = '';
+  const cnts = uniq(all.filter(i=>!IS.fv || vKey(i)===IS.fv).map(cKey)); if (IS.fc && !cnts.includes(IS.fc)) IS.fc = '';
+  if (IS.fv) ls = ls.filter(i=>vKey(i)===IS.fv);
+  if (IS.fc) ls = ls.filter(i=>cKey(i)===IS.fc);
+  const gKey = IS.g==='v' ? vKey : IS.g==='c' ? cKey : null;
+  const byP = IS.g==='p', grouped = byP || !!gKey;
+  const inF = z => (!F.co && !F.pg && !F.pr && !F.ct && !F.st) || pass(D.byLk[z.lk] || D.lines.find(l=>l.lk===z.lk));
+  let ents = [];
+  if (byP) ls.forEach(i => { if (i.split) i.shares.filter(z=>z.pct>0 && inF(z)).forEach(z => ents.push({i, k:String(z.p||'').trim()||'No project', f:z.pct/100})); else ents.push({i, k:String(i.proj||'').trim()||'No project', f:1}); });
+  else ents = ls.map(i => ({i, k:gKey ? gKey(i) : '', f:portion(i)}));
+  if (grouped) ents.sort((a,b)=>nat(a.k,b.k) || nat(cKey(a.i),cKey(b.i)) || nat(a.i.no,b.i.no) || nat(a.i.rev,b.i.rev));
+  else ents.sort((a,b)=>String(b.i.subOn||'').localeCompare(String(a.i.subOn||'')));
+  const groups = []; if (grouped) ents.forEach(e => { const l = groups[groups.length-1]; if (l && l.k===e.k) l.items.push(e); else groups.push({k:e.k, items:[e]}); });
+  const totals = list => { let net = 0, ex = 0, cert = 0, n = 0; const ids = new Set(), cids = new Set(); list.forEach(e => { const a = amtsOf(e.i); ids.add(e.i.id); net += num(e.i.val)*e.f; ex += a.ntx*e.f; if (a.ctx != null){ cert += a.ctx*e.f; cids.add(e.i.id); } }); return {net, ex, cert, n:cids.size, count:ids.size}; };
+  const all_ = totals(ents), pays = n => n+' payment'+(n===1?'':'s');
   const open = all.filter(flt.open), st = D.c.stages, appr = all.filter(flt.appr), paid = all.filter(i=>isPaid(i));
   const ds = deptStats(all), PC = payStats(open, appr, ds);
   m.innerHTML = `<div class="head"><div><h1>${open.length} payments in the approval route, SAR ${fmt(sum(open,'sv'))}</h1><p class="mut">${esc(scopeText())} · net amounts with VAT · ${all.filter(flt.over).length} overdue or paid late</p></div>
@@ -1312,10 +1342,25 @@ function vIpcs(m){
    </tbody></table></div><p class="note">Days from submission to return, as the tracker's “Time Elapsed”. Targets are set in Settings.</p></section>
   <div class="tools"><div class="chips">${[['open','Open'],['over','Overdue'],['appr','Approved, not paid'],['ret','Returned'],['paid','Paid / closed'],['all','All']].map(([k,l])=>`<button class="chip" data-s="${k}" aria-pressed="${IS.s===k}">${l}</button>`).join('')}</div>
    <input type="search" id="iq" placeholder="Search payment, contract, vendor, reference…" value="${esc(IS.q)}" aria-label="Search payments"></div>
+  <div class="tools ipf">
+   <label>Vendor<select id="ifv"><option value="">All vendors</option>${vends.map(v=>`<option value="${esc(v)}" ${v===IS.fv?'selected':''}>${esc(v)}</option>`).join('')}</select></label>
+   <label>Contract number<select id="ifc"><option value="">All contracts</option>${cnts.map(v=>`<option value="${esc(v)}" ${v===IS.fc?'selected':''}>${esc(v)}</option>`).join('')}</select></label>
+   <label>Group by<select id="igr">${[['','No grouping'],['v','Vendor'],['c','Contract number'],['p','Project']].map(([k,l])=>`<option value="${k}" ${k===IS.g?'selected':''}>${l}</option>`).join('')}</select></label>
+   ${IS.fv||IS.fc?'<button type="button" class="btn sm" id="ifx">Clear filters</button>':''}${groups.length>1?`<button type="button" class="btn sm" id="iall">${groups.every(x=>IS_SHUT.has(IS.g+x.k))?'Expand all':'Collapse all'}</button>`:''}
+   <span class="mut sm">${pays(ls.length)} · SAR ${fF(all_.net)} net with VAT</span></div>
   ${ls.length?`<div class="tbl"><table class="stack"><thead><tr><th>Payment</th><th>Rev</th><th>Vendor</th><th>Asset / project</th><th>CNT</th><th class="num">Net with VAT</th><th>Received</th><th>Current department</th><th class="num">Days</th><th>Status</th><th>Review period</th>${S.canWrite && can('ipcEdit')?'<th></th>':''}</tr></thead><tbody>
-   ${ls.map(i=>`<tr data-ipc="${esc(i.id)}"><td><b>${esc(i.no)}</b><div class="sm mut">${esc(typeName(i.docType))}</div></td><td style="white-space:nowrap">${esc(i.rev||'')}</td><td>${esc(i.vend)}<div class="sm mut">${esc(i.vendorType||'')}</div></td><td>${esc(i.proj)}</td><td>${esc(i.cno)}</td><td class="num">${fF(i.val)}</td><td>${fD(i.subOn)}</td><td>${esc(i.where)}${i.curStatus?`<div class="sm mut">${esc(i.curStatus)}</div>`:''}</td><td class="num">${i.done||i.paidOn?'–':i.days+(i.tgt?' / '+i.tgt:'')}</td><td>${stTag(i)}</td><td>${revTag(i)}</td>${S.canWrite && can('ipcEdit')?`<td><button type="button" class="btn sm" data-ie="${esc(i.id)}" aria-label="Edit ${esc(i.no)}">Edit</button></td>`:''}</tr>`).join('')}
-   </tbody></table></div>`:`<div class="empty"><p class="mut">No payments in this list.${S.canWrite&&!all.length?' Import your payments tracker or log a new payment.':''}</p></div>`}`;
+   ${(()=>{ const row = ({i, f, k}) => `<tr data-ipc="${esc(i.id)}"><td><b>${esc(i.no)}</b><div class="sm mut">${esc(typeName(i.docType))}</div></td><td style="white-space:nowrap">${esc(i.rev||'')}</td><td>${esc(i.vend)}<div class="sm mut">${esc(i.vendorType||'')}</div></td><td>${esc(byP && i.split ? (i.shares.find(z=>(String(z.p||'').trim()||'No project')===k)||{}).p || i.proj : i.proj)}</td><td>${esc(i.cno)}</td><td class="num">${fF(i.val*f)}${f<0.9999?`<div class="sm mut">${Math.round(f*1000)/10}% of ${fF(i.val)}</div>`:''}</td><td>${fD(i.subOn)}</td><td>${esc(i.where)}${i.curStatus?`<div class="sm mut">${esc(i.curStatus)}</div>`:''}</td><td class="num">${i.done||i.paidOn?'–':i.days+(i.tgt?' / '+i.tgt:'')}</td><td>${stTag(i)}</td><td>${revTag(i)}</td>${S.canWrite && can('ipcEdit')?`<td><button type="button" class="btn sm" data-ie="${esc(i.id)}" aria-label="Edit ${esc(i.no)}">Edit</button></td>`:''}</tr>`;
+     if (!grouped) return ents.map(row).join('');
+     const span = S.canWrite && can('ipcEdit') ? 12 : 11;
+     return groups.map(x => { const shut = IS_SHUT.has(IS.g+x.k), t = totals(x.items), sub = IS.g==='v' ? uniq(x.items.map(e=>cKey(e.i))).join(', ') : IS.g==='c' ? uniq(x.items.map(e=>vKey(e.i))).join(', ') : uniq(x.items.map(e=>cKey(e.i))).length+' contract(s)';
+       return `<tr class="grp"><td colspan="${span}"><button type="button" data-gk="${esc(x.k)}" aria-expanded="${!shut}"><span>${shut?'▸':'▾'}</span> <b>${esc(x.k)}</b> <span class="mut">${esc(sub)}</span> <span>${pays(t.count)}${shut?' · SAR '+fF(t.net):''}</span></button></td></tr>` + (shut?'':x.items.map(row).join('') + totRow('sub', 'Subtotal '+x.k, t, span)); }).join(''); })()}
+   </tbody><tfoot>${totRow('tot', 'Total'+(IS.fv||IS.fc?' of this selection':''), all_, S.canWrite && can('ipcEdit') ? 12 : 11, ls.length)}</tfoot></table></div>`:`<div class="empty"><p class="mut">No payments in this list.${S.canWrite&&!all.length?' Import your payments tracker or log a new payment.':''}</p></div>`}`;
   m.querySelectorAll('.chip[data-s]').forEach(b => b.onclick = () => { IS.s=b.dataset.s; pref('is',IS); schedule(); });
+  const again = id => { pref('is',IS); schedule(); setTimeout(()=>{ const e=$('#'+id); if(e) e.focus(); },30); };
+  [['ifv','fv'],['ifc','fc'],['igr','g']].forEach(([id,k]) => { const e = m.querySelector('#'+id); e.onchange = () => { IS[k]=e.value; again(id); }; });
+  const fx = m.querySelector('#ifx'); if (fx) fx.onclick = () => { IS.fv=''; IS.fc=''; again('ifv'); };
+  const ia = m.querySelector('#iall'); if (ia) ia.onclick = () => { const shutAll = !groups.every(x=>IS_SHUT.has(IS.g+x.k)); groups.forEach(x=>IS_SHUT[shutAll?'add':'delete'](IS.g+x.k)); again('iall'); };
+  m.querySelectorAll('[data-gk]').forEach(b => b.onclick = () => { const k = IS.g+b.dataset.gk; IS_SHUT[IS_SHUT.has(k)?'delete':'add'](k); schedule(); });
   const q = m.querySelector('#iq'); q.oninput = () => { IS.q=q.value; clearTimeout(q.t); q.t=setTimeout(()=>{ pref('is',IS); schedule(); setTimeout(()=>{const e=$('#iq'); if(e){e.focus(); e.setSelectionRange(e.value.length,e.value.length);}},30); },250); };
   m.querySelectorAll('tr[data-ipc],.bcard[data-ipc]').forEach(r => r.onclick = () => openIpc(r.dataset.ipc));
   m.querySelectorAll('[data-ie]').forEach(b => b.onclick = e => { e.stopPropagation(); const id = b.dataset.ie; ipcForm(Object.assign({}, S.ipcs[id], {id})); });
@@ -1454,7 +1499,7 @@ function openIpc(id){
       <label>Paid amount (SAR)<input type="number" step="0.01" name="amt" required value="${num(i.netVat).toFixed(2)}"></label>
       ${isAdv(i) ? '' : `<label class="w">Certified to date (SAR, gross), optional<input type="number" step="0.01" name="cert" value="${esc(i.certCum || i.claimCum || '')}"></label>`}
       <div class="w acts"><button class="btn pri" type="submit">Mark as paid</button></div></form></details>` : ''}
-    <dl class="dl">${[['IPC type',typeName(i.docType)],['Net amount with VAT','SAR '+fF(i.netVat)],['Receiving reference',i.recvRef||'–'],['Contractor submitted',fD(i.vSub)+(i.vSubEst&&i.vSub?' (first tracker date)':'')],['Contractual review period',i.vSub?(i.revUsed+' of '+i.revDays+' days · due '+fD(i.revDue)+' · '+i.revSt):'–'],['Received',fD(i.subOn)],['Period',i.per||'–'],[isAdv(i)?'Advance amount':'Claimed this IPC',isAdv(i)?'SAR '+fF(i.net):i.claimThis?'SAR '+fF(i.claimThis):'–'],['Certified cumulative',i.certOn&&i.certCum?'SAR '+fF(i.certCum):'–'],['Approved (CEO)',fD(i.apprOn)],['Paid',isPaid(i)?'SAR '+fF(i.paidAmt)+(i.paidOn?' on '+fD(i.paidOn):', date not recorded'):'–'],['Final status',i.final||'–'],['Current status',i.curStatus||'–'],['Days since approval',i.apprOn&&!isPaid(i)?dd(i.apprOn,today())+' (term '+D.c.payTerm+')':'–']].map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+    <dl class="dl">${[['IPC type',typeName(i.docType)],['Net amount with VAT','SAR '+fF(i.netVat)],['Receiving reference',i.recvRef||'–'],...(i.invNo||i.invDate?[['Invoice',[i.invNo, i.invDate ? fD(i.invDate) : ''].filter(Boolean).join(' · ')]]:[]),['Contractor submitted',fD(i.vSub)+(i.vSubEst&&i.vSub?' (first tracker date)':'')],['Contractual review period',i.vSub?(i.revUsed+' of '+i.revDays+' days · due '+fD(i.revDue)+' · '+i.revSt):'–'],['Received',fD(i.subOn)],['Period',i.per||'–'],[isAdv(i)?'Advance amount':'Claimed this IPC',isAdv(i)?'SAR '+fF(i.net):i.claimThis?'SAR '+fF(i.claimThis):'–'],['Certified cumulative',i.certOn&&i.certCum?'SAR '+fF(i.certCum):'–'],['Approved (CEO)',fD(i.apprOn)],['Paid',isPaid(i)?'SAR '+fF(i.paidAmt)+(i.paidOn?' on '+fD(i.paidOn):', date not recorded'):'–'],['Final status',i.final||'–'],['Current status',i.curStatus||'–'],['Days since approval',i.apprOn&&!isPaid(i)?dd(i.apprOn,today())+' (term '+D.c.payTerm+')':'–']].map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
     ${i.split?`<div class="box"><h3>Split between projects ${i.manual?'<span class="tag warn">entered manually</span>':'<span class="tag">by contract shares</span>'}</h3><div class="scroll"><table><thead><tr><th>Project</th><th class="num">Share</th><th class="num">Amount (SAR)</th></tr></thead><tbody>${i.shares.filter(x=>x.pct>0).map(x=>`<tr><td>${esc(x.p)}</td><td class="num">${x.pct.toFixed(1)}%</td><td class="num">${fF(i.val*x.pct/100)}</td></tr>`).join('')}</tbody></table></div><p class="note" style="margin-bottom:0">Change it with Edit details if the invoice gives its own breakdown.</p></div>`:''}
     ${!l?`<p class="note">CNT ${esc(i.cnt||'')} was not found in the contracts database, so this payment is not linked to a contract line.</p>`:''}
     ${i.notes?`<p class="mut">${esc(i.notes)}</p>`:''}
@@ -1537,7 +1582,9 @@ function trkRead(X, wb){
   const col = (...pats) => { for (const p of pats) for (let c = 0; c < W; c++) if (p instanceof RegExp ? p.test(H[c] || '') : H[c] === p) return c; return -1; };
   const sub = (from, re) => { if (from < 0) return -1; for (let c = from; c < Math.min(W, from+4); c++){ if (c > from && H[c]) break; if (re.test(H2[c] || '')) return c; } return -1; };
   const C = {type:col(/do[u]?cument type/), no:col(/payment no/), rev:col(/^rev/), vtype:col('vendor type'), vendor:col('vendor name'), asset:col('asset name','project name'), pid:col('project id','project code'), cnt:col(/^cnt no/), net:col(/net amount/), gross:col(/gross certified/),
-    recv:col(/commercial & contracts \(delivery/), ref:col(/receiving reference/), appr:col(/received for approval/), dc:col(/dc department/), cur:col('current status'), doc:col(/document status/), fin:col(/final status/), rem:col('remarks')};
+    recv:col(/commercial & contracts \(delivery/), ref:col(/receiving reference/), appr:col(/received for approval/), dc:col(/dc department/), cur:col('current status'), doc:col(/document status/), fin:col(/final status/), rem:col('remarks'),
+    /* Vr.74: amounts and invoice details of a payment summary (deductions are positive when taken off) */
+    advRec:col('advance recovery'), retn:col('retention'), dedR:col('recoverable deduction'), dedN:col('non-recoverable deduction'), vatv:col('vat'), advAmt:col('advance amount'), invNo:col('invoice no.'), invDate:col('invoice date')};
   const d = v => { if (v instanceof Date && !isNaN(v)) return new Date(v.getTime() - v.getTimezoneOffset()*6e4 + 432e5).toISOString().slice(0,10); if (typeof v === 'number' && v > 20000 && v < 80000) return new Date(Date.UTC(1899,11,30) + Math.floor(v)*864e5).toISOString().slice(0,10); const s = String(v || '').trim(); return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0,10) : null; };
   /* date columns for each step of the route: [in, out] */
   const steps = [];
@@ -1552,18 +1599,21 @@ function trkRead(X, wb){
     if (!r) return; const no = trkTxt(r[C.no]), cnt = trkTxt(r[C.cnt]); if (!no || !cnt) return;
     const E = []; steps.forEach(([s,a,b]) => [a,b].forEach(k => { if (k >= 0 && trkTxt(r[k]) && !d(r[k])) bad.push({row: hr+3+n, cnt, text: trkTxt(r[k]).slice(0,30)}); })); steps.forEach(([s,a,b,resp]) => { const x = a >= 0 ? d(r[a]) : null; if (!x) return; let y = b >= 0 ? d(r[b]) : null; if (!y && resp != null && num(r[resp]) > 0) y = addD(x, Math.round(num(r[resp]))); E.push({s, in:x, out:y && y >= x ? y : null}); });
     const get = k => C[k] >= 0 ? trkTxt(r[C[k]]) : '';
-    rows.push({row: hr+3+n, no, cnt, E, type:get('type'), rev:get('rev'), vtype:get('vtype'), vendor:get('vendor'), asset:get('asset'), pid:get('pid'), net: num(String(C.net >= 0 ? r[C.net] ?? '' : '').replace(/,/g,'')), gross: num(String(C.gross >= 0 ? r[C.gross] ?? '' : '').replace(/,/g,'')), ref:get('ref'), cur:get('cur'), doc:norm(r[C.doc]), fin:norm(r[C.fin]), rem:get('rem')});
+    rows.push({row: hr+3+n, no, cnt, E, type:get('type'), rev:get('rev'), vtype:get('vtype'), vendor:get('vendor'), asset:get('asset'), pid:get('pid'), net: num(String(C.net >= 0 ? r[C.net] ?? '' : '').replace(/,/g,'')), gross: num(String(C.gross >= 0 ? r[C.gross] ?? '' : '').replace(/,/g,'')), ref:get('ref'), cur:get('cur'), doc:norm(r[C.doc]), fin:norm(r[C.fin]), rem:get('rem'),
+      ...Object.fromEntries(['advRec','retn','dedR','dedN','vatv','advAmt'].map(k => { const t = C[k] >= 0 ? trkTxt(r[C[k]]).replace(/,/g,'') : ''; return [k, t === '' || isNaN(+t) ? null : Math.round(+t * 100) / 100]; })),
+      invNo:get('invNo'), invDate:C.invDate >= 0 ? d(r[C.invDate]) || '' : ''});
   });
   return {ws, rows, bad, C, dates: steps.some(([k,a,b]) => a >= 0 || b >= 0)};
 }
 function trkRecord(x, lines, file){
   const st = D.c.stages, E = x.E.map(e => Object.assign({}, e, {s: Math.min(e.s, st.length-1)})).sort((a,b) => a.s - b.s || a.in.localeCompare(b.in));
   for (let k = 0; k < E.length-1; k++) if (!E[k].out) E[k].out = E[k+1].in >= E[k].in ? E[k+1].in : E[k].in;
-  const m = trkMatch(lines, x.cnt, x.pid), adv = /adv/i.test(x.no), cnt = m ? m.l.no : normCnt(x.cnt);
-  const no = adv ? 'IPC 00' : /^\d+[A-Z]?$/i.test(x.no) ? 'IPC ' + x.no : x.no;
+  const m = trkMatch(lines, x.cnt, x.pid), adv = /adv/i.test(x.no) || /advance/i.test(x.type), cnt = m ? m.l.no : normCnt(x.cnt);
+  const nth = +((/\((\d+)\)\s*$/.exec(x.no) || [])[1] || 1);
+  const no = adv ? 'IPC 00' + (nth > 1 ? ' (' + nth + ')' : '') : /^\d+[A-Z]?$/i.test(x.no) ? 'IPC ' + x.no : x.no;
   const o = {lk: m ? m.lk : cnt + '|?', cnt, pid: m && !/\|\*$/.test(m.lk) ? m.l.pid || '' : x.pid, docType: adv ? 'Advance payment' : /^(payment)?$/i.test(x.type) ? 'Payment' : x.type, no, rev: x.rev && !/^0+$/.test(x.rev) ? x.rev : 'Rev 00',
     vendorType:x.vtype, vendor:x.vendor, asset:x.asset, netVat:x.net, recvRef:x.ref, curStatus:x.cur, notes:x.rem, hist:E, vat:D.c.vat, upd:new Date().toISOString(), created:new Date().toISOString(), src:file, rt:2};
-  const recv = E.find(e => e.s === 2) || E[0]; o.subOn = recv ? recv.in : today(); o.vendSubOn = E[0] ? E[0].in : null;
+  const recv = E.find(e => e.s === 2) || E[0]; o.subOn = recv ? recv.in : x.invDate || today(); /* Vr.74: the invoice date when there are no route dates */ o.vendSubOn = E[0] ? E[0].in : null;
   const at = s => E.filter(e => e.s === s).pop(), ceo = at(st.findIndex(s => s.t === 'approve')), pay = at(st.findIndex(s => s.t === 'pay'));
   if (ceo && ceo.out) o.apprOn = ceo.out;
   const last = E[E.length-1], start = Math.min(num(D.c.startStage), st.length-1), waiting = /waiting for ipc/i.test(x.cur), ipa = /under ipa/i.test(x.cur);
@@ -1578,6 +1628,12 @@ function trkRecord(x, lines, file){
     asPaid(o, pay ? (pay.out || pay.in) : null, o.netVat, 0); }
   else if (x.doc === 'closed') o.done = true;
   if (!adv && x.gross > 0){ o.certInv = x.gross; if (!paid) o.certOn = o.subOn; }
+  const has = v => typeof v === 'number';
+  if (adv){ if (x.advAmt > 0) o.advAmt = x.advAmt; }
+  else { if (has(x.advRec)) o.adv = x.advRec; if (has(x.retn)) o.ret = x.retn; if (has(x.dedR)) o.dedR = x.dedR; if (has(x.dedN)) o.dedN = x.dedN;
+    if (has(x.dedR) || has(x.dedN)) o.ded = Math.round((num(x.dedR) + num(x.dedN)) * 100) / 100; }
+  if (has(x.vatv)) o.vatO = x.vatv;
+  if (x.invNo) o.invNo = x.invNo; if (x.invDate) o.invDate = x.invDate;
   return {o, linked: !!m, unsure: !!(m && m.unsure), paid};
 }
 /* Vr.64: the person importing chooses which information to add or update.
@@ -1598,7 +1654,15 @@ const TF = [
   {k:'ref', l:'Receiving reference', has:T => T.C.ref >= 0, x:['ref'], o:'recvRef'},
   {k:'cur', l:'Current status', has:T => T.C.cur >= 0, x:['cur'], o:'curStatus'},
   {k:'doc', l:'Document status (closed)', has:T => T.C.doc >= 0, x:['doc']},
-  {k:'rem', l:'Remarks', has:T => T.C.rem >= 0, x:['rem'], o:'notes'}
+  {k:'rem', l:'Remarks', has:T => T.C.rem >= 0, x:['rem'], o:'notes'},
+  {k:'advAmt', l:'Advance amount', has:T => T.C.advAmt >= 0, x:['advAmt'], o:'advAmt', money:true, fill:true},
+  {k:'advRec', l:'Advance recovery', has:T => T.C.advRec >= 0, x:['advRec'], o:'adv', money:true, fill:true},
+  {k:'retn', l:'Retention', has:T => T.C.retn >= 0, x:['retn'], o:'ret', money:true, fill:true},
+  {k:'dedR', l:'Recoverable deductions', has:T => T.C.dedR >= 0, x:['dedR'], o:'dedR', money:true, fill:true},
+  {k:'dedN', l:'Non-recoverable deductions', has:T => T.C.dedN >= 0, x:['dedN'], o:'dedN', money:true, fill:true},
+  {k:'vatv', l:'VAT amount', has:T => T.C.vatv >= 0, x:['vatv'], o:'vatO', money:true, fill:true},
+  {k:'invNo', l:'Invoice number', has:T => T.C.invNo >= 0, x:['invNo'], o:'invNo', fill:true},
+  {k:'invDate', l:'Invoice date', has:T => T.C.invDate >= 0, x:['invDate'], o:'invDate', fill:true}
 ];
 /* the file row without the information that was not ticked */
 function trkOnly(x, off){
@@ -1621,6 +1685,7 @@ function trkChanges(T, have){
       else if (f.k === 'dates'){ if (!x.E.length || x.fin === 'paid' || isPaid(old)) return; a = route(old.hist); b = route(n.hist); if (!b) return; same = trkSig(old.hist) === trkSig(n.hist); }
       else if (f.k === 'pid'){ if (!txt(x.pid) || !n.pid) return; a = txt(old.pid); b = txt(n.pid); same = a.toLowerCase() === b.toLowerCase(); }
       else if (f.k === 'doc'){ if (x.doc !== 'closed' || isPaid(old)) return; same = !!old.done; a = same ? 'Closed' : 'Open'; b = 'Closed'; }
+      else if (f.money){ if (typeof x[f.x[0]] !== 'number' || n[f.o] == null) return; const was = old[f.o] == null || old[f.o] === '' ? null : num(old[f.o]); same = was == null ? n[f.o] === 0 : Math.abs(was - n[f.o]) < 0.5; a = was == null ? '' : money(was); b = money(n[f.o]); }
       else { if (!txt(x[f.x[0]])) return; a = txt(old[f.o]); b = txt(n[f.o]); same = f.k === 'type' ? typeName(a) === typeName(b) : a.toLowerCase() === b.toLowerCase(); if (!b) return; }
       const c = count[f.k] = count[f.k] || {same:0, empty:0, differ:0};
       if (same){ c.same++; return; }
@@ -1635,6 +1700,7 @@ function trkApply(old, r, keys){
   const o = JSON.parse(JSON.stringify(old)), n = r.o; ['id','_h','_by','by','updated'].forEach(k => delete o[k]);
   if (keys.has('pid')){ o.pid = n.pid; o.lk = n.lk; o.cnt = n.cnt; }
   TF.forEach(f => { if (f.o && keys.has(f.k)) o[f.o] = n[f.o]; });
+  if (keys.has('dedR') || keys.has('dedN')) o.ded = Math.round((num(o.dedR) + num(o.dedN)) * 100) / 100;
   if (keys.has('net')){ if (o.paidOn && Math.abs(num(o.paidAmt) - num(o.netVat)) < 0.5) o.paidAmt = n.netVat; o.netVat = n.netVat; }
   if (keys.has('dates')){ ['hist','stage','subOn','vendSubOn','apprOn'].forEach(k => o[k] = n[k] ?? null); o.returned = false; o.done = !!n.done; o.rt = 2; }
   if (keys.has('gross')){ o.certInv = r.x.gross; if (!o.hisPaid && !o.certOn) o.certOn = o.subOn || today(); if (o.vat == null) o.vat = D.c.vat; }
@@ -1759,7 +1825,7 @@ async function importTracker(file){
     const {list: changes, count} = trkChanges(T, have), how = {};
     /* by default only missing certified amounts are filled; nothing already in the tool is overwritten */
     const upF = present.filter(f => !f.req && count[f.k]).map(f => { const c = count[f.k], todo = c.empty + c.differ;
-      how[f.k] = {on: f.k === 'gross' && c.empty > 0, mode: f.k === 'gross' && c.empty ? 'empty' : c.differ ? 'replace' : 'empty'};
+      const fill = f.k === 'gross' || !!f.fill; how[f.k] = {on: fill && c.empty > 0, mode: fill && c.empty ? 'empty' : c.differ ? 'replace' : 'empty'};
       return {f, c, todo}; });
     const setField = k => changes.filter(z => z.k === k).forEach(z => z.on = how[k].on && (how[k].mode === 'replace' || z.empty));
     upF.forEach(u => setField(u.f.k));

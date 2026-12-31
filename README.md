@@ -78,4 +78,6 @@ Front end of the Delivery Financial Control Tool, served by GitHub Pages.
 
 `version.json` holds the current published version. Update it together with `index.html` on every release: pages that are open on an older version compare themselves with it and show a "newer version available" banner.
 
+**Vr.74** (31 Dec 2026): payments can be filtered by vendor or contract and grouped by vendor, contract or project, with subtotals and a total. The import also reads advance, retention, deductions, VAT and invoice number and date.
+
 **Vr.71** (31 Dec 2026): certified and net amounts are split into this IPC and to date (certified without VAT; net without and with VAT). An import ends with a report: old and new values, the amounts, an Excel download. Guide updated.
