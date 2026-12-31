@@ -63,6 +63,10 @@ main{padding:22px max(4vw,16px) 60px;max-width:1500px;margin:0 auto}
 .kpi.c{background:var(--cert);color:#fff}.kpi.p{background:var(--paid);color:#fff}
 .kpi.c .l,.kpi.c .s,.kpi.p .l,.kpi.p .s{color:#ffffffd9}
 .kpi.o .v{color:var(--crit)}
+.pkp button.kpi{border:0;font:inherit;text-align:start;cursor:pointer;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;color:inherit;min-width:0}
+.pkp button.kpi.c{color:#fff}.pkp button.kpi:hover{box-shadow:0 0 0 2px var(--cert)}.pkp button.kpi.c:hover{box-shadow:0 0 0 2px var(--fg,#888)}
+.pkp .kpi.w .v,.pkp .kpi.t .v{color:var(--warn,#b86e00)}.pkp .kpi.t .v{white-space:normal;font-size:21px;line-height:1.2;min-height:33px}
+.pkp .go{font-size:12.5px;font-weight:700;margin-top:auto;padding-top:8px}
 .cxg{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}@media(max-width:700px){.cxg{grid-template-columns:minmax(0,1fr)}}
 .cxf{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:0;min-width:0}.cxf legend{font-weight:700;padding:0 6px}
 .cxk{display:flex;align-items:center;gap:10px;padding:5px 0;min-height:40px;cursor:pointer}.cxk input{min-height:auto;width:18px;height:18px}.cxk span:last-child{margin-left:auto}
@@ -215,6 +219,8 @@ body.cr .exf .v,body.cr .exk .v,body.cr .exfl .v{font-family:inherit}
 .fx aside{position:sticky;top:8px;background:var(--sf);border-radius:12px;padding:14px;display:grid;gap:8px;font-size:13.5px}
 .fx aside .dl{margin:0}
 .fsec{grid-column:1/-1;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--cert);font-weight:700;border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
+.dedg{grid-column:span 2;display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;border:1px solid var(--line);border-radius:10px;padding:8px 10px 10px}.dedh{grid-column:1/-1;font-size:13px;font-weight:700}form.f label{align-content:start}.dedn{grid-column:1/-1;color:var(--warn)}
+@media (max-width:620px){.dedg{grid-column:1/-1;grid-template-columns:1fr}}
 .fsec:first-child{border-top:0;padding-top:0;margin-top:0}
 .more{grid-column:1/-1;border:1px solid var(--line);border-radius:10px;padding:4px 14px}.more>summary{cursor:pointer;font-weight:700;color:var(--cert);min-height:40px;display:flex;align-items:center}
 .fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;padding:8px 0 12px}
@@ -423,6 +429,10 @@ th{background:var(--bg)}
 @media(max-width:999px){.ctw{grid-template-columns:minmax(0,1fr)}.ctp{display:none}.ctr.on{border:1px solid var(--line);padding:11px 14px}}
 @media(max-width:700px){.cks{grid-template-columns:1fr 1fr;gap:8px}.csm.w{grid-column:span 2}.ctr{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px}.ctr .prg{grid-column:1}.ctr .st{grid-column:2}}
 .sdrow{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}.sdrow>div{min-width:0;overflow-wrap:anywhere}.sdrow .btn{flex:none}.sdpath{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 4px}.sdman{margin-top:14px}.sdman summary{cursor:pointer;font-weight:600}@media (max-width:600px){.sdcmp{font-size:12px}.sdcmp th,.sdcmp td{padding:6px 3px}.sdcmp .num{white-space:nowrap}.sdcmp th:nth-child(4),.sdcmp td:nth-child(4){display:none}}
+.tsec{margin:0 0 12px}.thd{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px}.tl{background:none;border:0;padding:0;color:var(--cert);font-weight:700;cursor:pointer;font-size:13px}
+.tck{width:18px;height:18px;min-height:0}.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}.tfl{display:flex;align-items:center;gap:9px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:8px 11px;margin:0;cursor:pointer}.tfl em{margin-left:auto;font-style:normal;font-size:11px;color:var(--mut)}
+@media (max-width:520px){.tsec table th,.tsec table td{padding:6px 3px;font-size:12px;white-space:normal}.tsec table select{font-size:12px;padding:4px 2px;min-height:34px;max-width:100px}}
+.tpick{list-style:none;padding:0;margin:8px 0 0;max-height:280px;overflow:auto}.tpick label{display:flex;gap:8px;align-items:center;margin:4px 0;font-weight:500}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -455,7 +465,7 @@ th{background:var(--bg)}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.63';
+const VERSION = 'Vr.67';
 const PV = '21.1'; /* version of the contract-line parser: the administrator's page re-publishes the lines for restricted users when it changes */
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
@@ -823,9 +833,9 @@ function tileLists(ipcs){
   return {open, late: open.filter(i=>i.status==='Overdue'), ret: open.filter(i=>i.returned), appr: open.filter(i=>i.final==='Approved'),
     beyond: open.filter(i=>i.revSt==='Beyond period'), paid: ipcs.filter(i => i.paidOn && i.paidOn.slice(0,7)===td.slice(0,7))};
 }
-function tileDetails(key, title, ipcs){
+function tileDetails(key, title, ipcs, given){
   const paid = key==='paid', amt = i => paid ? num(i.paidAmt) || i.sv : i.sv;
-  const list = tileLists(ipcs)[key].slice().sort((a,b) => paid ? String(b.paidOn).localeCompare(String(a.paidOn)) : b.days - a.days);
+  const list = (given || tileLists(ipcs)[key]).slice().sort((a,b) => paid ? String(b.paidOn).localeCompare(String(a.paidOn)) : b.days - a.days);
   const rows = list.map(i => `<tr data-ipc="${esc(i.id)}" tabindex="0" style="cursor:pointer"><td><b>${esc(i.no)}</b><div class="mut sm">${esc(i.cno)}</div></td><td>${esc(i.vend)}<div class="mut sm">${esc(i.proj||'')}</div></td>
     <td>${paid ? 'Paid '+fD(i.paidOn) : esc(i.where)}</td>${paid?'':`<td class="num"><b${i.status==='Overdue'?' style="color:var(--crit)"':''}>${i.days}</b></td>`}<td class="num">${fF(amt(i))}</td></tr>`).join('');
   drawer(`<h2 style="margin:0">${esc(title)}</h2><p class="mut sm" style="margin:4px 0 0">${list.length} payment${list.length===1?'':'s'} · SAR ${fF(sum(list, amt))} net · click one to open it</p>`,
@@ -1269,6 +1279,21 @@ function deptStats(ipcs){
     const avg = done.length ? done.reduce((a,b)=>a+b,0)/done.length : null, within = done.filter(d=>!s.d||d<=s.d).length;
     return {s, k, n:done.length, avg, max:done.length?Math.max(...done):null, pct:done.length?within/done.length*100:null, held:held.length, late:held.filter(i=>i.status==='Overdue').length}; });
 }
+/* Vr.66: the payment cards summarise the payments still in progress */
+function payStats(open, appr, ds){
+  const age = i => Math.max(0, dd(i.subOn || i.since || today(), today())), one = n => n===1 ? '' : 's', M = a => 'SAR '+fM1(sum(a,'sv'))+' M';
+  const late = open.filter(i=>i.status==='Overdue'), over = late.reduce((m,i)=>Math.max(m, i.days - num(i.stg.d)), 0);
+  const holds = ds.map(x => ({x, l: open.filter(i=>!i.returned && !i.pend && num(i.stage)===x.k)})).concat({x:{s:{n:'Delivery Dept. to submit', d:0}}, l: open.filter(i=>!i.returned && i.pend)}).filter(h=>h.l.length).sort((a,b)=>b.l.length-a.l.length || sum(b.l,'sv')-sum(a.l,'sv'));
+  const top = holds[0], avg = top ? Math.round(top.l.reduce((a,i)=>a+i.days,0)/top.l.length) : 0;
+  const ret = open.filter(i=>i.returned), rev = ret.filter(i=>i.retFrom>=0).length, unpaid = appr.filter(i=>i.payLate).length;
+  return [
+    {cls:'', l:'In progress (SAR)', v:fmt(sum(open,'sv')), a:open.length+' payment'+one(open.length)+(appr.length?', '+appr.length+' of them approved':''), b:open.length?'Average '+Math.round(open.reduce((a,i)=>a+age(i),0)/open.length)+' days since received · oldest '+Math.max(...open.map(age)):'Nothing in progress', list:open},
+    {cls:late.length?'o':'', l:'Past the department target', v:late.length+' of '+open.length, a:M(late)+' held up', b:late.length?'Longest: '+over+' day'+one(over)+' over target':'All within target', list:late},
+    {cls:'t', l:'Biggest hold-up', v:top?top.x.s.n:'None', a:top?top.l.length+' payment'+one(top.l.length)+' · '+M(top.l):'No payment is waiting at a step', b:top?'Average '+avg+' day'+one(avg)+(num(top.x.s.d)?' against a '+top.x.s.d+'-day target':' at this step'):'', list:top?top.l:[]},
+    {cls:ret.length?'w':'', l:'Returned, being corrected', v:String(ret.length), a:M(ret), b:ret.length?rev+' in revision · '+(ret.length-rev)+' with the vendor':'Nothing returned', list:ret},
+    {cls:'c', l:'Approved, awaiting payment (SAR)', v:fmt(sum(appr,'sv')), a:appr.length+' payment'+one(appr.length), b:unpaid?unpaid+' unpaid past '+D.c.payTerm+' days':'None past '+D.c.payTerm+' days', list:appr}];
+}
+const payCards = PC => PC.map((c,n) => `<button type="button" class="kpi ${c.cls}" data-pk="${n}"><div class="l">${esc(c.l)}</div><div class="v">${esc(c.v)}</div><div class="s">${esc(c.a)}</div><div class="s">${esc(c.b)}</div><div class="go">View details ›</div></button>`).join('');
 function vIpcs(m){
   const all = D.ipcs.filter(ipcPass);
   const flt = {open:i=>!i.done&&!i.paidOn, over:i=>i.status==='Overdue'||i.payLate, appr:i=>i.final==='Approved', ret:i=>i.returned&&!i.paidOn, paid:i=>!!i.paidOn||i.done, all:()=>true};
@@ -1276,10 +1301,10 @@ function vIpcs(m){
   if (IS.q){ const q=IS.q.toLowerCase(); ls = ls.filter(i => [i.no,i.cno,i.proj,i.vend,i.pid,i.recvRef,i.curStatus].some(x=>String(x||'').toLowerCase().includes(q))); }
   ls.sort((a,b)=>String(b.subOn||'').localeCompare(String(a.subOn||'')));
   const open = all.filter(flt.open), st = D.c.stages, appr = all.filter(flt.appr), paid = all.filter(i=>isPaid(i));
-  const ds = deptStats(all);
+  const ds = deptStats(all), PC = payStats(open, appr, ds);
   m.innerHTML = `<div class="head"><div><h1>${open.length} payments in the approval route, SAR ${fmt(sum(open,'sv'))}</h1><p class="mut">${esc(scopeText())} · net amounts with VAT · ${all.filter(flt.over).length} overdue or paid late</p></div>
     <div class="acts" style="margin:0">${can('ipcAdd')?'<button class="btn pri" id="nipc" type="button">New payment</button>':''}${S.canWrite&&can('flow')&&open.length?'<button class="btn" id="bmv" type="button">Move several</button>':''}${can('imp')?'<label class="btn" style="display:inline-flex;align-items:center">Import payments tracker<input type="file" accept=".xlsx,.xlsm,.xls" id="impT" hidden></label>':''}${can('xl')?'<button class="btn" id="expT" type="button">Export payments tracker</button>':''}</div></div>
-  <div class="kpis">${kpi('','In the approval route','SAR '+fmt(sum(open,'sv')),open.length+' payments')}${kpi('c','Approved by CEO, awaiting payment','SAR '+fmt(sum(appr,'sv')),appr.length+' payments')}${kpi('p','Paid','SAR '+fmt(sum(paid,i=>i.sv)),paid.length+' payments')}${kpi('o','Held past the department target',String(open.filter(i=>i.status==='Overdue').length),'payments · '+all.filter(i=>i.payLate).length+' approved but unpaid past '+D.c.payTerm+' days')}</div>
+  <div class="kpis pkp">${payCards(PC)}</div>
   <section class="card" style="margin-bottom:18px"><h2>Where each payment is today, and for how long</h2><div class="legend"><span>One column per step of the KEC route, left to right, with its number of IPCs on top. Days at that step against its target; black tick = target. The bar under each step is green on target, red past target, grey empty. Click a card for its route.</span></div>
    ${open.length?`<div class="scroll">${boardHtml(open)}</div>`:'<p class="mut">No open payments.</p>'}</section>
   <section class="card" style="margin-bottom:18px"><h2>Time elapsed by department</h2><div class="scroll"><table><thead><tr><th>Department</th><th class="num">Target</th><th class="num">Average</th><th class="num">Longest</th><th class="num">Within target</th></tr></thead><tbody>
@@ -1298,6 +1323,7 @@ function vIpcs(m){
   const bm = m.querySelector('#bmv'); if (bm) bm.onclick = () => batchForm();
   const it = m.querySelector('#impT'); if (it) it.onchange = async () => { const f = it.files[0]; it.value=''; if (f) await importTracker(f); };
   const ex = m.querySelector('#expT'); if (ex) ex.onclick = () => exportTracker();
+  m.querySelectorAll('[data-pk]').forEach(x => x.onclick = () => { const c = PC[x.dataset.pk]; tileDetails('card', c.l.replace(' (SAR)',''), all, c.list); });
 }
 function lineOpts(){ return '<datalist id="lkopts">'+D.opts.map(o=>`<option value="${esc(o.lab)}"></option>`).join('')+'</datalist>'; }
 const selOpts = (arr, cur) => { const a = arr.slice(); if (cur && !a.includes(cur)) a.push(cur); return a.map(x=>`<option ${x===cur?'selected':''}>${esc(x)}</option>`).join(''); };
@@ -1527,7 +1553,7 @@ function trkRead(X, wb){
     const get = k => C[k] >= 0 ? trkTxt(r[C[k]]) : '';
     rows.push({row: hr+3+n, no, cnt, E, type:get('type'), rev:get('rev'), vtype:get('vtype'), vendor:get('vendor'), asset:get('asset'), pid:get('pid'), net: num(String(C.net >= 0 ? r[C.net] ?? '' : '').replace(/,/g,'')), gross: num(String(C.gross >= 0 ? r[C.gross] ?? '' : '').replace(/,/g,'')), ref:get('ref'), cur:get('cur'), doc:norm(r[C.doc]), fin:norm(r[C.fin]), rem:get('rem')});
   });
-  return {ws, rows, bad};
+  return {ws, rows, bad, C, dates: steps.some(([k,a,b]) => a >= 0 || b >= 0)};
 }
 function trkRecord(x, lines, file){
   const st = D.c.stages, E = x.E.map(e => Object.assign({}, e, {s: Math.min(e.s, st.length-1)})).sort((a,b) => a.s - b.s || a.in.localeCompare(b.in));
@@ -1553,6 +1579,70 @@ function trkRecord(x, lines, file){
   if (!adv && x.gross > 0){ o.certInv = x.gross; if (!paid) o.certOn = o.subOn; }
   return {o, linked: !!m, unsure: !!(m && m.unsure), paid};
 }
+/* Vr.64: the person importing chooses which information to add or update.
+   req = identifies the payment, so it is always added. */
+const TF = [
+  {k:'cnt', l:'CNT NO.', has:T => true, req:true},
+  {k:'no', l:'Payment No.', has:T => true, req:true},
+  {k:'rev', l:'Revision', has:T => T.C.rev >= 0, req:true},
+  {k:'net', l:'Net amount with VAT', has:T => T.C.net >= 0, x:['net']},
+  {k:'gross', l:'Gross Certified', has:T => T.C.gross >= 0, x:['gross']},
+  {k:'paid', l:'Final status (paid)', has:T => T.C.fin >= 0, x:['fin']},
+  {k:'dates', l:'Approval route dates and current step', has:T => T.dates, x:['E']},
+  {k:'pid', l:'Project ID', has:T => T.C.pid >= 0, x:['pid']},
+  {k:'vendor', l:'Vendor name', has:T => T.C.vendor >= 0, x:['vendor'], o:'vendor'},
+  {k:'asset', l:'Project name', has:T => T.C.asset >= 0, x:['asset'], o:'asset'},
+  {k:'type', l:'Document type', has:T => T.C.type >= 0, x:['type'], o:'docType'},
+  {k:'vtype', l:'Vendor type', has:T => T.C.vtype >= 0, x:['vtype'], o:'vendorType'},
+  {k:'ref', l:'Receiving reference', has:T => T.C.ref >= 0, x:['ref'], o:'recvRef'},
+  {k:'cur', l:'Current status', has:T => T.C.cur >= 0, x:['cur'], o:'curStatus'},
+  {k:'doc', l:'Document status (closed)', has:T => T.C.doc >= 0, x:['doc']},
+  {k:'rem', l:'Remarks', has:T => T.C.rem >= 0, x:['rem'], o:'notes'}
+];
+/* the file row without the information that was not ticked */
+function trkOnly(x, off){
+  const y = Object.assign({}, x);
+  TF.forEach(f => { if (off.has(f.k)) (f.x || []).forEach(p => y[p] = p === 'E' ? [] : p === 'net' || p === 'gross' ? 0 : ''); });
+  return y;
+}
+const trkSig = h => (h || []).filter(e => e.in && !e.pend).map(e => e.s + ':' + e.in + ':' + (e.out || '')).join('|');
+/* every difference between payments already in the tool and the file; an empty file cell is never a difference */
+function trkChanges(T, have){
+  const list = [], count = {}, st = D.c.stages, byId = new Map(D.ipcs.map(i => [i.id, i]));
+  const txt = v => String(v ?? '').trim(), money = v => 'SAR ' + fF(v);
+  const route = h => { const e = (h || []).filter(z => z.in && !z.pend).pop(); return e ? (st[e.s] || {}).n + ', ' + fD(e.in) : ''; };
+  have.forEach(r => { const old = S.ipcs[r.id]; if (!old) return; const n = r.o, x = r.x, now = byId.get(r.id) || old;
+    TF.filter(f => !f.req && f.has(T)).forEach(f => {
+      let a = '', b = '', same = false;
+      if (f.k === 'net'){ if (!(x.net > 0)) return; a = num(old.netVat) ? money(old.netVat) : ''; b = money(n.netVat); same = Math.abs(num(old.netVat) - n.netVat) < 0.5; }
+      else if (f.k === 'gross'){ if (!(x.gross > 0) || isAdv(old)) return; const v = num(old.certInv) || (isCertd(now) ? num(now.certThis) : 0); a = v ? money(v) : ''; b = money(x.gross); same = v > 0 && Math.abs(v - x.gross) < 0.5; }
+      else if (f.k === 'paid'){ if (x.fin !== 'paid') return; same = isPaid(old); a = same ? 'Paid' : 'Not paid'; b = 'Paid' + (n.paidOn ? ' ' + fD(n.paidOn) : ''); }
+      else if (f.k === 'dates'){ if (!x.E.length || x.fin === 'paid' || isPaid(old)) return; a = route(old.hist); b = route(n.hist); if (!b) return; same = trkSig(old.hist) === trkSig(n.hist); }
+      else if (f.k === 'pid'){ if (!txt(x.pid) || !n.pid) return; a = txt(old.pid); b = txt(n.pid); same = a.toLowerCase() === b.toLowerCase(); }
+      else if (f.k === 'doc'){ if (x.doc !== 'closed' || isPaid(old)) return; same = !!old.done; a = same ? 'Closed' : 'Open'; b = 'Closed'; }
+      else { if (!txt(x[f.x[0]])) return; a = txt(old[f.o]); b = txt(n[f.o]); same = f.k === 'type' ? typeName(a) === typeName(b) : a.toLowerCase() === b.toLowerCase(); if (!b) return; }
+      const c = count[f.k] = count[f.k] || {same:0, empty:0, differ:0};
+      if (same){ c.same++; return; }
+      c[a ? 'differ' : 'empty']++;
+      list.push({r, id:r.id, k:f.k, l:f.l, a, b, empty:!a, on:false});
+    });
+  });
+  return {list, count};
+}
+/* writes only the ticked differences into a copy of the payment already in the tool */
+function trkApply(old, r, keys){
+  const o = JSON.parse(JSON.stringify(old)), n = r.o; ['id','_h','_by','by','updated'].forEach(k => delete o[k]);
+  if (keys.has('pid')){ o.pid = n.pid; o.lk = n.lk; o.cnt = n.cnt; }
+  TF.forEach(f => { if (f.o && keys.has(f.k)) o[f.o] = n[f.o]; });
+  if (keys.has('net')){ if (o.paidOn && Math.abs(num(o.paidAmt) - num(o.netVat)) < 0.5) o.paidAmt = n.netVat; o.netVat = n.netVat; }
+  if (keys.has('dates')){ ['hist','stage','subOn','vendSubOn','apprOn'].forEach(k => o[k] = n[k] ?? null); o.returned = false; o.done = !!n.done; o.rt = 2; }
+  if (keys.has('gross')){ o.certInv = r.x.gross; if (!o.hisPaid && !o.certOn) o.certOn = o.subOn || today(); if (o.vat == null) o.vat = D.c.vat; }
+  if (keys.has('paid') && !isPaid(o)){
+    o.prevTrack = {done:!!o.done, returned:!!o.returned, stage:o.stage, hist:o.hist, paidOn:null, paidAmt:null, apprOn:o.apprOn || null, certOn:o.certOn || null, certCum:o.certCum ?? null};
+    asPaid(o, n.paidOn || null, num(o.netVat), 0); }
+  if (keys.has('doc')) o.done = true;
+  o.upd = new Date().toISOString(); return o;
+}
 let trkBusy = false;
 const trkLeave = e => { e.preventDefault(); e.returnValue = ''; };
 async function importTracker(file){
@@ -1566,49 +1656,86 @@ async function importTracker(file){
     const existing = {}; Object.entries(S.ipcs).forEach(([id,i]) => existing[trkKey(i)] = id);
     const best = new Map(), dups = [];
     T.rows.forEach(x => { const R = trkRecord(x, lines, file.name), k = trkKey(R.o), was = best.get(k);
-      R.row = x.row; R.id = existing[k] || null;
+      R.row = x.row; R.x = x; R.id = existing[k] || null;
       if (!was){ best.set(k, R); return; }
       const rank = a => (a.paid ? 100 : 0) + a.o.stage*4 + (a.o.netVat > 0 ? 2 : 0) + a.o.hist.length/100;
       const keep = rank(R) >= rank(was) ? R : was, drop = keep === R ? was : R; best.set(k, keep); dups.push({drop, keep}); });
     const all = [...best.values()], fresh = all.filter(r => !r.id), have = all.filter(r => r.id);
-    certRun(all.map(r => r.o)); all.forEach(r => delete r.o.certPrev);
-    const addCert = have.filter(r => { const old = S.ipcs[r.id]; return old && r.o.certInv && !isAdv(old) && !num(old.certInv) && !num(old.certCum); });
+    const present = TF.filter(f => f.has(T)), off = new Set(), skip = new Set();
+    const {list: changes, count} = trkChanges(T, have), how = {};
+    /* by default only missing certified amounts are filled; nothing already in the tool is overwritten */
+    const upF = present.filter(f => !f.req && count[f.k]).map(f => { const c = count[f.k], todo = c.empty + c.differ;
+      how[f.k] = {on: f.k === 'gross' && c.empty > 0, mode: f.k === 'gross' && c.empty ? 'empty' : c.differ ? 'replace' : 'empty'};
+      return {f, c, todo}; });
+    const setField = k => changes.filter(z => z.k === k).forEach(z => z.on = how[k].on && (how[k].mode === 'replace' || z.empty));
+    upF.forEach(u => setField(u.f.k));
+    const desc = c => [c.empty ? c.empty + ' empty in the tool' : '', c.differ ? c.differ + ' differ' : ''].filter(Boolean).join(', ') || c.same + ' same';
     if (!all.length){ toast('No payment rows found.'); return; }
     const name = r => esc(r.o.no) + ' · ' + esc(r.o.cnt.trim());
     const list = (title, a, f) => a.length ? `<details class="box"${a.length <= 6 ? ' open' : ''}><summary style="cursor:pointer;font-weight:700">${title} (${a.length})</summary><ul class="sm" style="margin:8px 0 0">${a.map(x => '<li>' + f(x) + '</li>').join('')}</ul></details>` : '';
     const paid = fresh.filter(r => r.paid), open = fresh.filter(r => !r.paid), total = a => fF(a.reduce((t,r) => t + r.o.netVat, 0));
     const stepName = r => r.o.done ? 'closed' : r.o.hist.some(e => e.pend) ? 'to go to ' + D.c.stages[r.o.stage].n : D.c.stages[r.o.stage].n;
     drawer(`<h2 style="color:#fff">Check before importing</h2><div class="sm" style="color:#cfe2df">${esc(file.name)} · sheet “${esc(T.ws)}”</div>`, `
-      <dl class="dl">${[['New payments', fresh.length], ['Open, tracked', open.length + ' · SAR ' + total(open)], ['Paid, record only', paid.length + ' · SAR ' + total(paid)], ['Skipped', have.length + ' in the tool, ' + dups.length + ' repeated']].map(([k,v]) => `<div><dt>${k}</dt><dd>${esc(String(v))}</dd></div>`).join('')}</dl>
-      ${list('Already in the tool: kept as they are', have, r => name(r) + ' (row ' + r.row + ')')}
+      <dl class="dl">${[['New payments', fresh.length], ['Already in the tool', have.length + (dups.length ? ' · ' + dups.length + ' repeated rows' : '')], ['Open, tracked', open.length + ' · SAR ' + total(open)], ['Paid, record only', paid.length + ' · SAR ' + total(paid)]].map(([k,v]) => `<div><dt>${k}</dt><dd>${esc(String(v))}</dd></div>`).join('')}</dl>
+      <div class="sm mut" style="margin:-4px 0 10px">${present.length} columns read · Tool ${VERSION}</div>
+      ${have.length ? `<section class="box tsec" id="tsec1"><div class="thd"><b>1. Already in the tool (${have.length}): what to update</b>${upF.some(u => u.todo) ? '<span><button type="button" class="tl" data-all="u1">Select all</button> · <button type="button" class="tl" data-all="u0">Clear all</button></span>' : ''}</div>
+        <p class="sm mut">Only ticked items change. An empty cell in the file never erases what is in the tool.</p>
+        ${upF.length ? `<div style="overflow:auto"><table><thead><tr><th></th><th>Information</th><th>Compared with the tool</th><th>How</th></tr></thead><tbody>${upF.map(u => `<tr${u.todo ? '' : ' class="mut"'}><td><input type="checkbox" class="tck" data-uf="${u.f.k}" aria-label="Update ${esc(u.f.l)}" ${u.todo ? '' : 'disabled'}></td><td><b>${esc(u.f.l)}</b></td><td>${esc(desc(u.c))}</td><td>${u.todo ? `<select data-um="${u.f.k}" aria-label="How to update ${esc(u.f.l)}">${u.c.empty ? `<option value="empty" ${how[u.f.k].mode === 'empty' ? 'selected' : ''}>Fill empty only</option>` : ''}<option value="replace" ${how[u.f.k].mode === 'replace' ? 'selected' : ''}>Replace</option></select>` : '–'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="sm">The file has nothing to compare for these payments.</p>'}
+        ${changes.length ? `<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700">Review payment by payment (${changes.length})</summary><div style="overflow:auto;max-height:340px"><table><thead><tr><th></th><th>Payment</th><th>Information</th><th>In the tool</th><th>In the file</th></tr></thead><tbody>${changes.map((z,k) => `<tr><td><input type="checkbox" class="tck" data-uc="${k}" aria-label="Change ${esc(z.l)}"></td><td>${name(z.r)}</td><td>${esc(z.l)}</td><td>${z.a ? esc(z.a) : '<span class="mut">empty</span>'}</td><td><b>${esc(z.b)}</b></td></tr>`).join('')}</tbody></table></div></details>` : ''}
+      </section>` : ''}
+      ${fresh.length ? `<section class="box tsec"><div class="thd"><b>${have.length ? 2 : 1}. New payments (${fresh.length}): what to add</b><span><button type="button" class="tl" data-all="n1">Select all</button> · <button type="button" class="tl" data-all="n0">Clear all</button></span></div>
+        <p class="sm mut">CNT and payment number are always added because they identify the payment. Untick the rest as needed.</p>
+        <div class="tgrid">${present.map(f => `<label class="tfl"><input type="checkbox" class="tck" data-nf="${f.k}" checked ${f.req ? 'disabled' : ''}><span>${esc(f.l)}</span>${f.req ? '<em>always</em>' : ''}</label>`).join('')}</div>
+        <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Choose which new payments to add (<span id="tnc">${fresh.length}</span> of ${fresh.length})</summary><ul class="sm tpick">${fresh.map((r,k) => `<li><label><input type="checkbox" class="tck" data-nr="${k}" checked> ${name(r)} · SAR ${fF(r.o.netVat)} · ${r.paid ? 'paid' : esc(stepName(r))}</label></li>`).join('')}</ul></details>
+      </section>` : ''}
       ${list('Repeated rows: the more advanced one is used', dups, x => name(x.drop) + ': row ' + x.drop.row + ' skipped, row ' + x.keep.row + ' used')}
       ${list('No matching contract', fresh.filter(r => !r.linked), r => name(r) + ' · ' + esc(r.o.vendor) + ' (row ' + r.row + ')')}
       ${list('Contract has several lines: check the project', fresh.filter(r => r.unsure), r => name(r) + ' (row ' + r.row + ')')}
       ${list('Contract hidden by the filter in Settings', fresh.filter(r => r.linked && !shown.has(r.o.cnt)), r => name(r) + ' · ' + esc(r.o.vendor))}
       ${list('No amount in the file', fresh.filter(r => !(r.o.netVat > 0)), r => name(r) + ' (row ' + r.row + ')')}
       ${list('Cells that are not dates: ignored', T.bad, b => 'Row ' + b.row + ' · ' + esc(b.cnt) + ': “' + esc(b.text) + '”')}
-      ${list('Already in the tool without a certified amount', addCert, r => name(r) + ' · SAR ' + fF(r.o.certInv) + ' (row ' + r.row + ')')}
-      ${addCert.length ? '<p><label class="chk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tcert" style="width:auto" checked> Add the gross certified to these ' + addCert.length + ' payments. Nothing else in them changes.</label></p>' : ''}
-      ${list('All new payments', fresh, r => name(r) + ' · SAR ' + fF(r.o.netVat) + ' · ' + (r.paid ? 'paid' : esc(stepName(r))))}
-      ${have.length ? '<p><label class="chk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tup" style="width:auto"> Also replace the ' + have.length + ' already in the tool with the file’s version</label></p>' : ''}
       <p class="sm mut" id="tprog" role="status"></p>
       <div class="acts"><button class="btn pri" type="button" id="tgo">Import</button><button class="btn" type="button" id="tno">Cancel</button></div>`, true);
-    $('#tno').onclick = closeDr;
     let job = null, done = new Set();
+    const q = a => [...$('#dbody').querySelectorAll(a)];
+    const picked = () => ({add: fresh.filter((r,k) => !skip.has(k)), upd: new Set(changes.filter(z => z.on).map(z => z.id))});
+    const sync = () => {
+      upF.forEach(u => { const c = q(`[data-uf="${u.f.k}"]`)[0]; if (!c || !u.todo) return; const mine = changes.filter(z => z.k === u.f.k), n = mine.filter(z => z.on).length;
+        const full = how[u.f.k].mode === 'replace' ? mine.length : u.c.empty;
+        c.checked = n > 0 && n >= full; c.indeterminate = n > 0 && n < full; });
+      q('[data-uc]').forEach(c => c.checked = changes[+c.dataset.uc].on);
+      q('[data-nf]').forEach(c => { if (!c.disabled) c.checked = !off.has(c.dataset.nf); });
+      q('[data-nr]').forEach(c => c.checked = !skip.has(+c.dataset.nr));
+      const p = picked(), nc = $('#tnc'); if (nc) nc.textContent = p.add.length;
+      $('#tgo').textContent = 'Import ' + p.add.length + ' new' + (have.length ? ', update ' + p.upd.size : '');
+      $('#tgo').disabled = !p.add.length && !p.upd.size;
+    };
+    q('[data-uf]').forEach(c => c.onchange = () => { const k = c.dataset.uf; how[k].on = c.checked;
+      /* ticking a field that has nothing empty to fill means replace */
+      if (c.checked && how[k].mode === 'empty' && !count[k].empty){ how[k].mode = 'replace'; q(`[data-um="${k}"]`)[0].value = 'replace'; }
+      setField(k); sync(); });
+    q('[data-um]').forEach(c => c.onchange = () => { const k = c.dataset.um; how[k].mode = c.value; how[k].on = true; setField(k); sync(); });
+    q('[data-uc]').forEach(c => c.onchange = () => { changes[+c.dataset.uc].on = c.checked; sync(); });
+    q('[data-nf]').forEach(c => c.onchange = () => { c.checked ? off.delete(c.dataset.nf) : off.add(c.dataset.nf); sync(); });
+    q('[data-nr]').forEach(c => c.onchange = () => { c.checked ? skip.delete(+c.dataset.nr) : skip.add(+c.dataset.nr); sync(); });
+    q('[data-all]').forEach(c => c.onclick = () => { const [w, on] = [c.dataset.all[0], c.dataset.all[1] === '1'];
+      if (w === 'u') upF.filter(u => u.todo).forEach(u => { how[u.f.k] = {on, mode: on ? 'replace' : how[u.f.k].mode}; q(`[data-um="${u.f.k}"]`)[0].value = how[u.f.k].mode; setField(u.f.k); });
+      else { off.clear(); if (!on) present.filter(f => !f.req).forEach(f => off.add(f.k)); }
+      sync(); });
+    sync();
+    $('#tno').onclick = closeDr;
     $('#tgo').onclick = async () => {
       if (trkBusy) return;
       if (!job){
-        const upd = $('#tup') && $('#tup').checked ? have.filter(r => !(S.ipcs[r.id] || {}).hisPaid) : [];
-        job = {add: fresh.map(r => [uid(), r.o]), upd: upd.map(r => [r.id, Object.assign(r.o, {created: (S.ipcs[r.id] || {}).created || r.o.created})])};
-        if ($('#tcert') && $('#tcert').checked){ const full = new Set(job.upd.map(u => u[0]));
-          addCert.filter(r => !full.has(r.id)).forEach(r => { const o = Object.assign({}, S.ipcs[r.id]); ['id','_h','_by','by','updated'].forEach(k => delete o[k]);
-            o.certInv = r.o.certInv; if (!o.hisPaid && !o.certOn) o.certOn = o.subOn || today(); if (o.vat == null) o.vat = D.c.vat; o.upd = new Date().toISOString(); job.upd.push([r.id, o]); }); }
+        const p = picked();
+        job = {add: p.add.map(r => [uid(), off.size ? trkRecord(trkOnly(r.x, off), lines, file.name).o : r.o]),
+          upd: have.filter(r => p.upd.has(r.id) && S.ipcs[r.id]).map(r => [r.id, trkApply(S.ipcs[r.id], r, new Set(changes.filter(z => z.on && z.id === r.id).map(z => z.k)))])};
         if (!job.add.length && !job.upd.length){ job = null; toast('Nothing new to import.'); return; }
         actLog('import', 'Payments tracker: ' + file.name + ' (' + (job.add.length + job.upd.length) + ' payments)');
       }
       const btn = $('#tgo'), no = $('#tno'), prog = $('#tprog'), total = job.add.length + job.upd.length;
       const say = t => { prog.textContent = t; };
-      trkBusy = true; btn.disabled = true; no.disabled = true; if ($('#tup')) $('#tup').disabled = true; addEventListener('beforeunload', trkLeave);
+      trkBusy = true; btn.disabled = true; no.disabled = true; $('#dbody').querySelectorAll('input,select,.tl').forEach(x => x.disabled = true); addEventListener('beforeunload', trkLeave);
       try{
         await trkSave(job, done, say);
         closeDr(); toast(total + ' payments imported'); schedule();
@@ -1852,6 +1979,10 @@ function expandNew(){
 }
 const ck = (cls, t) => `<div class="ck ${cls}"><span aria-hidden="true">${cls==='bad'?'✕':cls==='wn'?'!':cls==='ok'?'✓':'•'}</span><span>${t}</span></div>`;
 const fsec = t => `<div class="fsec">${esc(t)}</div>`;
+/* Vr.65: deductions are entered as recoverable and non-recoverable; i.ded stays the total.
+   An amount saved before the split has no type, so it is kept until someone enters one. */
+const unsplitDed = i => num(i.ded) !== 0 && i.dedR == null && i.dedN == null;
+const dedTotal = (i, fd) => !fd.dedR && !fd.dedN && unsplitDed(i) ? num(i.ded) : Math.round((num(fd.dedR) + num(fd.dedN)) * 100) / 100;
 const uniqOf = k => [...new Set(rawLines().map(l => l[k]).filter(Boolean))].sort();
 const linkOk = u => !u || /^https?:\/\/\S+$/i.test(u.trim());
 function lineFor(lk){ if (!lk) return null; if (D.byLk[lk]) return D.byLk[lk];
@@ -1999,7 +2130,10 @@ function ipcForm(i){
     <label>Gross this IPC<input name="thisG" class="auto" readonly tabindex="-1"></label>
     <label>Retention<input name="ret" type="number" step="0.01" value="${esc(i.ret??'')}"><span class="ed" data-ed="ret"></span></label>
     <label>Advance recovery<input name="adv" type="number" step="0.01" value="${esc(i.adv??'')}"><span class="ed" data-ed="adv"></span></label>
-    <label>Other deductions<input name="ded" type="number" step="0.01" value="${esc(i.ded??'')}"></label>
+    <div class="dedg" id="dedg"><div class="dedh">Deductions</div>
+      <label>Recoverable deductions<input name="dedR" type="number" step="0.01" value="${esc(i.dedR??'')}"></label>
+      <label>Non-recoverable deductions<input name="dedN" type="number" step="0.01" value="${esc(i.dedN??'')}"></label>
+      ${unsplitDed(i) ? `<div class="sm dedn">SAR ${fF(i.ded)} was recorded before this split. It stays as it is until you enter it in one or both cells above.</div>` : ''}</div>
     <label>Net before VAT<input name="net" class="auto" readonly tabindex="-1"></label>
     <label><span>VAT (${esc(i.vat ?? c.vat)}%)</span><input name="vatAmt" type="number" step="0.01" value="${esc(i.vatO??'')}"><span class="ed" data-ed="vatAmt"></span></label>
     <label>Invoice amount with VAT<input name="netVat" type="number" step="0.01" value="${esc(i.netVat??'')}"><span class="ed" data-ed="netVat"></span></label>
@@ -2055,7 +2189,7 @@ function ipcForm(i){
       if (isNew){ const nos = D.ipcs.filter(y => y.lk===lk || (y.cno===l.no)).map(ipcNo); f.no.value = 'IPC '+((nos.length ? Math.max(...nos) : 0)+1); if (l.vt) f.vendorType.value = l.vt; fd = Object.fromEntries(new FormData(f)); } }
     const before = his() ? D.ipcs.filter(y => y.id!==i.id && y.lk===lk && isCertd(y) && ipcNo(y) < ipcNo({no:fd.no})).reduce((m,y) => Math.max(m, num(y.certCum)), 0) : x && !isAdv(x) ? (isCertd(x) ? x.prevCert : (l ? l.certRaw : 0)) : (l ? l.certRaw : 0);
     const adv = advOn();
-    ['grossCum','prev','thisG','ret','adv','ded'].forEach(k => f.elements[k].closest('label').style.display = adv ? 'none' : '');
+    ['grossCum','prev','thisG','ret','adv'].forEach(k => f.elements[k].closest('label').style.display = adv ? 'none' : ''); $('#dedg').style.display = adv ? 'none' : '';
     f.querySelector('#advl').hidden = !adv;
     if (adv && renum){ if (f.no.value !== 'IPC 00') keptNo = f.no.value; f.no.value = 'IPC 00'; f.no.readOnly = true; }
     else { f.no.readOnly = adv; if (!adv && f.no.value === 'IPC 00'){ const nos = D.ipcs.filter(y => y.id!==i.id && (y.lk===lk || (l && y.cno===l.no))).map(ipcNo); f.no.value = keptNo && keptNo !== 'IPC 00' ? keptNo : 'IPC '+((nos.length ? Math.max(...nos) : 0)+1); } }
@@ -2068,7 +2202,7 @@ function ipcForm(i){
     const vp = num(i.vat ?? c.vat), lt = (l && l.terms) || {}, pct = num(lt.adv);
     if (adv) show('advAmt', num(l && l.val) * pct / 100, !!l && pct > 0);
     const amt = adv ? num(f.advAmt.value) : 0, has = adv ? amt > 0 : g > 0;
-    const net = adv ? amt : thisG - num(f.ret.value) - num(f.adv.value) - num(fd.ded);
+    const net = adv ? amt : thisG - num(f.ret.value) - num(f.adv.value) - dedTotal(i, fd);
     show('vatAmt', net * vp / 100, has);
     const total = net + num(f.vatAmt.value);
     calc.netVat = g > 0 ? r2(total) : null;
@@ -2112,14 +2246,14 @@ function ipcForm(i){
     if (advOn() && !(num(fd.advAmt) > 0 || num(fd.netVat) > 0 || (his() && num(fd.hpAmt) > 0))){ toast('Enter the advance amount.'); f.advAmt.focus(); return; }
     const g = advOn() ? 0 : num(fd.grossCum), per = (fd.perTo || fd.perFrom || '').slice(0,7) || i.per || '';
     const o = Object.assign({}, S.ipcs[i.id] || {}, {lk, docType:fd.docType, no:fd.no.trim(), rev:fd.rev.trim(), vendorType:fd.vendorType, perFrom:fd.perFrom||null, perTo:fd.perTo||null, per,
-      recvRef:fd.recvRef.trim(), subOn:fd.subOn, vendSubOn:fd.vendSubOn||null, adv:num(fd.adv), ret:num(fd.ret), ded:num(fd.ded), netVat: fd.netVat==='' && isNew ? num(r.calc.netVat) : num(fd.netVat), claimThis: g > 0 ? r.thisG : num(i.claimThis),
+      recvRef:fd.recvRef.trim(), subOn:fd.subOn, vendSubOn:fd.vendSubOn||null, adv:num(fd.adv), ret:num(fd.ret), ded:dedTotal(i, fd), dedR: fd.dedR ? num(fd.dedR) : null, dedN: fd.dedN ? num(fd.dedN) : null, netVat: fd.netVat==='' && isNew ? num(r.calc.netVat) : num(fd.netVat), claimThis: g > 0 ? r.thisG : num(i.claimThis),
       curStatus:fd.curStatus.trim(), docLink:fd.docLink.trim(), notes:fd.notes, upd:new Date().toISOString()});
     if (o.vat == null) o.vat = D.c.vat;
     const edited = k => r.man[k] && r.calc[k] != null && Math.abs(num(fd[k]) - r.calc[k]) > 0.5;
     [['prev','prevO'],['vatAmt','vatO'],['ntd','netToDateO']].forEach(([k,key]) => { if (edited(k)) o[key] = num(fd[k]); else if (S.ipcs[i.id] && S.ipcs[i.id][key] != null) o[key] = null; });
     if (advOn()){
       o.advAmt = num(fd.advAmt) > 0 ? num(fd.advAmt) : Math.round((num(o.netVat) || num(fd.hpAmt)) / (1 + num(o.vat) / 100) * 100) / 100;
-      o.adv = 0; o.ret = 0; o.ded = 0; o.claimThis = 0; if (o.claimCum != null) o.claimCum = null; if (o.certCum != null) o.certCum = null; if (o.prevO != null) o.prevO = null;
+      o.adv = 0; o.ret = 0; o.ded = 0; o.dedR = null; o.dedN = null; o.claimThis = 0; if (o.claimCum != null) o.claimCum = null; if (o.certCum != null) o.certCum = null; if (o.prevO != null) o.prevO = null;
       if (isNew && !his() && certNow() && can('imp')) o.certOn = fd.subOn; }
     else if (o.advAmt != null) o.advAmt = null;
     if (o.certInv != null && Math.abs(g - num((x || {}).certCum)) > 0.5) o.certInv = null;
@@ -3532,7 +3666,7 @@ async function exportXlsx(lines){
     X.utils.book_append_sheet(wb, X.utils.json_to_sheet(L), 'Contracts');
     if (!lines){
       X.utils.book_append_sheet(wb, trackerSheet(X, D.ipcs.slice().sort((a,b)=>String(a.subOn||'').localeCompare(String(b.subOn||'')))), 'Payment Tracker - KEC Internal');
-      X.utils.book_append_sheet(wb, X.utils.json_to_sheet(D.ipcs.map(i=>({'IPC':i.no,'Rev':i.rev||'','Vendor':i.vend,'Net Amount with VAT':num(i.netVat),'Final Status':i.final||'','Contract No.':i.cno,'Project':i.proj,'Line Key':i.lk,'Period':i.per||'','Contractor Submitted':i.vSub||'','Review Period (days)':i.revDays,'Review Due':i.revDue||'','Review Days Used':i.revUsed,'Review Status':i.revSt,'Submitted':i.subOn||'','Claimed This IPC':num(i.claimThis),'Claimed Cumulative':num(i.claimCum),'Certified Cumulative':num(i.certCum),'Certified This IPC':i.certThis,'Advance Recovery':num(i.adv),'Retention':num(i.ret),'Other Deductions':num(i.ded),'Net Payable':i.net,'VAT':i.vatAmt,'Certified On':i.certOn||'','Paid Amount':num(i.paidAmt),'Paid On':i.paidOn||'','Current Stage':i.done?'Completed':i.stg.n,'Project Split':i.split?i.shares.filter(x=>x.pct>0).map(x=>x.p+' '+x.pct.toFixed(1)+'%').join('; '):'','Status':i.status,'Days In Stage':i.days,'Notes':i.notes||''}))), 'IPC_Log');
+      X.utils.book_append_sheet(wb, X.utils.json_to_sheet(D.ipcs.map(i=>({'IPC':i.no,'Rev':i.rev||'','Vendor':i.vend,'Net Amount with VAT':num(i.netVat),'Final Status':i.final||'','Contract No.':i.cno,'Project':i.proj,'Line Key':i.lk,'Period':i.per||'','Contractor Submitted':i.vSub||'','Review Period (days)':i.revDays,'Review Due':i.revDue||'','Review Days Used':i.revUsed,'Review Status':i.revSt,'Submitted':i.subOn||'','Claimed This IPC':num(i.claimThis),'Claimed Cumulative':num(i.claimCum),'Certified Cumulative':num(i.certCum),'Certified This IPC':i.certThis,'Advance Recovery':num(i.adv),'Retention':num(i.ret),'Recoverable Deductions':num(i.dedR),'Non-recoverable Deductions':num(i.dedN),'Total Deductions':num(i.ded),'Net Payable':i.net,'VAT':i.vatAmt,'Certified On':i.certOn||'','Paid Amount':num(i.paidAmt),'Paid On':i.paidOn||'','Current Stage':i.done?'Completed':i.stg.n,'Project Split':i.split?i.shares.filter(x=>x.pct>0).map(x=>x.p+' '+x.pct.toFixed(1)+'%').join('; '):'','Status':i.status,'Days In Stage':i.days,'Notes':i.notes||''}))), 'IPC_Log');
       const W = []; D.ipcs.forEach(i => (i.hist||[]).forEach(h => W.push({'IPC':i.no,'Contract No.':i.line?i.line.no:'','Stage':(c.stages[h.s]||{}).n||h.s,'In':h.in||'','Out':h.out||'','Days':h.in?dd(h.in,h.out||today()):'','Action':h.act||'','Comment':h.note||''})));
       X.utils.book_append_sheet(wb, X.utils.json_to_sheet(W.length?W:[{'IPC':''}]), 'IPC_Workflow');
       X.utils.book_append_sheet(wb, X.utils.json_to_sheet(D.vos.length?D.vos.map(v=>({'VO':v.no,'Contract No.':(D.byLk[v.lk]||{}).no||'','Project':(D.byLk[v.lk]||{}).p||'','Line Key':v.lk,'Title':v.title||'','Cause':v.cause||'','Status':v.status,'Claimed':num(v.claimed),'Assessed':num(v.assessed),'Approved':num(v.approved),'Time Impact (days)':v.days||'','Raised On':v.raisedOn||'','Submitted On':v.subOn||'','Approved On':v.apprOn||'','Already in Contracts DB':v.inMaster?'Yes':'No','Notes':v.notes||''})):[{'VO':''}]), 'VO_Log');

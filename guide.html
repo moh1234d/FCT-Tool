@@ -54,7 +54,7 @@ nav select{max-width:300px}
 </style></head><body>
 <div class="s"><section id="cover" class="cover">
 <h1>Delivery Financial<br>Control tool</h1>
-<p>How to use it, step by step. Version Vr.63, 30 December 2026</p>
+<p>How to use it, step by step. Version Vr.67, 30 December 2026</p>
 <p>Screenshots show made-up demo data.</p>
 </section></div>
 <div class="s"><section id="contents">
@@ -159,7 +159,7 @@ nav select{max-width:300px}
 </section></div>
 <div class="s"><section id="stats">
 <h2>Totals and lists on the Payments page</h2>
-<div class="cols"><div class="text" style="width:600px"><ul><li>Top cards: in the approval route, approved and awaiting payment, paid, held past target.</li><li>Scroll down for the list of payments.</li><li>Filter by <b>Open</b>, <b>Overdue</b>, <b>Approved not paid</b>, <b>Returned</b>, <b>Paid</b> or <b>All</b>.</li><li>Amounts on this page are net, with VAT.</li></ul></div><div class="shots" style="width:1072px"><img src="guide-img/ipc_list.jpg" alt="ipc list" style="width:1072px;height:720px"></div></div>
+<div class="cols"><div class="text" style="width:600px"><ul><li>Top cards: in progress, past target, biggest hold-up, returned, approved and awaiting payment. Click a card for its list.</li><li>Scroll down for the list of payments.</li><li>Filter by <b>Open</b>, <b>Overdue</b>, <b>Approved not paid</b>, <b>Returned</b>, <b>Paid</b> or <b>All</b>.</li><li>Amounts on this page are net, with VAT.</li></ul></div><div class="shots" style="width:1072px"><img src="guide-img/ipc_list.jpg" alt="ipc list" style="width:1072px;height:720px"></div></div>
 </section></div>
 <div class="s"><section id="logpay">
 <h2>Log a new payment</h2>
@@ -167,7 +167,7 @@ nav select{max-width:300px}
 </section></div>
 <div class="s"><section id="payf">
 <h2>Payment figures: what the tool calculates</h2>
-<table><tr style="background:#17336f"><th style="width:560px">Field</th><th style="width:1162px">Meaning</th></tr><tr><td>Gross certified to date</td><td>You enter it: the cumulative value of work, without VAT.</td></tr><tr><td>Previous certified to date</td><td>Taken from earlier payments of this contract.</td></tr><tr><td>Gross this IPC</td><td>To date minus previous.</td></tr><tr><td>Retention and advance recovery</td><td>From the contract terms.</td></tr><tr><td>Other deductions</td><td>Anything else to take off.</td></tr><tr><td>Net before VAT and VAT (15%)</td><td>Calculated. The VAT rate is set in Settings.</td></tr><tr><td>Invoice amount with VAT</td><td>Compare it with the invoice received.</td></tr><tr><td>Net paid / to be paid to date</td><td>Running total of net amounts.</td></tr></table><p style="font-size:28px">A figure you overwrite is marked <b>Edited</b>. Press <b>Use it</b> to go back to the calculated value.</p>
+<table><tr style="background:#17336f"><th style="width:560px">Field</th><th style="width:1162px">Meaning</th></tr><tr><td>Gross certified to date</td><td>You enter it: the cumulative value of work, without VAT.</td></tr><tr><td>Previous certified to date</td><td>Taken from earlier payments of this contract.</td></tr><tr><td>Gross this IPC</td><td>To date minus previous.</td></tr><tr><td>Retention and advance recovery</td><td>From the contract terms.</td></tr><tr><td>Recoverable and non-recoverable deductions</td><td>Anything else to take off, entered separately.</td></tr><tr><td>Net before VAT and VAT (15%)</td><td>Calculated. The VAT rate is set in Settings.</td></tr><tr><td>Invoice amount with VAT</td><td>Compare it with the invoice received.</td></tr><tr><td>Net paid / to be paid to date</td><td>Running total of net amounts.</td></tr></table><p style="font-size:28px">A figure you overwrite is marked <b>Edited</b>. Press <b>Use it</b> to go back to the calculated value.</p>
 </section></div>
 <div class="s"><section id="paym">
 <h2>More details of a payment</h2>
@@ -195,7 +195,7 @@ nav select{max-width:300px}
 </section></div>
 <div class="s"><section id="import">
 <h2>Bring in the payments tracker</h2>
-<div class="cols"><div class="text" style="width:600px"><ol><li>Press <b>Import payments tracker</b> and choose your Excel file.</li><li>Check the counts and open the lists.</li><li>Payments already in the tool are kept as they are. Tick the replace box only if the file is newer.</li><li><b>Gross Certified</b> in the file means that invoice only.</li><li>Press <b>Import</b> and keep the page open until it finishes.</li><li><b>Export payments tracker</b> downloads all payments in the same layout.</li></ol><p>Repeated rows in the file are skipped. Run it again after a newer tracker: only new rows are added.</p></div><div class="shots" style="width:1072px"><img src="guide-img/import.jpg" alt="import" style="width:1072px;height:506px"></div></div>
+<div class="cols"><div class="text" style="width:600px"><ol><li>Press <b>Import payments tracker</b> and choose your Excel file.</li><li>For payments already in the tool, tick what to update, then <b>Fill empty only</b> or <b>Replace</b>.</li><li>For new payments, choose what to add and which ones.</li><li><b>Gross Certified</b> in the file means that invoice only.</li><li>Press <b>Import</b> and keep the page open until it finishes.</li><li><b>Export payments tracker</b> downloads all payments in the same layout.</li></ol><p>Repeated rows are skipped. By default only an empty Gross Certified is filled on existing payments.</p></div><div class="shots" style="width:1072px"><img src="guide-img/import.jpg" alt="import" style="width:998px;height:780px"></div></div>
 </section></div>
 <div class="s"><section id="vo">
 <h2>Record a variation order</h2>
@@ -243,7 +243,7 @@ nav select{max-width:300px}
 </section></div>
 <div class="s"><section id="tracker">
 <h2>Update payments from a newer tracker</h2>
-<div class="cols"><div class="text" style="width:600px"><ol><li>In <b>Source data</b>, find <b>Payments tracker</b>.</li><li>Press <b>Browse for the tracker file</b>.</li><li>Check the list before importing.</li><li>Only new payments are added unless you tick replace.</li></ol><p>This is the same import as on the Payments page.</p></div><div class="shots" style="width:1072px"><img src="guide-img/src_pay.jpg" alt="src pay" style="width:1072px;height:149px"><img src="guide-img/import.jpg" alt="import" style="width:800px;height:378px"></div></div>
+<div class="cols"><div class="text" style="width:600px"><ol><li>In <b>Source data</b>, find <b>Payments tracker</b>.</li><li>Press <b>Browse for the tracker file</b>.</li><li>Check the list before importing.</li><li>Choose what to update on existing payments and what to add.</li></ol><p>This is the same import as on the Payments page.</p></div><div class="shots" style="width:1072px"><img src="guide-img/src_pay.jpg" alt="src pay" style="width:1072px;height:149px"><img src="guide-img/import.jpg" alt="import" style="width:483px;height:378px"></div></div>
 </section></div>
 <div class="s"><section id="rules">
 <h2>Settings: rules (1 of 2)</h2>

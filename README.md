@@ -12,6 +12,10 @@ Front end of the Delivery Financial Control Tool, served by GitHub Pages.
 
 ## Release note
 
+- Vr.67: the "Biggest hold-up" card also counts payments waiting for the Delivery Department to send them on.
+- Vr.66: five payment cards summarising the payments in progress, each opening its list.
+- Vr.65: deductions split into recoverable and non-recoverable.
+- Vr.64: choose which information the payments import updates and adds.
 - Vr.63: the payments import reads a "Gross Certified" column (that invoice only) and builds certified to date.
 - Vr.62: the payment tracker cards on the Executive page open the list of payments behind them.
 - Vr.61: certification outlook card removed from the Executive page.
