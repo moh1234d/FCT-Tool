@@ -472,7 +472,7 @@ th{background:var(--bg)}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.76';
+const VERSION = 'Vr.77';
 const PV = '21.1'; /* version of the contract-line parser: the administrator's page re-publishes the lines for restricted users when it changes */
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
@@ -2159,12 +2159,34 @@ function trackerBook(EX, list){
   sum.pageSetup = {paperSize:9, orientation:'landscape', fitToPage:true, fitToWidth:1, fitToHeight:0, horizontalCentered:true, margins:{left:.3, right:.3, top:.4, bottom:.4, header:.2, footer:.2}};
   return wb;
 }
-async function exportTracker(){
+/* Vr.77: ask which payments go into the tracker export */
+const EXP_SETS = [['open','Current only','Not paid yet: in the route, returned or approved', i => !i.done && !i.paidOn],
+  ['paid','Paid / closed only','Already paid or closed', i => !!(i.done || i.paidOn)],
+  ['all','All payments','Current and paid together', () => true]];
+function exportTracker(){
   if (!can('xl')){ toast('Excel export is not enabled for your user. Ask the administrator.'); return; }
-  try{ const list = D.ipcs.filter(ipcPass).sort((a,b)=>String(a.subOn||'').localeCompare(String(b.subOn||'')));
-    if (!list.length){ toast('No payments to export.'); return; }
+  const every = D.ipcs, shown = every.filter(ipcPass), hidden = every.length - shown.length, orph = (D.orph||[]).length;
+  if (!every.length){ toast('No payments to export.'); return; }
+  const last = EXP_SETS.some(x => x[0]===pref('expSet')) ? pref('expSet') : 'all';
+  drawer(`<h2 style="color:#fff">Export payments tracker</h2><div class="sm" style="color:#cfe2df">Excel file in the tracker layout</div>`, `
+    <form id="expf"><fieldset style="border:0;padding:0;margin:0"><legend style="font-weight:700;padding:0 0 8px">Which payments?</legend>
+    ${EXP_SETS.map(([k,n,d]) => `<label style="display:flex;gap:10px;align-items:flex-start;justify-content:flex-start;margin:0 0 10px"><input type="radio" name="set" value="${k}" ${k===last?'checked':''} style="width:18px;min-height:18px;flex:none;margin-top:2px"><span><b>${n}</b> <span class="mut" data-n="${k}"></span><br><span class="mut sm">${d}</span></span></label>`).join('')}</fieldset>
+    ${hidden?`<label style="display:flex;gap:10px;align-items:center;justify-content:flex-start;margin:6px 0"><input type="checkbox" name="nofilter" style="width:18px;min-height:18px;flex:none"><span>Include every project (${hidden} payment${hidden===1?' is':'s are'} hidden by the filters)</span></label>`:''}
+    ${orph?`<p class="note">${orph} payment${orph===1?' has':'s have'} no matching contract and ${orph===1?'is':'are'} not exported. See Alerts.</p>`:''}
+    <div class="acts"><button class="btn pri" type="submit">Export</button><button class="btn" type="button" id="expc">Cancel</button></div></form>`, true);
+  const f = $('#expf');
+  const pick = key => { const base = f.nofilter && f.nofilter.checked ? every : shown; return base.filter(EXP_SETS.find(x => x[0]===key)[3]); };
+  const counts = () => EXP_SETS.forEach(([k]) => f.querySelector('[data-n="'+k+'"]').textContent = '('+pick(k).length+')');
+  f.addEventListener('change', counts); counts();
+  $('#expc').onclick = () => closeDr();
+  f.onsubmit = e => { e.preventDefault(); const key = new FormData(f).get('set'), list = pick(key);
+    if (!list.length){ toast('No payments in that choice.'); return; }
+    pref('expSet', key); closeDr(); writeTracker(list, key); };
+}
+async function writeTracker(rows, key){
+  try{ const list = rows.slice().sort((a,b)=>String(a.subOn||'').localeCompare(String(b.subOn||'')));
     const EX = await loadEx(), buf = await trackerBook(EX, list).xlsx.writeBuffer();
-    await saveFile(buf, `Payments_Monitoring_KEC_Internal_${VERSION}_${today()}.xlsx`);
+    await saveFile(buf, `Payments_Monitoring_KEC_Internal_${key==='open'?'Current':key==='paid'?'Paid':'All'}_${VERSION}_${today()}.xlsx`);
   }catch(e){ toast(e.message || 'Export failed'); }
 }
 async function saveWb(X, wb, name){

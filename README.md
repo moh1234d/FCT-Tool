@@ -78,6 +78,8 @@ Front end of the Delivery Financial Control Tool, served by GitHub Pages.
 
 `version.json` holds the current published version. Update it together with `index.html` on every release: pages that are open on an older version compare themselves with it and show a "newer version available" banner.
 
+**Vr.77** (31 Dec 2026): the tracker export asks which payments to include: current, paid or all.
+
 **Vr.76** (31 Dec 2026): a shared payment asks which projects it belongs to and how much; each payment shows one status (Settings can show all).
 
 **Vr.74** (31 Dec 2026): payments can be filtered by vendor or contract and grouped by vendor, contract or project, with subtotals and a total. The import also reads advance, retention, deductions, VAT and invoice number and date.
