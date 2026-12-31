@@ -54,12 +54,12 @@ nav select{max-width:300px}
 </style></head><body>
 <div class="s"><section id="cover" class="cover">
 <h1>Delivery Financial<br>Control tool</h1>
-<p>How to use it, step by step. Version Vr.68, 30 December 2026</p>
+<p>How to use it, step by step. Version Vr.71, 30 December 2026</p>
 <p>Screenshots show made-up demo data.</p>
 </section></div>
 <div class="s"><section id="contents">
 <h2>What this guide covers</h2>
-<table><tr style="background:#17336f"><th style="width:430px">Part</th><th style="width:1060px">What you will learn</th><th style="width:232px">Slides</th></tr><tr><td>Getting started</td><td>Sign in, screen layout, filters, search, phone</td><td>3 to 7</td></tr><tr><td>Management views</td><td>Executive page and Dashboard</td><td>8 to 14</td></tr><tr><td>Contracts</td><td>Find, read, add, share, edit, potential contracts</td><td>15 to 24</td></tr><tr><td>Payments (IPCs)</td><td>Log, follow, return, move, import and export</td><td>25 to 35</td></tr><tr><td>Variations, cash flow, alerts</td><td>Record changes and act on warnings</td><td>36 to 41</td></tr><tr><td>Administrator</td><td>Users, source data and settings</td><td>42 to 53</td></tr><tr><td>Reference</td><td>Monthly routine, words used, problems</td><td>54 to 57</td></tr></table>
+<table><tr style="background:#17336f"><th style="width:430px">Part</th><th style="width:1060px">What you will learn</th><th style="width:232px">Slides</th></tr><tr><td>Getting started</td><td>Sign in, screen layout, filters, search, phone</td><td>3 to 7</td></tr><tr><td>Management views</td><td>Executive page and Dashboard</td><td>8 to 14</td></tr><tr><td>Contracts</td><td>Find, read, add, share, edit, potential contracts</td><td>15 to 24</td></tr><tr><td>Payments (IPCs)</td><td>Log, follow, return, move, import and export</td><td>25 to 36</td></tr><tr><td>Variations, cash flow, alerts</td><td>Record changes and act on warnings</td><td>37 to 42</td></tr><tr><td>Administrator</td><td>Users, source data and settings</td><td>43 to 54</td></tr><tr><td>Reference</td><td>Monthly routine, words used, problems</td><td>55 to 58</td></tr></table>
 </section></div>
 <div class="s"><section id="signin">
 <h2>Sign in to start</h2>
@@ -179,7 +179,7 @@ nav select{max-width:300px}
 </section></div>
 <div class="s"><section id="track">
 <h2>Open one payment</h2>
-<div class="cols"><div class="text" style="width:600px"><ul><li>The top shows gross and net figures.</li><li>The headline says who has it and for how long.</li><li>Boxes: days in the route, steps done, days waiting, and the expected payment date if every step meets its target.</li><li><b>Approval route:</b> date received and sent at each step, within or over target.</li><li><b>Where the days went</b> adds them up by step.</li></ul></div><div class="shots" style="width:1072px"><img src="guide-img/ipc_detail.jpg" alt="ipc detail" style="width:998px;height:780px"></div></div>
+<div class="cols"><div class="text" style="width:600px"><ul><li><b>Certified</b> (always without VAT): this IPC only, and to date.</li><li><b>Net paid / to be paid</b>: this IPC and to date, without and with VAT.</li><li>The headline says who has it and for how long.</li><li>Boxes: days in the route, steps done, days waiting, and the expected payment date if every step meets its target.</li><li><b>Approval route:</b> date received and sent at each step, within or over target.</li><li><b>Where the days went</b> adds them up by step.</li></ul></div><div class="shots" style="width:1072px"><img src="guide-img/ipc_detail.jpg" alt="ipc detail" style="width:795px;height:780px"></div></div>
 </section></div>
 <div class="s"><section id="move">
 <h2>Move a payment to the next step</h2>
@@ -195,7 +195,11 @@ nav select{max-width:300px}
 </section></div>
 <div class="s"><section id="import">
 <h2>Bring in the payments tracker</h2>
-<div class="cols"><div class="text" style="width:600px"><ol><li>Press <b>Import payments tracker</b> and choose your Excel file.</li><li>For payments already in the tool, tick what to update, then <b>Fill empty only</b> or <b>Replace</b>.</li><li>For new payments, choose what to add and which ones.</li><li><b>Gross Certified</b> in the file means that invoice only.</li><li>Press <b>Import</b> and keep the page open until it finishes.</li><li><b>Export payments tracker</b> downloads all payments in the same layout.</li></ol><p>Repeated rows are skipped. By default only an empty Gross Certified is filled on existing payments.</p></div><div class="shots" style="width:1072px"><img src="guide-img/import.jpg" alt="import" style="width:998px;height:780px"></div></div>
+<div class="cols"><div class="text" style="width:600px"><ol><li>Press <b>Import payments tracker</b> and choose your Excel file.</li><li>For payments already in the tool, tick what to update, then <b>Fill empty only</b> or <b>Replace</b>.</li><li>For new payments, choose what to add and which ones.</li><li><b>Gross Certified</b> in the file means that invoice only.</li><li>Press <b>Import</b> and keep the page open until it finishes.</li><li><b>Export payments tracker</b> downloads all payments in the same layout.</li></ol><p>Repeated rows are skipped. By default only an empty Gross Certified is filled on existing payments.</p></div><div class="shots" style="width:1072px"><img src="guide-img/import.jpg" alt="import" style="width:1072px;height:506px"></div></div>
+</section></div>
+<div class="s"><section id="imprep">
+<h2>After an import: the report</h2>
+<div class="cols"><div class="text" style="width:600px"><ul><li>The report opens when the import finishes.</li><li>It counts the payments added, updated and not changed.</li><li><b>Old and new</b> values are listed for every change.</li><li>Certified amounts (without VAT) and net amounts are split into this IPC and to date.</li><li><b>Download report (Excel)</b> keeps a copy.</li><li><b>Last import report</b> on the Payments page reopens it.</li></ul><p>Only the last report is kept, in the browser you imported from.</p></div><div class="shots" style="width:1072px"><img src="guide-img/imp_report.jpg" alt="imp report" style="width:998px;height:780px"></div></div>
 </section></div>
 <div class="s"><section id="vo">
 <h2>Record a variation order</h2>
@@ -243,7 +247,7 @@ nav select{max-width:300px}
 </section></div>
 <div class="s"><section id="tracker">
 <h2>Update payments from a newer tracker</h2>
-<div class="cols"><div class="text" style="width:600px"><ol><li>In <b>Source data</b>, find <b>Payments tracker</b>.</li><li>Press <b>Browse for the tracker file</b>.</li><li>Check the list before importing.</li><li>Choose what to update on existing payments and what to add.</li></ol><p>This is the same import as on the Payments page.</p></div><div class="shots" style="width:1072px"><img src="guide-img/src_pay.jpg" alt="src pay" style="width:1072px;height:149px"><img src="guide-img/import.jpg" alt="import" style="width:483px;height:378px"></div></div>
+<div class="cols"><div class="text" style="width:600px"><ol><li>In <b>Source data</b>, find <b>Payments tracker</b>.</li><li>Press <b>Browse for the tracker file</b>.</li><li>Check the list before importing.</li><li>Choose what to update on existing payments and what to add.</li></ol><p>This is the same import as on the Payments page.</p></div><div class="shots" style="width:1072px"><img src="guide-img/src_pay.jpg" alt="src pay" style="width:1072px;height:149px"><img src="guide-img/import.jpg" alt="import" style="width:800px;height:378px"></div></div>
 </section></div>
 <div class="s"><section id="rules">
 <h2>Settings: rules (1 of 2)</h2>

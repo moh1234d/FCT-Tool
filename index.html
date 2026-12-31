@@ -465,7 +465,7 @@ th{background:var(--bg)}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.68';
+const VERSION = 'Vr.71';
 const PV = '21.1'; /* version of the contract-line parser: the administrator's page re-publishes the lines for restricted users when it changes */
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
@@ -911,7 +911,7 @@ function projCardHtml(head){
     <div class="exbar3" role="img" aria-label="${esc(fP(pc(t.cert,t.rev))+' certified')}"><i class="c" style="width:${t.cert/w*100}%"></i><i style="width:${Math.max(0,t.rem)/w*100}%"></i>${over>0?`<i class="r" style="width:${over/w*100}%"></i>`:''}</div>
     <div class="mut sm" style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;margin:6px 0 18px"><span>Certified ${fM1(t.cert)} (${Math.round(pc(t.cert,t.rev))}%)</span>${over>0?`<span>Over revised at completion +${fM1(over)}</span>`:''}</div>
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px"><h3>IPCs for this project</h3><span class="mut sm">${open.length} open · SAR ${fM1(sum(open, i=>i.val*share(i)))} M net · ${late.length} late${ipcs.length>open.length?' · plus '+(ipcs.length-open.length)+' closed in the last 60 days':''}</span></div>
-    ${ipcs.length ? `<div class="scroll" style="margin-top:8px"><table class="exipc"><thead><tr><th>Vendor · contract</th><th>IPC</th><th class="num">Certified (gross)</th><th class="num">Net with VAT</th><th>Current status</th><th class="num">Delay</th><th>Status</th><th>Review period</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${ipcs.length ? `<div class="scroll" style="margin-top:8px"><table class="exipc"><thead><tr><th>Vendor · contract</th><th>IPC</th><th class="num">Certified, without VAT</th><th class="num">Net with VAT</th><th>Current status</th><th class="num">Delay</th><th>Status</th><th>Review period</th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="mut sm" style="margin:8px 0 0">SAR million. “–” under Certified: not certified in the tool yet (the payments tracker gives net amounts only). Shared-contract IPCs show this project's share. Click a row for details.</p>`
       : '<p class="mut sm">No open or recent IPCs for this project.</p>'}
     <div class="exns">
@@ -1303,7 +1303,7 @@ function vIpcs(m){
   const open = all.filter(flt.open), st = D.c.stages, appr = all.filter(flt.appr), paid = all.filter(i=>isPaid(i));
   const ds = deptStats(all), PC = payStats(open, appr, ds);
   m.innerHTML = `<div class="head"><div><h1>${open.length} payments in the approval route, SAR ${fmt(sum(open,'sv'))}</h1><p class="mut">${esc(scopeText())} · net amounts with VAT · ${all.filter(flt.over).length} overdue or paid late</p></div>
-    <div class="acts" style="margin:0">${can('ipcAdd')?'<button class="btn pri" id="nipc" type="button">New payment</button>':''}${S.canWrite&&can('flow')&&open.length?'<button class="btn" id="bmv" type="button">Move several</button>':''}${can('imp')?'<label class="btn" style="display:inline-flex;align-items:center">Import payments tracker<input type="file" accept=".xlsx,.xlsm,.xls" id="impT" hidden></label>':''}${can('xl')?'<button class="btn" id="expT" type="button">Export payments tracker</button>':''}</div></div>
+    <div class="acts" style="margin:0">${can('ipcAdd')?'<button class="btn pri" id="nipc" type="button">New payment</button>':''}${S.canWrite&&can('flow')&&open.length?'<button class="btn" id="bmv" type="button">Move several</button>':''}${can('imp')?'<label class="btn" style="display:inline-flex;align-items:center">Import payments tracker<input type="file" accept=".xlsx,.xlsm,.xls" id="impT" hidden></label>':''}${can('imp')&&pref('impRep')?'<button class="btn" id="lrep" type="button">Last import report</button>':''}${can('xl')?'<button class="btn" id="expT" type="button">Export payments tracker</button>':''}</div></div>
   <div class="kpis pkp">${payCards(PC)}</div>
   <section class="card" style="margin-bottom:18px"><h2>Where each payment is today, and for how long</h2><div class="legend"><span>One column per step of the KEC route, left to right, with its number of IPCs on top. Days at that step against its target; black tick = target. The bar under each step is green on target, red past target, grey empty. Click a card for its route.</span></div>
    ${open.length?`<div class="scroll">${boardHtml(open)}</div>`:'<p class="mut">No open payments.</p>'}</section>
@@ -1324,6 +1324,7 @@ function vIpcs(m){
   const it = m.querySelector('#impT'); if (it) it.onchange = async () => { const f = it.files[0]; it.value=''; if (f) await importTracker(f); };
   const ex = m.querySelector('#expT'); if (ex) ex.onclick = () => exportTracker();
   m.querySelectorAll('[data-pk]').forEach(x => x.onclick = () => { const c = PC[x.dataset.pk]; tileDetails('card', c.l.replace(' (SAR)',''), all, c.list); });
+  const lr = m.querySelector('#lrep'); if (lr) lr.onclick = () => showImportReport(pref('impRep'));
 }
 function lineOpts(){ return '<datalist id="lkopts">'+D.opts.map(o=>`<option value="${esc(o.lab)}"></option>`).join('')+'</datalist>'; }
 const selOpts = (arr, cur) => { const a = arr.slice(); if (cur && !a.includes(cur)) a.push(cur); return a.map(x=>`<option ${x===cur?'selected':''}>${esc(x)}</option>`).join(''); };
@@ -1446,7 +1447,7 @@ function openIpc(id){
   const l = i.line;
   drawer(`<div class="sm" style="color:#b7cfcc">${esc(i.proj)}${i.pid?' · '+esc(i.pid):''}</div><h2 style="color:#fff">${esc(i.no)}${i.rev?' · '+esc(i.rev):''} · ${esc(i.cno)}</h2><div class="sm" style="color:#cfe2df">${esc(i.vend)}${i.vendorType?' · '+esc(i.vendorType):''}</div>`, `
     <p style="margin-top:0">${stTag(i)} <span class="tag">${esc(i.docSt)}</span> </p>
-    <dl class="dl">${[['Gross certified, this IPC',isAdv(i)?'SAR 0 (advance payment)':isCertd(i)?'SAR '+fF(i.certThis):'Not certified yet'],['Gross certified to date','SAR '+fF(isCertd(i)?i.certCum:i.prevCert)],['Net this IPC, with VAT','SAR '+fF(i.netVat)],['Net paid / to be paid to date','SAR '+fF(i.netToDate)]].map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+    ${amtBlock(i)}
     ${routeHtml(i, acts)}
     ${can('imp') && !i.done && !i.paidOn ? `<details class="box"><summary style="cursor:pointer;font-weight:700">Already paid long ago? Close without tracking</summary>
       <form class="f" id="hpf"><label>Paid on, optional<input type="date" name="d" max="${today()}"></label>
@@ -1585,8 +1586,8 @@ const TF = [
   {k:'cnt', l:'CNT NO.', has:T => true, req:true},
   {k:'no', l:'Payment No.', has:T => true, req:true},
   {k:'rev', l:'Revision', has:T => T.C.rev >= 0, req:true},
-  {k:'net', l:'Net amount with VAT', has:T => T.C.net >= 0, x:['net']},
-  {k:'gross', l:'Gross Certified', has:T => T.C.gross >= 0, x:['gross']},
+  {k:'net', l:'Net amount, this IPC (with VAT)', has:T => T.C.net >= 0, x:['net']},
+  {k:'gross', l:'Gross Certified, this IPC (excl. VAT)', has:T => T.C.gross >= 0, x:['gross']},
   {k:'paid', l:'Final status (paid)', has:T => T.C.fin >= 0, x:['fin']},
   {k:'dates', l:'Approval route dates and current step', has:T => T.dates, x:['E']},
   {k:'pid', l:'Project ID', has:T => T.C.pid >= 0, x:['pid']},
@@ -1643,6 +1644,99 @@ function trkApply(old, r, keys){
   if (keys.has('doc')) o.done = true;
   o.upd = new Date().toISOString(); return o;
 }
+/* Vr.70: certified and net amounts, split into this IPC and to date. Certified is always without VAT; net is shown without and with VAT. */
+function amtsOf(i){
+  const v = 1 + num(i.vat ?? D.c.vat) / 100, cert = isCertd(i), adv = isAdv(i), r = x => Math.round(x);
+  const ct = adv ? 0 : cert ? num(i.certThis) : null, cd = cert ? num(i.certCum) : adv && i.prevCert == null ? null : num(i.prevCert) || null;
+  const nt = num(i.netVat), ntx = i.vatO != null ? nt - num(i.vatO) : nt / v, nd = i.netToDate == null ? null : num(i.netToDate);
+  return {paid:isPaid(i), ctx:ct == null ? null : r(ct), cdx:cd == null ? null : r(cd),
+    ntx:r(ntx), ntv:r(nt), ndx:nd == null ? null : r(nd / v), ndv:nd == null ? null : r(nd)};
+}
+const amtTxt = x => x == null ? '–' : fF(x);
+function amtBlock(i){
+  const a = amtsOf(i), row = (l, x, y) => `<tr><td><b>${l}</b></td><td class="num">${amtTxt(x)}</td><td class="num">${amtTxt(y)}</td></tr>`;
+  const tbl = (title, r1, r2) => `<div style="overflow:auto;margin-bottom:12px"><table><thead><tr><th>${title} (SAR)</th><th class="num">Without VAT</th><th class="num">With VAT</th></tr></thead><tbody>${r1}${r2}</tbody></table></div>`;
+  const one = (l, x) => `<tr><td><b>${l}</b></td><td class="num">${amtTxt(x)}</td></tr>`;
+  return `<div style="overflow:auto;margin-bottom:12px"><table><thead><tr><th>Certified, gross (SAR)</th><th class="num">Without VAT</th></tr></thead><tbody>${one('This IPC only', a.ctx)}${one('To date', a.cdx)}</tbody></table></div>`
+    + tbl(a.paid ? 'Net paid' : 'Net to be paid', row('This IPC only', a.ntx, a.ntv), row('To date', a.ndx, a.ndv)) + '<p class="sm mut" style="margin-top:0">A dash under This IPC means it is not certified yet; To date then shows what was certified before it. Net to date adds up the payments recorded in the tool for that contract.</p>';
+}
+/* adds the amounts of every saved payment to an import report, plus old and new "to date" figures */
+function repAmounts(r, was){
+  derive();
+  const byId = new Map(D.ipcs.map(i => [i.id, i])), money = x => x == null ? '' : 'SAR ' + fF(x), out = [], extra = [];
+  [...new Set(r.rows.map(x => x.id))].map(id => [id, 'Updated']).concat(r.added.map(x => [x.id, 'New'])).forEach(([id, type]) => {
+    const i = byId.get(id); if (!i) return; const a = amtsOf(i), cnt = String(i.cnt || i.cno || '').trim();
+    out.push(Object.assign({id, no:i.no, cnt, type}, a));
+    const o = was[id]; if (type !== 'Updated' || !o) return;
+    [['cdx', 'Certified to date (without VAT)'], ['ndv', 'Net to date (with VAT)']].forEach(([k, l]) => { if (o[k] !== a[k]) extra.push({id, no:i.no, cnt, field:l, a:money(o[k]), b:money(a[k]) || '–', calc:true}); });
+  });
+  r.rows = r.rows.concat(extra).sort((x,y) => x.cnt.localeCompare(y.cnt) || String(x.no).localeCompare(String(y.no), undefined, {numeric:true}));
+  r.amounts = out; return r;
+}
+/* Vr.69: report of an import, with old and new values for everything that changed. The last one is kept in this browser. */
+function repBuild(o){
+  const {file, job, before, changes, fresh, skip, dups, have, bad} = o, st = D.c.stages;
+  const money = v => 'SAR ' + fF(v), cntOf = x => String(x.cnt || '').trim();
+  const ups = new Map(job.upd), rows = [];
+  changes.filter(z => z.on && ups.has(z.id)).forEach(z => rows.push({id:z.id, no:z.r.o.no, cnt:cntOf(z.r.o), field:z.l, a:z.a, b:z.b}));
+  /* amounts that changed along with a ticked item are listed too */
+  job.upd.forEach(([id, n]) => { const old = before[id] || {};
+    if (num(old.paidAmt) !== num(n.paidAmt)) rows.push({id, no:n.no, cnt:cntOf(n), field:'Net paid, this IPC (with VAT)', a:num(old.paidAmt) ? money(old.paidAmt) : '', b:num(n.paidAmt) ? money(n.paidAmt) : ''}); });
+  rows.sort((x,y) => x.cnt.localeCompare(y.cnt) || String(x.no).localeCompare(String(y.no), undefined, {numeric:true}));
+  const added = job.add.map(([id, n]) => ({id, no:n.no, cnt:cntOf(n), vendor:n.vendor || '', project:n.asset || '', net:num(n.netVat), gross:num(n.certInv),
+    status:isPaid(n) ? 'Paid' : n.done ? 'Closed' : (st[n.stage] || {}).n || ''}));
+  const notes = [];
+  dups.forEach(x => notes.push(['Repeated row', x.drop.o.no + ' · ' + cntOf(x.drop.o) + ': row ' + x.drop.row + ' skipped, row ' + x.keep.row + ' used']));
+  fresh.forEach((r, k) => { if (skip.has(k)) notes.push(['New payment not added (unticked)', r.o.no + ' · ' + cntOf(r.o) + ' (row ' + r.row + ')']); });
+  fresh.forEach((r, k) => { if (!skip.has(k) && !r.linked) notes.push(['Added with no matching contract', r.o.no + ' · ' + cntOf(r.o) + ' (row ' + r.row + ')']); });
+  const changedKey = new Set(changes.filter(z => z.on).map(z => z.id + '|' + z.k));
+  changes.filter(z => !changedKey.has(z.id + '|' + z.k) && z.a).forEach(z => notes.push(['Differs, kept as in the tool', z.r.o.no + ' · ' + cntOf(z.r.o) + ' · ' + z.l + ': ' + (z.a === z.b ? 'same latest step (' + z.a + '), earlier step dates differ' : 'tool ' + z.a + ', file ' + z.b)]));
+  bad.forEach(b => notes.push(['Cell that is not a date: ignored', 'Row ' + b.row + ' · ' + b.cnt + ': “' + b.text + '”']));
+  return {at:new Date().toISOString(), file:file.name, by:S.mode === 'online' ? ((ON.me && ON.me.name) || ON.user || '') : '', ver:VERSION,
+    untouched:have.length - job.upd.length, rows, added, notes};
+}
+/* what was really saved: after a stopped import the rest is listed as not saved */
+function repDone(r, done){
+  const miss = new Map(); r.rows.concat(r.added).forEach(x => { if (!done.has(x.id)) miss.set(x.id, x.no + ' · ' + x.cnt); });
+  return Object.assign({}, r, {rows:r.rows.filter(x => done.has(x.id)), added:r.added.filter(x => done.has(x.id)), notes:[...miss.values()].map(t => ['NOT SAVED (import stopped)', t]).concat(r.notes)});
+}
+const repCounts = r => { const upd = new Set(r.rows.map(x => x.id)).size, own = r.rows.filter(x => !x.calc), repl = own.filter(x => x.a).length;
+  return [['New payments added', r.added.length], ['Payments updated', upd], ['Values replaced', repl], ['Empty values filled', own.length - repl], ['Existing payments not changed', r.untouched]]; };
+const repWhen = r => new Date(r.at).toLocaleString('en-GB', {day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'});
+function showImportReport(r){
+  if (!r) return;
+  const grp = {}; r.notes.forEach(([k,t]) => (grp[k] = grp[k] || []).push(t));
+  const tbl = (head, body) => `<div style="overflow:auto;max-height:420px"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+  const old = v => v ? esc(v) : '<span class="mut">empty</span>';
+  drawer(`<h2 style="color:#fff">Import report</h2><div class="sm" style="color:#cfe2df">${esc(r.file)} · ${esc(repWhen(r))}${r.by ? ' · ' + esc(r.by) : ''} · Tool ${esc(r.ver)}</div>`, `
+    <dl class="dl">${repCounts(r).map(([k,v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+    <div class="acts" style="margin:0 0 12px"><button class="btn pri" type="button" id="rxl">Download report (Excel)</button><button class="btn" type="button" id="rok">Close</button></div>
+    <section class="box tsec"><div class="thd"><b>Changes to existing payments: old and new (${r.rows.length})</b></div>
+      ${r.rows.length ? tbl('<th>Payment</th><th>Information</th><th>Old</th><th>New</th>', r.rows.map(x => `<tr><td><b>${esc(x.no)}</b> · ${esc(x.cnt)}</td><td>${esc(x.field)}${x.calc ? '<div class="mut sm">recalculated</div>' : ''}</td><td>${old(x.a)}</td><td><b>${esc(x.b)}</b></td></tr>`).join('')) : '<p class="sm mut">Nothing that was already in the tool changed.</p>'}</section>
+    ${(r.amounts || []).length ? `<details class="box" open><summary style="cursor:pointer;font-weight:700">Certified and net amounts after the import (${r.amounts.length})</summary><p class="sm mut">A dash under This IPC means it is not certified yet; To date then shows what was certified before it. Net to date adds up the payments recorded in the tool for that contract.</p>${[['Certified, gross, without VAT (SAR)', ['This IPC','To date'], ['ctx','cdx']], ['Net paid or to be paid (SAR)', ['This IPC, without VAT','This IPC, with VAT','To date, without VAT','To date, with VAT'], ['ntx','ntv','ndx','ndv']]].map(([t,h,k]) => `<p class="sm" style="margin:10px 0 4px"><b>${t}</b></p>` + tbl('<th>Payment</th>' + h.map(c => `<th class="num">${c}</th>`).join(''), r.amounts.map(x => `<tr><td><b>${esc(x.no)}</b> · ${esc(x.cnt)}<div class="mut sm">${x.type}${x.paid ? ' · paid' : ' · not paid yet'}</div></td>${k.map(q => `<td class="num">${amtTxt(x[q])}</td>`).join('')}</tr>`).join(''))).join('')}</details>` : ''}
+    ${r.added.length ? `<details class="box"${r.added.length <= 10 ? ' open' : ''}><summary style="cursor:pointer;font-weight:700">New payments added (${r.added.length})</summary>${tbl('<th>Payment</th><th>Vendor and project</th><th class="num">Net this IPC, with VAT</th><th>Status</th>', r.added.map(x => `<tr><td><b>${esc(x.no)}</b> · ${esc(x.cnt)}</td><td>${esc(x.vendor)}<div class="mut sm">${esc(x.project)}</div></td><td class="num">${fF(x.net)}</td><td>${esc(x.status)}</td></tr>`).join(''))}</details>` : ''}
+    ${Object.entries(grp).map(([k,a]) => `<details class="box"${k.startsWith('NOT') ? ' open' : ''}><summary style="cursor:pointer;font-weight:700">${esc(k)} (${a.length})</summary><ul class="sm" style="margin:8px 0 0">${a.map(t => '<li>' + esc(t) + '</li>').join('')}</ul></details>`).join('')}`, true);
+  $('#rok').onclick = closeDr;
+  $('#rxl').onclick = () => saveImportReport(r);
+}
+async function saveImportReport(r){
+  if (!can('xl')){ toast('Excel export is not enabled for your user. Ask the administrator.'); return; }
+  try{ const EX = await loadEx(), wb = new EX.Workbook();
+    const sheet = (name, head, widths, data, money) => { const ws = wb.addWorksheet(name, {views:[{state:'frozen', ySplit:1}], pageSetup:{orientation:'landscape', paperSize:9, fitToPage:true, fitToWidth:1, fitToHeight:0}});
+      ws.columns = widths.map(w => ({width:w})); ws.addRow(head); data.forEach(d => ws.addRow(d));
+      ws.eachRow((row, n) => row.eachCell({includeEmpty:true}, (c, k) => { c.alignment = {vertical:'top', wrapText:true}; c.border = {bottom:{style:'thin', color:{argb:'FFD5DDEC'}}};
+        c.font = {name:'Arial', size:10, bold:n === 1, color:{argb:n === 1 ? 'FFFFFFFF' : 'FF1A2233'}};
+        if (n === 1) c.fill = {type:'pattern', pattern:'solid', fgColor:{argb:'FF1D3F8F'}}; else if ((money || []).includes(k)) c.numFmt = '#,##0'; }));
+      if (data.length) ws.autoFilter = {from:{row:1, column:1}, to:{row:1, column:head.length}}; };
+    sheet('Summary', ['Item','Value'], [34, 60], [['File', r.file], ['Imported on', repWhen(r)], ['By', r.by || '–'], ['Tool version', r.ver]].concat(repCounts(r)));
+    sheet('Old vs new', ['CNT','Payment','Information','Old value','New value','Change'], [16, 14, 36, 34, 34, 16], r.rows.map(x => [x.cnt, x.no, x.field, x.a || '(empty)', x.b, x.calc ? 'Recalculated' : x.a ? 'Replaced' : 'Filled']));
+    sheet('New payments', ['CNT','Payment','Vendor','Project','Net this IPC, with VAT','Certified this IPC, without VAT','Status'], [16, 14, 34, 34, 18, 18, 24], r.added.map(x => [x.cnt, x.no, x.vendor, x.project, x.net, x.gross || null, x.status]), [5, 6]);
+    sheet('Amounts', ['CNT','Payment','Type','Paid','Certified this IPC, without VAT','Certified to date, without VAT','Net this IPC, without VAT','Net this IPC, with VAT','Net to date, without VAT','Net to date, with VAT'], [14, 12, 10, 8, 18, 18, 18, 18, 18, 18],
+      (r.amounts || []).map(x => [x.cnt, x.no, x.type, x.paid ? 'Yes' : 'No', x.ctx, x.cdx, x.ntx, x.ntv, x.ndx, x.ndv]), [5, 6, 7, 8, 9, 10]);
+    sheet('Notes', ['Type','Detail'], [36, 100], r.notes);
+    await saveFile(await wb.xlsx.writeBuffer(), 'Import_Report_' + r.at.slice(0,10) + '_' + r.ver + '.xlsx');
+  }catch(e){ toast('Could not create the report: ' + (e && e.message || e)); }
+}
 let trkBusy = false;
 const trkLeave = e => { e.preventDefault(); e.returnValue = ''; };
 async function importTracker(file){
@@ -1696,7 +1790,7 @@ async function importTracker(file){
       ${list('Cells that are not dates: ignored', T.bad, b => 'Row ' + b.row + ' · ' + esc(b.cnt) + ': “' + esc(b.text) + '”')}
       <p class="sm mut" id="tprog" role="status"></p>
       <div class="acts"><button class="btn pri" type="button" id="tgo">Import</button><button class="btn" type="button" id="tno">Cancel</button></div>`, true);
-    let job = null, done = new Set();
+    let job = null, rpt = null, done = new Set();
     const q = a => [...$('#dbody').querySelectorAll(a)];
     const picked = () => ({add: fresh.filter((r,k) => !skip.has(k)), upd: new Set(changes.filter(z => z.on).map(z => z.id))});
     const sync = () => {
@@ -1731,6 +1825,9 @@ async function importTracker(file){
         job = {add: p.add.map(r => [uid(), off.size ? trkRecord(trkOnly(r.x, off), lines, file.name).o : r.o]),
           upd: have.filter(r => p.upd.has(r.id) && S.ipcs[r.id]).map(r => [r.id, trkApply(S.ipcs[r.id], r, new Set(changes.filter(z => z.on && z.id === r.id).map(z => z.k)))])};
         if (!job.add.length && !job.upd.length){ job = null; toast('Nothing new to import.'); return; }
+        const before = Object.fromEntries(job.upd.map(([id]) => [id, JSON.parse(JSON.stringify(S.ipcs[id]))]));
+        derive(); rpt = repBuild({file, job, before, changes, fresh, skip, dups, have, bad:T.bad});
+        rpt.was = Object.fromEntries(D.ipcs.filter(i => before[i.id]).map(i => [i.id, amtsOf(i)]));
         actLog('import', 'Payments tracker: ' + file.name + ' (' + (job.add.length + job.upd.length) + ' payments)');
       }
       const btn = $('#tgo'), no = $('#tno'), prog = $('#tprog'), total = job.add.length + job.upd.length;
@@ -1738,10 +1835,11 @@ async function importTracker(file){
       trkBusy = true; btn.disabled = true; no.disabled = true; $('#dbody').querySelectorAll('input,select,.tl').forEach(x => x.disabled = true); addEventListener('beforeunload', trkLeave);
       try{
         await trkSave(job, done, say);
-        closeDr(); toast(total + ' payments imported'); schedule();
+        const was = rpt.was; delete rpt.was; rpt = repAmounts(rpt, was); pref('impRep', rpt); toast(total + ' payments imported'); schedule(); showImportReport(rpt);
         if (S.mode === 'online') refreshOnline(true);
       }catch(e){
         say(`Stopped after ${done.size} of ${total}: ${e.message} Press “Try again” to add the rest; saved ones are not added twice.`);
+        if (done.size){ const part = repDone(rpt, done); const was = part.was || {}; delete part.was; repAmounts(part, was); pref('impRep', part); if (!$('#rpart')){ const b = document.createElement('button'); b.type = 'button'; b.id = 'rpart'; b.className = 'btn'; b.textContent = 'Report of what was saved'; btn.parentNode.appendChild(b); } $('#rpart').onclick = () => showImportReport(part); }
         btn.textContent = 'Try again'; btn.disabled = false; no.disabled = false; no.textContent = 'Close'; schedule();
       }finally{ trkBusy = false; removeEventListener('beforeunload', trkLeave); }
     };

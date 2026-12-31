@@ -77,3 +77,5 @@ Front end of the Delivery Financial Control Tool, served by GitHub Pages.
 **Vr.28** (23 Dec 2026): a company written two ways is shown once.
 
 `version.json` holds the current published version. Update it together with `index.html` on every release: pages that are open on an older version compare themselves with it and show a "newer version available" banner.
+
+**Vr.71** (31 Dec 2026): certified and net amounts are split into this IPC and to date (certified without VAT; net without and with VAT). An import ends with a report: old and new values, the amounts, an Excel download. Guide updated.
