@@ -465,7 +465,7 @@ th{background:var(--bg)}
 <div id="tip"></div><div id="toast"></div>
 <script>
 {
-const VERSION = 'Vr.67';
+const VERSION = 'Vr.68';
 const PV = '21.1'; /* version of the contract-line parser: the administrator's page re-publishes the lines for restricted users when it changes */
 const LS = 'fct_tool_v1';
 const VO_ST = ['Potential','Instructed','Quotation submitted','PMC evaluation','Negotiation','Approved','Rejected','Withdrawn'];
@@ -1766,11 +1766,29 @@ async function trkSave(job, done, say){
       wbAutoSoon();
     });
   }
+  /* Vr.68: changed payments also go in batches; any the server could not match are saved one by one below, which asks before replacing */
+  const conflicted = new Set();
+  const due = () => job.upd.filter(([id]) => !done.has(id) && !conflicted.has(id));
+  if (S.mode === 'online') while (due().length && !ON.noBulkUpd){
+    const part = due().slice(0, 100);
+    say(`Saving ${done.size + part.length} of ${total}. Keep this page open.`);
+    await again(async () => {
+      part.forEach(([,o]) => { o.rt = 2; });
+      const r = await apiFetch('/api/docs/update', {method:'POST', body: JSON.stringify({coll:'ipcs', items: part.map(([id,data]) => ({id, data, base: (S.ipcs[id] || {})._h}))})});
+      let j = {}; try{ j = await r.json(); }catch(e){}
+      if (r.status === 404){ ON.noBulkUpd = true; return; }
+      if (!r.ok || j.error) throw new Error(j.error || ('Server error ' + r.status));
+      (j.conflicts || []).forEach(id => conflicted.add(id));
+      part.forEach(([id,o]) => { if (conflicted.has(id)) return; S.ipcs[id] = Object.assign({}, o, {id, _h: (j.h || {})[id], _by: ON.user}); done.add(id); });
+      wbAutoSoon();
+    });
+  }
   for (const [id,o] of left().concat(job.upd.filter(([id]) => !done.has(id)))){
-    say(`Saving ${done.size + 1} of ${total}. Keep this page open (about ${Math.max(1, Math.round((total - done.size)*4/60))} min left).`);
+    say(`Saving ${done.size + 1} of ${total}. Keep this page open (about ${Math.max(1, Math.round((total - done.size)*3/60))} min left).`);
+    const began = Date.now();
     await again(async t => { try{ await put('ipcs', id, o); }catch(e){ if (!(t && /already exists/i.test(e.message || ''))) throw e; } });
     if (S.mode !== 'online') S.ipcs[id] = Object.assign({}, o, {id});
-    done.add(id); if (S.mode === 'online' && done.size < total) await wait(ON.paceMs ?? 4000);
+    done.add(id); if (S.mode === 'online' && done.size < total) await wait(Math.max(0, (ON.paceMs ?? 2200) - (Date.now() - began)));
   }
 }
 function trackerAoa(list){

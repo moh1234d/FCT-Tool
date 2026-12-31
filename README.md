@@ -12,6 +12,7 @@ Front end of the Delivery Financial Control Tool, served by GitHub Pages.
 
 ## Release note
 
+- Vr.68: the import saves changed payments in batches (server Vr.68, deployed).
 - Vr.67: the "Biggest hold-up" card also counts payments waiting for the Delivery Department to send them on.
 - Vr.66: five payment cards summarising the payments in progress, each opening its list.
 - Vr.65: deductions split into recoverable and non-recoverable.

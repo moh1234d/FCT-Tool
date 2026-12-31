@@ -7,7 +7,7 @@
 // Vr.23: the administrator's page can write contracts added in the tool back into the contracts file (POST /api/contracts). Needs a refresh token with the full Drive scope.
 // The activity log lives in its own Google Sheet "FCT Activity Log" (created next to the FCT Database on first use).
 
-const VER = 'Vr.45';
+const VER = 'Vr.68';
 const TABS = { cnew: 'Contracts added', ipcs: 'IPCs', vos: 'VOs', config: 'Config', users: 'Users', log: 'Change log', snap: 'Lines cache' };
 const ACT_TAB = 'Activity log', ACT_NAME = 'FCT Activity Log', ACT_HEAD = ['when', 'user', 'action', 'page', 'details', 'device'];
 let actRef = null, actP = null;
@@ -101,6 +101,9 @@ export default {
         await logChange(env, me.user, b.data === null ? 'delete' : 'save', b.coll, b.id, b.data);
         return json({ ok: true, h: nh });
       }
+      if (p === '/api/docs/update' && req.method === 'POST') {
+        const r = await updateMany(env, me, await req.json()); return json(r, r.error ? 403 : 200);
+      }
       if (p === '/api/docs' && req.method === 'POST') {
         const r = await addMany(env, me, await req.json()); return json(r, r.error ? 403 : 200);
       }
@@ -148,6 +151,48 @@ async function addMany(env, me, b) {
   }
   items.forEach(x => { const r = have.get(x.id); if (r) hashes[x.id] = hashRow(r); });
   return { ok: true, added: rows.length, existed: items.length - rows.length, h: hashes };
+}
+
+/* Vr.68: save many changed payments in one go (tracker import): one read, one write, one log entry per batch.
+   A payment changed by someone else since it was loaded is not written; its id is returned in "conflicts". */
+async function updateMany(env, me, b) {
+  const NOP = 'Your user is not allowed to import payments. Ask the administrator.';
+  if (b.coll !== 'ipcs') return { error: 'Only payments can be updated in bulk' };
+  const pg = me.pages === '*' ? null : new Set(me.pages || []);
+  if (!me.admin && !((me.rights || {}).imp && (!pg || pg.has('invoices')))) return { error: NOP };
+  const items = Array.isArray(b.items) ? b.items : [];
+  if (!items.length || items.length > 200) return { error: 'Send between 1 and 200 records' };
+  if (items.some(x => !x || typeof x.id !== 'string' || !x.id || x.id.length > 80 || !x.data || typeof x.data !== 'object') || new Set(items.map(x => x.id)).size !== items.length) return { error: 'A record in the batch is not valid. Nothing was saved.' };
+  const v = await readRaw(env, 'ipcs'), h = (v[0] || ['id', 'updated', 'by']).slice(), at = new Map();
+  v.forEach((r, i) => { if (i > 0 && r[0] !== undefined && r[0] !== '') at.set(String(r[0]), i); });
+  if (restricted(me)) {
+    const M = await scopeMaps(env, me, await readTab(env, 'cnew')), li = h.indexOf('lk'), ai = h.indexOf('alloc');
+    for (const x of items) {
+      const cur = at.has(x.id) ? v[at.get(x.id)] : null;
+      if ((cur && lkAccess(cur[li], M) === 'none') || lkAccess(x.data.lk, M) === 'none') return { error: 'The batch has a payment of a project your user cannot access. Nothing was saved.' };
+      if (/\|\*$/.test(String(x.data.lk || ''))) { const a = cur && ai >= 0 ? fromCell('alloc', cur[ai]) : undefined; if (a) x.data.alloc = a; else delete x.data.alloc; }
+    }
+  }
+  const used = new Set(); items.forEach(x => Object.keys(x.data).forEach(k => { if (!['id', 'updated', 'by'].includes(k) && k[0] !== '_') used.add(k); }));
+  (FIRST.ipcs || []).filter(k => used.has(k)).concat([...used].sort()).forEach(k => { if (!h.includes(k)) h.push(k); });
+  const now = new Date().toISOString(), hashes = {}, conflicts = [], data = [], saved = [];
+  for (const x of items) {
+    const i = at.get(x.id), row = h.map(k => k === 'id' ? x.id : k === 'updated' ? now : k === 'by' ? me.user : toCell(x.data[k]));
+    if (i === undefined) { conflicts.push(x.id); continue; }
+    const was = hashRow(v[i]), next = hashRow(row);
+    if (was === next) { hashes[x.id] = was; continue; } /* already saved, e.g. a repeated request */
+    if (x.base && was !== x.base) { conflicts.push(x.id); continue; }
+    hashes[x.id] = next; saved.push(x);
+    data.push({ range: "'" + TABS.ipcs + "'!A" + (i + 1) + ':' + colL(h.length - 1) + (i + 1), values: [row] });
+  }
+  if (data.length) {
+    if (h.length !== (v[0] || []).length) data.unshift({ range: "'" + TABS.ipcs + "'!A1", values: [h] });
+    await gfetch(env, S_API(env) + '/values:batchUpdate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ valueInputOption: 'RAW', data }) });
+    try {
+      await gfetch(env, S_API(env) + '/values/' + RG(TABS.log, '!A1') + ':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ values: saved.map(x => [now, me.user, 'save', 'ipcs', x.id, JSON.stringify(x.data, (k, val) => k && k[0] === '_' ? undefined : val).slice(0, 2000)]) }) });
+    } catch (e) {}
+  }
+  return { ok: true, updated: saved.length, conflicts, h: hashes };
 }
 
 /* ---------------- auth ---------------- */
